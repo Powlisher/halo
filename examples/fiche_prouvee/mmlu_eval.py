@@ -17,7 +17,7 @@ def load_rows(indices_path=INDICES, dataset_loader=None):
     specification = json.loads(Path(indices_path).read_text())
     dataset = dataset_loader(
         specification["dataset"],
-        specification["config"],
+        data_files={specification["split"]: specification["data_file"]},
         split=specification["split"],
         revision=specification["revision"],
     )

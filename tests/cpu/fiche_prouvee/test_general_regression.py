@@ -55,8 +55,12 @@ def test_pinned_fake_dataset_and_fake_model_score_the_committed_sample():
     rows, specification = mmlu_eval.load_rows(dataset_loader=loader)
     assert calls == [
         (
-            ("cais/mmlu", "all"),
-            {"split": "test", "revision": "1fdcb6a518ffbcf6adf337062a207be33206619e"},
+            ("cais/mmlu",),
+            {
+                "data_files": {"test": "all/test/0000.parquet"},
+                "split": "test",
+                "revision": "1fdcb6a518ffbcf6adf337062a207be33206619e",
+            },
         )
     ]
     assert len(rows) == 500
@@ -65,7 +69,7 @@ def test_pinned_fake_dataset_and_fake_model_score_the_committed_sample():
     rng = random.Random(specification["sample_seed"])
     assert specification["indices"] == sorted(rng.sample(range(specification["population"]), 500))
     digest = hashlib.sha256(mmlu_eval.INDICES.read_bytes()).hexdigest()
-    assert digest == "a85a9859d82d54b9f85d10ed8145e8f12fee27d523e0b32700373b8b0d71c3d1"
+    assert digest == "01bcb8cfd73e280e251f924e0675c23c01293d07e7cecd0abb6d0f58586d04ec"
 
 
 def test_paired_non_inferiority_statistics_use_the_registered_margin():
