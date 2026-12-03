@@ -8,13 +8,15 @@ import tempfile
 from pathlib import Path
 
 import modal
-from huggingface_hub import HfApi
 
 app = modal.App("fiche-prouvee-native-host")
 image = modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.0").entrypoint([])
 image = image.add_local_dir(".", "/workspace", copy=True, ignore=[".env", ".git", "**/__pycache__"])
+
+with image.imports():
+    from huggingface_hub import HfApi
+
 hf_secret = modal.Secret.from_name("huggingface-secret")
-seed_secret = modal.Secret.from_name("fiche-prouvee-seeds")
 outputs = modal.Volume.from_name("fiche-prouvee-outputs", create_if_missing=True)
 OUTPUT_MOUNT = "/outputs"
 
@@ -84,7 +86,7 @@ def evaluate(model, seed, fresh_seed, revision=None, split="final"):
     image=image,
     gpu="H100",
     timeout=3_600,
-    secrets=[hf_secret, seed_secret],
+    secrets=[hf_secret, modal.Secret.from_name("fiche-prouvee-seeds")],
     volumes={OUTPUT_MOUNT: outputs},
 )
 def reveal(model, seed, revision=None, split="final"):

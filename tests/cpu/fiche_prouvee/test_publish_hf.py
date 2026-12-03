@@ -122,11 +122,25 @@ def test_documented_module_command_is_executable_from_repository_root():
 def test_dataset_only_is_private_and_never_creates_or_uploads_a_model(generated_sha):
     api = FakeApi()
     result = publish_hf.publish(api=api, token="offline-token")
-    assert result["dataset_repo"] == "offline-user/fiche-prouvee-sft"
+    assert result["dataset_repo"] == "Powlisher/fiche-prouvee-sft"
     assert result["model_repo"] is None
     assert result["dataset_sha256"] == generated_sha
     assert [call[2]["repo_type"] for call in api.calls if call[0] == "create_repo"] == ["dataset"]
     assert [call[2] for call in api.calls if call[0] == "upload_folder"] == ["dataset"]
+
+
+def test_default_model_repository_is_powlisher(tmp_path, generated_sha):
+    del generated_sha
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "model.safetensors").write_bytes(b"weights")
+    result = publish_hf.publish(
+        model_dir=model,
+        run_name="one",
+        api=FakeApi(),
+        token="offline-token",
+    )
+    assert result["model_repo"] == "Powlisher/qwen3-4b-fiche-prouvee"
 
 
 def test_existing_public_or_unknown_visibility_is_refused_before_upload(generated_sha):

@@ -14,6 +14,8 @@ from .fiche_prouvee.data import write_bundle
 
 EXPECTED_DATASET_SHA256 = "94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12"
 COMPETITION_NAME = "White Circle Halo Competition"
+DEFAULT_DATASET_REPO = "Powlisher/fiche-prouvee-sft"
+DEFAULT_MODEL_REPO = "Powlisher/qwen3-4b-fiche-prouvee"
 MODEL_FILE_PATTERNS = (
     "*.safetensors",
     "config.json",
@@ -32,10 +34,6 @@ MODEL_FILE_PATTERNS = (
     "README.md",
 )
 RUN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
-
-
-def _repo_name(value, user, default_name):
-    return value or f"{user}/{default_name}"
 
 
 def _dataset_card(sha256):
@@ -90,9 +88,8 @@ def publish(
         raise ValueError("--run-name is required with --model-dir and must be tag-safe")
 
     api = api or HfApi()
-    user = api.whoami(token=token)["name"]
-    dataset_repo = _repo_name(dataset_repo, user, "fiche-prouvee-sft")
-    resolved_model_repo = _repo_name(model_repo, user, "qwen3-4b-fiche-prouvee") if model_dir is not None else None
+    dataset_repo = dataset_repo or DEFAULT_DATASET_REPO
+    resolved_model_repo = (model_repo or DEFAULT_MODEL_REPO) if model_dir is not None else None
     model_path = Path(model_dir) if model_dir is not None else None
     if model_path is not None and not model_path.is_dir():
         raise ValueError("--model-dir must be an existing directory")
@@ -147,8 +144,8 @@ def publish(
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dataset-repo", help="Defaults to <HF user>/fiche-prouvee-sft")
-    parser.add_argument("--model-repo", help="Defaults to <HF user>/qwen3-4b-fiche-prouvee")
+    parser.add_argument("--dataset-repo", help=f"Defaults to {DEFAULT_DATASET_REPO}")
+    parser.add_argument("--model-repo", help=f"Defaults to {DEFAULT_MODEL_REPO}")
     parser.add_argument("--model-dir", help="Local trained model directory; omit to publish only the dataset")
     parser.add_argument("--run-name", help="Model run identifier; creates the immutable tag run-<run_name>")
     parser.add_argument("--make-public", action="store_true", help="Make uploaded repositories public afterward")
