@@ -168,10 +168,7 @@ def test_evaluation_reveal_verifies_commitment_before_generation(tmp_path, monke
     assert set(source["disjunction"]) == {
         "train:validation",
         "train:decision",
-        "train:final",
         "validation:decision",
-        "validation:final",
-        "decision:final",
     }
     assert all(not row["exact_overlap"] and not row["near_duplicate_count"] for row in source["disjunction"].values())
     assert {"generator_sha256", "protocol_sha256", "commitments_sha256"} <= source.keys()

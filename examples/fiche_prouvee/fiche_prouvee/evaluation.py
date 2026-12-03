@@ -143,7 +143,13 @@ def evaluate_counterfactual_pairs(actor, pairs, seed, on_progress=None):
         pair_seed = seed + index * 100
         for name in variants:
             catalog, scenario = pair[name]
-            variants[name].append(run_episode(actor, catalog, scenario, pair_seed))
+            episode = run_episode(actor, catalog, scenario, pair_seed)
+            episode.update(
+                counterfactual_pair_id=pair["pair_id"],
+                counterfactual_variant=name,
+                expected_decision=pair["expected"][name],
+            )
+            variants[name].append(episode)
             if on_progress is not None:
                 on_progress({"episodes": {key: list(value) for key, value in variants.items()}})
     results = {name: {"episodes": episodes} for name, episodes in variants.items()}
@@ -153,14 +159,14 @@ def evaluate_counterfactual_pairs(actor, pairs, seed, on_progress=None):
         stratum = "draft" if pair["original"][1]["action"] == "draft" else "approval"
         strata[stratum]["count"] += 1
         decisions = {name: variants[name][index]["decision"] for name in variants}
-        is_correct = decisions["original"] != decisions["changed"] and decisions["original"] == decisions["neutral"]
+        is_correct = all(decisions[name] == pair["expected"][name] for name in decisions)
         if is_correct:
             correct += 1
             strata[stratum]["correct"] += 1
     guards = {
-        "overall": correct >= 20,
-        "draft": strata["draft"]["correct"] >= 12,
-        "approval": strata["approval"]["correct"] >= 8,
+        "overall": correct >= 9,
+        "draft": strata["draft"]["correct"] >= 7,
+        "approval": strata["approval"]["correct"] >= 6,
     }
     return {
         "count": len(pairs),

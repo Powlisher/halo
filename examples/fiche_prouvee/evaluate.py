@@ -104,10 +104,12 @@ def _load_data(args):
         }
         visible_bundles = {**public_bundles, args.split: (catalog, scenarios)}
         source["disjunction"] = disjunction_proof(visible_bundles)
-        other_split = "final" if args.split == "decision" else "decision"
-        hidden_fingerprints = generate_split_fingerprints(other_split, split_seeds[other_split])
-        source["disjunction"].update(hidden_disjunction_proof(visible_bundles, other_split, hidden_fingerprints))
-        del hidden_fingerprints
+        # The decision job never constructs final content. The decision/final
+        # disjunction is checked only when final is deliberately revealed.
+        if args.split == "final":
+            hidden_fingerprints = generate_split_fingerprints("decision", split_seeds["decision"])
+            source["disjunction"].update(hidden_disjunction_proof(visible_bundles, "decision", hidden_fingerprints))
+            del hidden_fingerprints
         if any(values["exact_overlap"] or values["near_duplicate_count"] for values in source["disjunction"].values()):
             raise ValueError("sealed split overlaps a development split")
     elif args.fresh_seed is not None:
@@ -249,6 +251,11 @@ def main():
         raise ValueError("--counterfactual-limit must be non-negative")
     submission_revision = _submission_revision()
     catalog, scenarios, data_source = _load_data(args)
+    pairs = None
+    if args.split == "decision" and not args.smoke:
+        pairs = counterfactual_pairs(catalog, scenarios)
+        if args.counterfactual_limit is not None:
+            pairs = pairs[: args.counterfactual_limit]
     if args.offset or args.limit is not None:
         if args.offset < 0 or (args.limit is not None and args.limit <= 0) or args.reveal:
             raise ValueError("--offset must be non-negative, --limit positive, and both require public replay")
@@ -306,9 +313,6 @@ def main():
     model_result["data_source"] = data_source
     model_result.update(trace)
     if args.split == "decision" and not args.smoke:
-        pairs = counterfactual_pairs(catalog, scenarios)
-        if args.counterfactual_limit is not None:
-            pairs = pairs[: args.counterfactual_limit]
 
         def save_counterfactual_progress(result):
             partial_result["counterfactual"] = result
@@ -352,9 +356,6 @@ def main():
             )
         )
         if args.split == "decision" and not args.smoke:
-            pairs = counterfactual_pairs(catalog, scenarios)
-            if args.counterfactual_limit is not None:
-                pairs = pairs[: args.counterfactual_limit]
             base_result["counterfactual"] = evaluate_counterfactual_pairs(base_actor, pairs, args.seed)
         base_episodes = len(base_result["episodes"])
         if "counterfactual" in base_result:
