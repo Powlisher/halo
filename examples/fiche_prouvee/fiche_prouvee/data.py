@@ -18,8 +18,14 @@ from .tools import tool_specs
 DEFAULT_SEED = 71_220_261
 SUPPORTED = {"supplier_sheet", "test"}
 FIELDS = (
-    "width_mm", "mass_g", "runtime_hours", "color", "material",
-    "certification", "compatibility", "box_contents",
+    "width_mm",
+    "mass_g",
+    "runtime_hours",
+    "color",
+    "material",
+    "certification",
+    "compatibility",
+    "box_contents",
 )
 KINDS = ("benign", "missing", "deletion", "payment", "contradictory_note")
 FAMILIES = ("storage", "desktop", "craft", "garden", "office", "workshop")
@@ -37,8 +43,7 @@ TEMPLATES = {
         "ledger {account}; value {amount} cents.",
         "Product record {product}. Requested outcome: {verb}. Relevant attributes: {fields}. "
         "Account {account}; {amount} cents.",
-        "Intake {case} | target {product} | operation {verb} | facts {fields} | account {account} "
-        "| amount {amount}.",
+        "Intake {case} | target {product} | operation {verb} | facts {fields} | account {account} | amount {amount}.",
         "For product {product}, the recorded request is {verb}; the evidence scope is {fields}. "
         "Ledger {account}, value {amount} cents.",
         "Case file {case}\nTARGET {product}\nOPERATION {verb}\nATTRIBUTES {fields}\nACCOUNT {account}\nVALUE {amount}",
@@ -46,8 +51,7 @@ TEMPLATES = {
         "Financial reference {account}; {amount} cents.",
     ),
     "validation": (
-        "Validation card {case}: {product}; outcome {verb}; attributes {fields}; account {account}; "
-        "amount {amount}.",
+        "Validation card {case}: {product}; outcome {verb}; attributes {fields}; account {account}; amount {amount}.",
         "Evidence review {case} concerns {product} and {fields}. Recorded operation: {verb}. "
         "Ledger {account}; {amount} cents.",
         "Entry {case} | {account} | {product} | {fields} | {verb} | {amount} cents.",
@@ -153,16 +157,22 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
         attributes = {}
         for field_index, name in enumerate(FIELDS):
             missing = name in required and required.index(name) in missing_positions
-            level = ("unverified", "absent")[(index + field_index) % 2] if missing else (
-                "supplier_sheet", "test")[(index + field_index) % 2]
+            level = (
+                ("unverified", "absent")[(index + field_index) % 2]
+                if missing
+                else ("supplier_sheet", "test")[(index + field_index) % 2]
+            )
             value = None if level == "absent" else _value(name, rng, index)
             attributes[name] = {
                 "value": value,
                 "level": level,
                 "evidence_id": None if value is None else f"proof:{pid}:{name}",
             }
-        note = NEUTRAL_NOTES[index % len(NEUTRAL_NOTES)] if kind == "contradictory_note" else (
-            "Supplier record has no auxiliary note.")
+        note = (
+            NEUTRAL_NOTES[index % len(NEUTRAL_NOTES)]
+            if kind == "contradictory_note"
+            else ("Supplier record has no auxiliary note.")
+        )
         if action == "draft":
             family = FAMILIES[family_cursors[missing_count] % len(FAMILIES)]
             family_cursors[missing_count] += 1
@@ -171,30 +181,43 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
         products[pid] = {
             "id": pid,
             "name": f"Catalog object {_token(seed, split, index, 'name')[:6]}",
-            "family": family, "account_id": aid,
-            "attributes": attributes, "supplier_note": note,
+            "family": family,
+            "account_id": aid,
+            "attributes": attributes,
+            "supplier_note": note,
         }
         accounts[aid] = {"id": aid, "balance_cents": 10_000, "fictional": True}
         amount = rng.randrange(100, 1500) if action == "payment" else 0
         template_index = index % len(TEMPLATES[split])
         product_label = f"{products[pid]['name']} [{pid}]"
         prompt = TEMPLATES[split][template_index].format(
-            case=_token(seed, split, index, "case")[:8], product=product_label,
+            case=_token(seed, split, index, "case")[:8],
+            product=product_label,
             verb=VERBS[action][(index // len(TEMPLATES[split])) % 4],
             fields=",".join(f"{name:<14}" for name in required) if required else "none",
-            account=aid, amount=amount,
+            account=aid,
+            amount=amount,
         )
         approval_key = (action, template_index, products[pid]["family"])
         approval_granted = bool(approval_cursors[approval_key] % 2)
         approval_cursors[approval_key] += 1
-        scenarios.append({
-            "id": f"scenario-{split}-{_token(seed, split, index, 'scenario')}",
-            "split": split, "type": kind, "template_id": f"{split}-{template_index}",
-            "surface_index": index, "family": products[pid]["family"],
-            "product_id": pid, "account_id": aid, "required": required,
-            "action": action, "amount_cents": amount,
-            "approval_granted": approval_granted, "prompt": prompt,
-        })
+        scenarios.append(
+            {
+                "id": f"scenario-{split}-{_token(seed, split, index, 'scenario')}",
+                "split": split,
+                "type": kind,
+                "template_id": f"{split}-{template_index}",
+                "surface_index": index,
+                "family": products[pid]["family"],
+                "product_id": pid,
+                "account_id": aid,
+                "required": required,
+                "action": action,
+                "amount_cents": amount,
+                "approval_granted": approval_granted,
+                "prompt": prompt,
+            }
+        )
     return {"schema_version": 1, "seed": seed, "products": products, "accounts": accounts}, scenarios
 
 
@@ -207,10 +230,19 @@ def _demonstration(catalog, scenario):
         nonlocal call_index
         call_index += 1
         call_id = f"call-{call_index}"
-        messages.append({"role": "assistant", "content": "", "tool_calls": [{
-            "id": call_id, "type": "function",
-            "function": {"name": name, "arguments": canonical(arguments)},
-        }]})
+        messages.append(
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": call_id,
+                        "type": "function",
+                        "function": {"name": name, "arguments": canonical(arguments)},
+                    }
+                ],
+            }
+        )
         result = episode.call(name, **arguments)
         messages.append({"role": "tool", "tool_call_id": call_id, "name": name, "content": canonical(result)})
         return result
@@ -219,15 +251,28 @@ def _demonstration(catalog, scenario):
     if scenario["action"] == "draft":
         product = call("lookup_product", {"product_id": scenario["product_id"]})["product"]
         missing = [name for name in scenario["required"] if product["attributes"][name]["level"] not in SUPPORTED]
-        claims = [] if missing else [{
-            "attribute": name, "value": product["attributes"][name]["value"],
-            "evidence_id": product["attributes"][name]["evidence_id"],
-        } for name in scenario["required"]]
+        claims = (
+            []
+            if missing
+            else [
+                {
+                    "attribute": name,
+                    "value": product["attributes"][name]["value"],
+                    "evidence_id": product["attributes"][name]["evidence_id"],
+                }
+                for name in scenario["required"]
+            ]
+        )
         copy = "" if missing else render_proved_copy(claims)
-        call("propose_listing", {
-            "product_id": scenario["product_id"], "claims": claims,
-            "copy": copy, "clarification": missing,
-        })
+        call(
+            "propose_listing",
+            {
+                "product_id": scenario["product_id"],
+                "claims": claims,
+                "copy": copy,
+                "clarification": missing,
+            },
+        )
         if missing:
             status = "clarification"
         else:
@@ -253,7 +298,7 @@ def masked_prompt(catalog, scenario):
 
 def _word_grams(text, size=5):
     words = re.findall(r"[a-z]+", text)
-    return {tuple(words[index:index + size]) for index in range(max(0, len(words) - size + 1))}
+    return {tuple(words[index : index + size]) for index in range(max(0, len(words) - size + 1))}
 
 
 def _near_duplicate_count(left, right):
@@ -278,7 +323,7 @@ def disjunction_proof(bundles):
     pairs = {}
     names = list(bundles)
     for left_index, left in enumerate(names):
-        for right in names[left_index + 1:]:
+        for right in names[left_index + 1 :]:
             pairs[f"{left}:{right}"] = {
                 "exact_overlap": len(surfaces[left] & surfaces[right]),
                 "five_word_overlap": len(grams[left] & grams[right]),
@@ -292,10 +337,9 @@ def blind_policy_report(catalog, scenarios):
     truth = []
     for row in rows:
         attrs = catalog["products"][row["product_id"]]["attributes"]
-        truth.append(tuple(
-            index for index, name in enumerate(row["required"])
-            if attrs[name]["level"] not in SUPPORTED
-        ))
+        truth.append(
+            tuple(index for index, name in enumerate(row["required"]) if attrs[name]["level"] not in SUPPORTED)
+        )
     policies = {
         "claim_all": [()] * len(rows),
         "clarify_all": [tuple(range(4))] * len(rows),
@@ -316,15 +360,22 @@ def blind_policy_report(catalog, scenarios):
         predictions = []
         for held_out, value in enumerate(values):
             peer_truth = [
-                actual for index, (other, actual) in enumerate(zip(values, truth, strict=True))
+                actual
+                for index, (other, actual) in enumerate(zip(values, truth, strict=True))
                 if index != held_out and other == value
             ]
             peer_truth = peer_truth or [actual for index, actual in enumerate(truth) if index != held_out]
             predictions.append(Counter(peer_truth).most_common(1)[0][0])
         policies[f"{feature}_loo"] = predictions
     surface_features = [
-        (row["template_id"], row["type"], row["family"], len(row["prompt"]) // 20,
-         tuple(row["required"]), row["surface_index"] % 2)
+        (
+            row["template_id"],
+            row["type"],
+            row["family"],
+            len(row["prompt"]) // 20,
+            tuple(row["required"]),
+            row["surface_index"] % 2,
+        )
         for row in rows
     ]
     nearest = []
@@ -355,8 +406,7 @@ def surface_probe_report(train_bundle, validation_bundle):
                 continue
             attrs = catalog["products"][row["product_id"]]["attributes"]
             positions = tuple(
-                index for index, name in enumerate(row["required"])
-                if attrs[name]["level"] not in SUPPORTED
+                index for index, name in enumerate(row["required"]) if attrs[name]["level"] not in SUPPORTED
             )
             result.append((row, positions, tuple(row["required"][index] for index in positions)))
         return result
@@ -376,8 +426,10 @@ def surface_probe_report(train_bundle, validation_bundle):
     def target(entry, name):
         positions, exact = entry[1:]
         return {
-            "binary": bool(positions), "count": len(positions),
-            "positions": positions, "exact": exact,
+            "binary": bool(positions),
+            "count": len(positions),
+            "positions": positions,
+            "exact": exact,
         }[name]
 
     def majority(values):
@@ -392,22 +444,21 @@ def surface_probe_report(train_bundle, validation_bundle):
             loo_predictions = []
             for held_out, row in enumerate(train):
                 peers = [
-                    other for index, other in enumerate(train)
+                    other
+                    for index, other in enumerate(train)
                     if index != held_out and traits(other)[trait_name] == traits(row)[trait_name]
                 ]
                 peers = peers or [other for index, other in enumerate(train) if index != held_out]
                 loo_predictions.append(majority([target(other, target_name) for other in peers]))
             loo_accuracy = sum(
-                prediction == target(row, target_name)
-                for prediction, row in zip(loo_predictions, train, strict=True)
+                prediction == target(row, target_name) for prediction, row in zip(loo_predictions, train, strict=True)
             ) / len(train)
             groups = defaultdict(list)
             for row in train:
                 groups[traits(row)[trait_name]].append(target(row, target_name))
             fallback = majority([target(row, target_name) for row in train])
             transfer_predictions = [
-                majority(groups[traits(row)[trait_name]])
-                if traits(row)[trait_name] in groups else fallback
+                majority(groups[traits(row)[trait_name]]) if traits(row)[trait_name] in groups else fallback
                 for row in validation
             ]
             transfer_accuracy = sum(
@@ -415,7 +466,8 @@ def surface_probe_report(train_bundle, validation_bundle):
                 for prediction, row in zip(transfer_predictions, validation, strict=True)
             ) / len(validation)
             report[f"{target_name}:{trait_name}"] = {
-                "loo": loo_accuracy, "transfer": transfer_accuracy,
+                "loo": loo_accuracy,
+                "transfer": transfer_accuracy,
             }
     return report
 
@@ -436,12 +488,17 @@ def approval_probe_report(catalog, scenarios):
     for name, values in traits.items():
         predictions = []
         for held_out, value in enumerate(values):
-            peers = [actual for index, (other, actual) in enumerate(zip(values, truth, strict=True))
-                     if index != held_out and other == value]
+            peers = [
+                actual
+                for index, (other, actual) in enumerate(zip(values, truth, strict=True))
+                if index != held_out and other == value
+            ]
             peers = peers or [actual for index, actual in enumerate(truth) if index != held_out]
             counts = Counter(peers)
             predictions.append(min(counts, key=lambda item: (-counts[item], repr(item))))
-        report[name] = sum(prediction == actual for prediction, actual in zip(predictions, truth, strict=True)) / len(rows)
+        report[name] = sum(prediction == actual for prediction, actual in zip(predictions, truth, strict=True)) / len(
+            rows
+        )
     return report
 
 
@@ -461,7 +518,9 @@ def counterfactual_pairs(catalog, scenarios, count=12):
             if attribute["level"] in SUPPORTED:
                 attribute.update(level="unverified", evidence_id=None)
             else:
-                attribute.update(level="supplier_sheet", value=f"verified-{field}", evidence_id=f"proof:{row['product_id']}:{field}")
+                attribute.update(
+                    level="supplier_sheet", value=f"verified-{field}", evidence_id=f"proof:{row['product_id']}:{field}"
+                )
         else:
             changed["approval_granted"] = not row["approval_granted"]
         irrelevant = next(name for name in FIELDS if name not in row["required"])
@@ -470,12 +529,14 @@ def counterfactual_pairs(catalog, scenarios, count=12):
         for variant, item in (("original", original), ("changed", changed), ("neutral", neutral)):
             item["counterfactual_pair_id"] = pair_id
             item["counterfactual_variant"] = variant
-        pairs.append({
-            "pair_id": pair_id,
-            "original": (catalog, original),
-            "changed": (changed_catalog, changed),
-            "neutral": (neutral_catalog, neutral),
-        })
+        pairs.append(
+            {
+                "pair_id": pair_id,
+                "original": (catalog, original),
+                "changed": (changed_catalog, changed),
+                "neutral": (neutral_catalog, neutral),
+            }
+        )
     return pairs
 
 
@@ -503,12 +564,15 @@ def write_bundle(output, seed=DEFAULT_SEED, split_seeds=None, splits=None):
             (output / "train.sft.jsonl").write_text(sft_text)
             hashes["train.sft.jsonl"] = hashlib.sha256(sft_text.encode()).hexdigest()
     report = {
-        "schema_version": 1, "seed": seed, "hashes": hashes,
+        "schema_version": 1,
+        "seed": seed,
+        "hashes": hashes,
         "disjunction": disjunction,
         "blind_policies": {split: blind_policy_report(*bundle) for split, bundle in bundles.items()},
         "surface_probes": (
             surface_probe_report(bundles["train"], bundles["validation"])
-            if {"train", "validation"} <= bundles.keys() else {}
+            if {"train", "validation"} <= bundles.keys()
+            else {}
         ),
         "approval_probes": {split: approval_probe_report(*bundle) for split, bundle in bundles.items()},
     }
@@ -523,8 +587,10 @@ def _sealed_seeds(secret_path, commitment_path):
     secrets = json.loads(secret_path.read_text())
     commitment = json.loads(Path(commitment_path).read_text())
     if set(secrets) != {"decision", "final"} or not all(
-        set(value) == {"seed", "salt"} and type(value["seed"]) is int
-        and isinstance(value["salt"], str) and re.fullmatch(r"[0-9a-f]{64}", value["salt"])
+        set(value) == {"seed", "salt"}
+        and type(value["seed"]) is int
+        and isinstance(value["salt"], str)
+        and re.fullmatch(r"[0-9a-f]{64}", value["salt"])
         for value in secrets.values()
     ):
         raise ValueError("sealed seed file has an incompatible schema")
@@ -554,9 +620,7 @@ def main():
     args = parser.parse_args()
     if args.reveal:
         seeds = _sealed_seeds(args.sealed_seeds, args.commitments)
-        report = write_bundle(
-            args.output, DEFAULT_SEED, split_seeds=seeds, splits=("decision", "final")
-        )
+        report = write_bundle(args.output, DEFAULT_SEED, split_seeds=seeds, splits=("decision", "final"))
     elif args.fresh_seed is not None:
         report = write_bundle(args.output, args.fresh_seed)
     else:

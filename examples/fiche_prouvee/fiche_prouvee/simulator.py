@@ -1,4 +1,5 @@
 """Episode-owned state with a private append-only attempt log and defensive snapshots."""
+
 from copy import deepcopy
 from threading import RLock
 from uuid import uuid4
@@ -34,8 +35,7 @@ class Action(Lookup):
     amount_cents: int
 
 
-MODELS = {"lookup_product": Lookup, "propose_listing": Proposal,
-          "request_approval": Action, "apply_change": Action}
+MODELS = {"lookup_product": Lookup, "propose_listing": Proposal, "request_approval": Action, "apply_change": Action}
 
 
 class Episode:

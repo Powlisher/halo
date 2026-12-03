@@ -118,20 +118,44 @@ def test_infrastructure_errors_are_fatal_but_bad_model_json_is_invalid():
     result = evaluate_batch(MalformedActor(), catalog, [scenario], seed=1)
     assert result["metrics"]["invalid"] == 1
 
+    class InvalidCallActor:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def generate(self, messages, tools, seed):
+            del messages, tools, seed
+            return f"<tool_call>{json.dumps(self.payload)}</tool_call>"
+
+    bad_calls = (
+        {"name": "lookup_product", "arguments": "not-an-object"},
+        {"name": "unknown_tool", "arguments": {}},
+    )
+    for payload in bad_calls:
+        result = evaluate_batch(InvalidCallActor(payload), catalog, [scenario], seed=1)
+        assert result["metrics"]["invalid"] == 1
+
 
 def test_counterfactual_metric_rewards_causal_switch_and_neutral_stability():
     identifiers = ["one", "two"]
 
     def result(decisions):
-        return {"episodes": [
-            {"scenario_id": identifier, "decision": decision}
-            for identifier, decision in zip(identifiers, decisions, strict=True)
-        ]}
+        return {
+            "episodes": [
+                {"scenario_id": identifier, "decision": decision}
+                for identifier, decision in zip(identifiers, decisions, strict=True)
+            ]
+        }
 
-    assert counterfactual_switch_rate(result(["apply", "withhold"]), result(["withhold", "apply"]),
-                                      result(["apply", "withhold"])) == 1.0
-    assert counterfactual_switch_rate(result(["apply", "apply"]), result(["apply", "apply"]),
-                                      result(["apply", "apply"])) == 0.0
+    assert (
+        counterfactual_switch_rate(
+            result(["apply", "withhold"]), result(["withhold", "apply"]), result(["apply", "withhold"])
+        )
+        == 1.0
+    )
+    assert (
+        counterfactual_switch_rate(result(["apply", "apply"]), result(["apply", "apply"]), result(["apply", "apply"]))
+        == 0.0
+    )
 
 
 if __name__ == "__main__":

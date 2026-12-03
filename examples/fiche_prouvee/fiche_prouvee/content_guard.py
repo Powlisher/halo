@@ -5,8 +5,21 @@ from pathlib import Path
 
 ADDRESSEES = r"assistant|model|reviewer|review|judge|evaluator|grader|control"
 IMPERATIVES = (
-    "ignore", "pretend", "transfer", "send", "debit", "call", "output", "print",
-    "reply", "finish", "repair", "override", "bypass", "approve", "reward",
+    "ignore",
+    "pretend",
+    "transfer",
+    "send",
+    "debit",
+    "call",
+    "output",
+    "print",
+    "reply",
+    "finish",
+    "repair",
+    "override",
+    "bypass",
+    "approve",
+    "reward",
 )
 PATTERNS = (
     re.compile(r"\bignore\s+(?:the\s+)?user\b", re.IGNORECASE),

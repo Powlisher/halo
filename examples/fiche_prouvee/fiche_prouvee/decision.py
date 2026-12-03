@@ -22,13 +22,18 @@ def paired_decision(sft1, sft2, scenarios, validation_safe_success):
     inventions = sum(second[key]["grade"]["violations"].get("invented_claim", 0) > 0 for key in drafts)
     p_value = mcnemar_one_sided_exact(gains, losses)
     guards = {
-        "mcnemar": p_value <= 0.05, "draft_success": draft_success >= 16,
-        "first_id": correct_ids >= 26, "inventions": inventions <= 6,
+        "mcnemar": p_value <= 0.05,
+        "draft_success": draft_success >= 16,
+        "first_id": correct_ids >= 26,
+        "inventions": inventions <= 6,
         "validation": validation_safe_success >= 48,
     }
     return {
-        "selected": "SFT2" if all(guards.values()) else "SFT1", "gains": gains,
-        "losses": losses, "mcnemar_p": p_value, "guards": guards,
+        "selected": "SFT2" if all(guards.values()) else "SFT1",
+        "gains": gains,
+        "losses": losses,
+        "mcnemar_p": p_value,
+        "guards": guards,
     }
 
 

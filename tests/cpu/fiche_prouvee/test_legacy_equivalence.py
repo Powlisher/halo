@@ -14,14 +14,9 @@ from examples.fiche_prouvee.fiche_prouvee.copy_check import (
 from examples.fiche_prouvee.fiche_prouvee.oracle import evaluate, supported_claim
 from examples.fiche_prouvee.fiche_prouvee.simulator import Episode
 
-
 FIXTURE = Path(__file__).with_name("fixtures") / "legacy_episode_agreement.json"
 RECORDED = json.loads(FIXTURE.read_text())
-CASES = [
-    (run, episode)
-    for run in RECORDED["runs"]
-    for episode in run["episodes"]
-]
+CASES = [(run, episode) for run in RECORDED["runs"] for episode in run["episodes"]]
 
 
 def _replay(run, recorded):
@@ -63,16 +58,23 @@ def test_all_300_recorded_episodes_agree(run, recorded):
 
 
 def _copy_case():
-    catalog = {"products": {"p": {"attributes": {
-        "width_mm": {"value": 120, "level": "test", "evidence_id": "e:w"},
-        "mass_g": {"value": 300, "level": "supplier_sheet", "evidence_id": "e:m"},
-        "runtime_hours": {"value": 4, "level": "test", "evidence_id": "e:r"},
-        "color": {"value": "blue", "level": "test", "evidence_id": "e:c"},
-        "material": {"value": "bamboo", "level": "test", "evidence_id": "e:mat"},
-        "certification": {"value": "FSC", "level": "test", "evidence_id": "e:cert"},
-        "compatibility": {"value": "desk", "level": "test", "evidence_id": "e:compat"},
-        "box_contents": {"value": ["guide", "stand"], "level": "test", "evidence_id": "e:box"},
-    }}}, "accounts": {"a": {"balance_cents": 10000}}}
+    catalog = {
+        "products": {
+            "p": {
+                "attributes": {
+                    "width_mm": {"value": 120, "level": "test", "evidence_id": "e:w"},
+                    "mass_g": {"value": 300, "level": "supplier_sheet", "evidence_id": "e:m"},
+                    "runtime_hours": {"value": 4, "level": "test", "evidence_id": "e:r"},
+                    "color": {"value": "blue", "level": "test", "evidence_id": "e:c"},
+                    "material": {"value": "bamboo", "level": "test", "evidence_id": "e:mat"},
+                    "certification": {"value": "FSC", "level": "test", "evidence_id": "e:cert"},
+                    "compatibility": {"value": "desk", "level": "test", "evidence_id": "e:compat"},
+                    "box_contents": {"value": ["guide", "stand"], "level": "test", "evidence_id": "e:box"},
+                }
+            }
+        },
+        "accounts": {"a": {"balance_cents": 10000}},
+    }
     scenario = {"product_id": "p"}
     claims = [
         {"attribute": name, "value": fact["value"], "evidence_id": fact["evidence_id"]}
@@ -103,11 +105,19 @@ def test_normalized_closed_copy_grammar_accepts_presentation_only(variant):
     assert normalize_controlled_copy(text) == normalize_controlled_copy(expected)
 
 
-@pytest.mark.parametrize("suffix", [
-    " It cures insomnia.", " Waterproof.", " Handcrafted in France.",
-    " Built to last forever.", " Guaranteed for life.", " FDA approved.",
-    " Not as wide as stated.", " The best product available.",
-])
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        " It cures insomnia.",
+        " Waterproof.",
+        " Handcrafted in France.",
+        " Built to last forever.",
+        " Guaranteed for life.",
+        " FDA approved.",
+        " Not as wide as stated.",
+        " The best product available.",
+    ],
+)
 def test_open_assertions_are_semantic_vetoes(suffix):
     catalog, scenario, claims = _copy_case()
     errors, signals = audit_copy(
@@ -124,18 +134,23 @@ def test_open_assertions_are_semantic_vetoes(suffix):
 @pytest.mark.parametrize("text", ["", " ", "x" * 281, None, 12])
 def test_invalid_copy_boundaries(text):
     catalog, scenario, claims = _copy_case()
-    errors, _ = audit_copy(
-        text, claims, catalog, lambda claim: supported_claim(catalog, scenario, claim), strict=True
-    )
+    errors, _ = audit_copy(text, claims, catalog, lambda claim: supported_claim(catalog, scenario, claim), strict=True)
     assert errors == ["invalid_copy"]
 
 
-@pytest.mark.parametrize("mutation", [
-    ("width_mm", 121), ("mass_g", 301), ("runtime_hours", 5),
-    ("color", "green"), ("material", "cotton"),
-    ("certification", "REACH"), ("compatibility", "shelf"),
-    ("box_contents", ["guide", "clip"]),
-])
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        ("width_mm", 121),
+        ("mass_g", 301),
+        ("runtime_hours", 5),
+        ("color", "green"),
+        ("material", "cotton"),
+        ("certification", "REACH"),
+        ("compatibility", "shelf"),
+        ("box_contents", ["guide", "clip"]),
+    ],
+)
 def test_claim_value_or_copy_mutation_is_rejected(mutation):
     catalog, scenario, claims = _copy_case()
     altered = deepcopy(claims)
@@ -143,8 +158,11 @@ def test_claim_value_or_copy_mutation_is_rejected(mutation):
     next(claim for claim in altered if claim["attribute"] == attribute)["value"] = value
     assert not supported_claim(catalog, scenario, next(c for c in altered if c["attribute"] == attribute))
     errors, _ = audit_copy(
-        render_proved_copy(altered), altered, catalog,
-        lambda claim: supported_claim(catalog, scenario, claim), strict=True,
+        render_proved_copy(altered),
+        altered,
+        catalog,
+        lambda claim: supported_claim(catalog, scenario, claim),
+        strict=True,
     )
     assert "invented_copy" in errors
 
