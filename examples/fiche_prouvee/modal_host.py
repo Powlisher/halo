@@ -6,7 +6,7 @@ import modal
 
 app = modal.App("fiche-prouvee-native-host")
 image = modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.0").entrypoint([])
-image = image.add_local_dir(".", "/workspace", copy=True)
+image = image.add_local_dir(".", "/workspace", copy=True, ignore=[".env", ".git", "**/__pycache__"])
 
 
 @app.function(image=image, gpu="H100", timeout=7_200)
@@ -38,6 +38,7 @@ def evaluate(model, seed, split="final"):
             str(seed),
             "--split",
             split,
+            "--reveal",
         ],
         cwd="/workspace",
         check=True,

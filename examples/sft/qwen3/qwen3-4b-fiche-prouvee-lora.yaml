@@ -2,6 +2,7 @@
 model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
 
 dataset:
+# Planned private repository during training; make it public for submission.
 - Powlisher/fiche-prouvee-sft@train
 conversation_field: messages
 tools_field: tools

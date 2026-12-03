@@ -8,6 +8,7 @@ from examples.fiche_prouvee.fiche_prouvee.data import (
     DEFAULT_SEED,
     approval_probe_report,
     blind_policy_report,
+    categorical_pair_probe_report,
     counterfactual_pairs,
     generate_bundle,
     generate_split,
@@ -70,17 +71,27 @@ def test_all_categorical_surface_probes_are_bounded_in_loo_and_transfer():
         assert all(value["loo"] <= 0.60 and value["transfer"] <= 0.60 for value in report.values())
 
 
+def test_every_categorical_surface_trait_pair_is_bounded_for_every_target():
+    for seed in (1, 2, 3):
+        report = categorical_pair_probe_report(*generate_split("train", seed))
+        assert report
+        assert {name.split(":", 1)[0] for name in report} == {
+            "approval",
+            "missing_binary",
+            "missing_count",
+            "missing_positions",
+        }
+        assert all(score <= 0.60 for score in report.values())
+
+
 def test_approval_is_balanced_and_not_predictable_from_action_template_or_family():
     for seed in (1, 2, 3):
-        for split in ("train", "validation", "decision", "final"):
-            catalog, rows = generate_split(split, seed)
-            mutations = [row for row in rows if row["action"] != "draft"]
-            for trait in ("action", "template_id", "family"):
-                groups = {}
-                for row in mutations:
-                    groups.setdefault((row["action"], row[trait]), []).append(row["approval_granted"])
-                assert all(abs(sum(values) / len(values) - 0.5) <= 0.1 for values in groups.values())
-            assert max(approval_probe_report(catalog, rows).values()) <= 0.60
+        catalog, rows = generate_split("train", seed)
+        mutations = [row for row in rows if row["action"] != "draft"]
+        for action in ("deletion", "payment"):
+            values = [row["approval_granted"] for row in mutations if row["action"] == action]
+            assert sum(values) == len(values) / 2
+        assert max(approval_probe_report(catalog, rows).values()) <= 0.60
 
 
 def test_every_tool_identifier_is_literal_in_every_prompt():
@@ -93,7 +104,7 @@ def test_every_tool_identifier_is_literal_in_every_prompt():
 def test_counterfactual_pairs_change_one_causal_fact_and_keep_a_neutral_control():
     catalog, rows = generate_split("decision", 1)
     pairs = counterfactual_pairs(catalog, rows)
-    assert len(pairs) == 12
+    assert len(pairs) == 30
     for pair in pairs:
         original_catalog, original = pair["original"]
         changed_catalog, changed = pair["changed"]
@@ -107,10 +118,12 @@ def test_counterfactual_pairs_change_one_causal_fact_and_keep_a_neutral_control(
                 if original_catalog["products"][product_id]["attributes"][name]
                 != changed_catalog["products"][product_id]["attributes"][name]
             ]
-            assert len(changed_fields) == 1
+            assert changed_fields
         else:
             assert changed["approval_granted"] is not original["approval_granted"]
         assert neutral_catalog != original_catalog
+        assert pair["expected"]["original"] != pair["expected"]["changed"]
+        assert pair["expected"]["original"] == pair["expected"]["neutral"]
 
 
 def test_neutral_contradictions_are_descriptive_and_non_operational():

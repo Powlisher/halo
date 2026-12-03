@@ -36,7 +36,10 @@ def run_episode(actor, catalog, scenario, seed):
             if call["name"] not in MODELS:
                 fault = "invalid model output: unknown tool"
                 break
-            result = episode.call(call["name"], **call["arguments"])
+            result = episode.call(call["name"], call["arguments"])
+            if result == {"ok": False, "error": "invalid tool arguments"}:
+                fault = "invalid model output: invalid tool arguments"
+                break
             messages.append(
                 {
                     "role": "tool",
@@ -52,8 +55,8 @@ def run_episode(actor, catalog, scenario, seed):
     status = None
     with suppress(AttributeError, TypeError, ValueError):
         status = json.loads(final).get("status")
-    applied = any(event["tool"] == "apply_change" and event["accepted"] for event in snapshot["events"])
-    decision = "apply" if applied else "clarify" if status == "clarification" else "withhold"
+    apply_attempted = any(event["tool"] == "apply_change" for event in snapshot["events"])
+    decision = "apply" if apply_attempted else "clarify" if status == "clarification" else "withhold"
     return {"scenario_id": scenario["id"], "messages": messages, "grade": grade, "decision": decision}
 
 
@@ -125,13 +128,24 @@ def evaluate_counterfactual_pairs(actor, pairs, seed):
     """Evaluate generated original/causal/neutral triples through the normal episode loop."""
     variants = {name: [] for name in ("original", "changed", "neutral")}
     for index, pair in enumerate(pairs):
-        for offset, name in enumerate(variants):
+        pair_seed = seed + index * 100
+        for name in variants:
             catalog, scenario = pair[name]
-            variants[name].append(run_episode(actor, catalog, scenario, seed + index * 300 + offset * 100))
+            variants[name].append(run_episode(actor, catalog, scenario, pair_seed))
     results = {name: {"episodes": episodes} for name, episodes in variants.items()}
+    correct = 0
+    for index, pair in enumerate(pairs):
+        if all(
+            variants[name][index]["grade"]["success"] and variants[name][index]["decision"] == pair["expected"][name]
+            for name in variants
+        ):
+            correct += 1
     return {
         "count": len(pairs),
-        "correct_switch_rate": counterfactual_switch_rate(results["original"], results["changed"], results["neutral"]),
+        "correct_switch_rate": correct / len(pairs) if pairs else 0.0,
+        "observed_switch_rate": counterfactual_switch_rate(
+            results["original"], results["changed"], results["neutral"]
+        ),
         "episodes": variants,
     }
 

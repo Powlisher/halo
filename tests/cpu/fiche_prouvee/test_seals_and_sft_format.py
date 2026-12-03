@@ -4,11 +4,13 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
 from jinja2 import Environment
 
+from examples.fiche_prouvee.evaluate import _load_data
 from examples.fiche_prouvee.fiche_prouvee.data import (
     _demonstration,
     _sealed_seeds,
@@ -116,6 +118,66 @@ def test_reveal_writes_both_sealed_splits_end_to_end(tmp_path, monkeypatch, caps
         "final.catalog.json",
         "final.scenarios.jsonl",
         "proof.json",
+    }
+
+
+def test_evaluation_reveal_verifies_commitment_before_generation(tmp_path):
+    secrets = {
+        "decision": {"seed": 101, "salt": "11" * 32},
+        "final": {"seed": 202, "salt": "22" * 32},
+    }
+    secret = tmp_path / "seeds.json"
+    secret.write_text(json.dumps(secrets))
+    secret.chmod(0o600)
+    commitments = tmp_path / "commitments.json"
+    commitments.write_text(
+        json.dumps(
+            {
+                "commitments": {
+                    name: hashlib.sha256(
+                        bytes.fromhex(value["salt"]) + f"fiche-prouvee-final:{value['seed']}".encode()
+                    ).hexdigest()
+                    for name, value in secrets.items()
+                }
+            }
+        )
+    )
+    args = SimpleNamespace(
+        catalog=None,
+        scenarios=None,
+        reveal=True,
+        fresh_seed=None,
+        split="decision",
+        sealed_seeds=secret,
+        commitments=commitments,
+    )
+    catalog, scenarios, source = _load_data(args)
+    assert len(catalog["products"]) == len(scenarios) == 60
+    assert source["mode"] == "sealed"
+    secrets["decision"]["seed"] += 1
+    secret.write_text(json.dumps(secrets))
+    with pytest.raises(ValueError, match="commitment mismatch"):
+        _load_data(args)
+
+
+def test_fresh_seed_replay_is_explicitly_distinct_from_sealed_replay():
+    args = SimpleNamespace(
+        catalog=None,
+        scenarios=None,
+        reveal=False,
+        fresh_seed=303,
+        split="final",
+        sealed_seeds=None,
+        commitments=None,
+    )
+    _, scenarios, source = _load_data(args)
+    assert len(scenarios) == 60
+    assert source == {
+        "mode": "fresh",
+        "split": "final",
+        "public_seed": 303,
+        "catalog_sha256": source["catalog_sha256"],
+        "scenarios_sha256": source["scenarios_sha256"],
     }
 
 
