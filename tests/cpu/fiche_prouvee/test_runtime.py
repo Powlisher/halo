@@ -97,7 +97,6 @@ def test_checkpoint_provenance_resolves_revision_and_hashes_sorted_safetensors(t
             "repo_id": "owner/model",
             "revision": "a" * 40,
             "allow_patterns": "*.safetensors",
-            "local_files_only": True,
         }
         return weights
 

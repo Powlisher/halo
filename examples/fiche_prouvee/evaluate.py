@@ -88,7 +88,6 @@ def _model_provenance(model, revision=None, api=None, snapshot=None):
         repo_id=model,
         revision=resolved,
         allow_patterns="*.safetensors",
-        local_files_only=True,
     )
     return {"hub_revision": resolved, "weights_sha256": _weights_sha256(directory)}
 
@@ -176,16 +175,20 @@ def main():
     parser.add_argument("--greedy", action="store_true")
     parser.add_argument("--run-id", help="Distinct label for a repeated run; existing output is never overwritten")
     parser.add_argument("--limit", type=int, help="Evaluate only the first N public replay cases")
+    parser.add_argument("--offset", type=int, default=0, help="Skip the first N public replay cases")
     args = parser.parse_args()
     submission_revision = _submission_revision()
     catalog, scenarios, data_source = _load_data(args)
-    if args.limit is not None:
-        if args.limit <= 0 or args.reveal:
-            raise ValueError("--limit must be positive and is only allowed for public, unsealed replay")
-        scenarios = scenarios[: args.limit]
+    if args.offset or args.limit is not None:
+        if args.offset < 0 or (args.limit is not None and args.limit <= 0) or args.reveal:
+            raise ValueError("--offset must be non-negative, --limit positive, and both require public replay")
+        end = None if args.limit is None else args.offset + args.limit
+        scenarios = scenarios[args.offset : end]
         scenarios_text = "".join(canonical(row) + "\n" for row in scenarios)
         data_source["scenarios_sha256"] = hashlib.sha256(scenarios_text.encode()).hexdigest()
-        data_source["limit"] = args.limit
+        data_source["offset"] = args.offset
+        if args.limit is not None:
+            data_source["limit"] = args.limit
     model_provenance = _model_provenance(args.model, args.revision)
     output = _output_path(
         args.output,

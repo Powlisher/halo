@@ -1,0 +1,40 @@
+"""Separate Modal app for evaluation with sealed seeds."""
+
+import json
+import os
+import stat
+import tempfile
+from pathlib import Path
+
+import modal
+
+from examples.fiche_prouvee.modal_host import OUTPUT_MOUNT, _run_evaluation, hf_secret, image, outputs
+
+app = modal.App("fiche-prouvee-native-reveal")
+seed_secret = modal.Secret.from_name("fiche-prouvee-seeds")
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=7_200,
+    secrets=[hf_secret, seed_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def reveal(model, seed, revision=None, split="final", compare_base=False):
+    """Evaluate one model on a sealed lot; base comparison is an explicit opt-in."""
+    payload = os.environ["HALO_SEALED_SEEDS_JSON"]
+    json.loads(payload)
+    with tempfile.TemporaryDirectory(prefix="fiche-prouvee-seeds-", dir="/dev/shm") as temporary:
+        seed_file = Path(temporary) / "sealed-seeds.json"
+        descriptor = os.open(seed_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRUSR | stat.S_IWUSR)
+        with os.fdopen(descriptor, "w") as stream:
+            stream.write(payload)
+        _run_evaluation(
+            model,
+            revision,
+            seed,
+            split,
+            ("--reveal", "--sealed-seeds", str(seed_file)),
+            compare_base=compare_base,
+        )
