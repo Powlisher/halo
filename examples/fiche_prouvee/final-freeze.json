@@ -1,0 +1,1 @@
+{"expected_submission_revision":"git:HEAD","protocol":"human-docs/fiche-prouvee-protocol.md#final2-amendment-2026-12-04-before-opening","rule":"HALO_SUBMISSION_REVISION must equal the clean checkout HEAD; this committed marker is part of that HEAD"}

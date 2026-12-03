@@ -42,6 +42,7 @@ COMMIT_ATTEMPTS = 3
 PAID_EVALUATION_TIMEOUT_SECONDS = int(2.50 / 4.29 * 3_600)
 PAID_EVALUATION_STARTUP_TIMEOUT_SECONDS = 60
 GENERAL_REGRESSION_TIMEOUT_SECONDS = 775
+IFEVAL_REGRESSION_TIMEOUT_SECONDS = 825
 
 
 def _commit_outputs(context, *, attempts=COMMIT_ATTEMPTS, delay=1):
@@ -348,10 +349,11 @@ def aggregate(model_json, base_json, output_dir):
     timeout=GENERAL_REGRESSION_TIMEOUT_SECONDS,
     startup_timeout=60,
     scaledown_window=2,
+    secrets=[hf_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )
 def general_regression(model, model_revision, base_model, base_revision, output_path):
-    """Run the pinned 500-row public MMLU comparison without a Hub token."""
+    """Run the pinned 500-row public MMLU comparison with private-checkpoint access."""
     output = Path(output_path).resolve()
     mount = Path(OUTPUT_MOUNT).resolve()
     if mount not in output.parents:
@@ -377,6 +379,44 @@ def general_regression(model, model_revision, base_model, base_revision, output_
         check=True,
     )
     _commit_outputs("general regression")
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=IFEVAL_REGRESSION_TIMEOUT_SECONDS,
+    startup_timeout=60,
+    scaledown_window=2,
+    secrets=[hf_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def ifeval_regression(model, model_revision, base_model, base_revision, output_path):
+    """Run the registered 50-row generative subset within an approximately $1 cap."""
+    output = Path(output_path).resolve()
+    mount = Path(OUTPUT_MOUNT).resolve()
+    if mount not in output.parents:
+        raise ValueError("IFEval-regression output must be inside the outputs Volume")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "examples.fiche_prouvee.ifeval_regression",
+            "--model",
+            model,
+            "--model-revision",
+            model_revision,
+            "--base-model",
+            base_model,
+            "--base-revision",
+            base_revision,
+            "--output",
+            str(output),
+        ],
+        cwd="/workspace",
+        check=True,
+    )
+    _commit_outputs("IFEval regression")
 
 
 @app.function(image=image, gpu="H100", timeout=600, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})

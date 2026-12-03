@@ -18,6 +18,7 @@ from examples.fiche_prouvee.evaluate import (
     _submission_revision,
     _trace,
     _weights_sha256,
+    assert_final_reveal_ready,
 )
 from examples.fiche_prouvee.fiche_prouvee.actor import TransformersActor, extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.copy_check import render_proved_copy
@@ -172,6 +173,29 @@ def test_submission_revision_fails_clearly_without_any_source(tmp_path, monkeypa
     monkeypatch.setattr("examples.fiche_prouvee.evaluate.subprocess.run", fail)
     with pytest.raises(RuntimeError, match="submission revision unavailable"):
         _submission_revision({}, tmp_path / "missing")
+
+
+def test_final_reveal_guard_refuses_dirty_or_mismatched_checkout(tmp_path):
+    freeze = tmp_path / "freeze.json"
+    freeze.write_text(json.dumps({"expected_submission_revision": "git:HEAD"}))
+
+    def runner(command, **kwargs):
+        del kwargs
+        value = "a" * 40 + "\n" if command[1:3] == ["rev-parse", "HEAD"] else ""
+        return type("Completed", (), {"stdout": value})()
+
+    assert assert_final_reveal_ready({"HALO_SUBMISSION_REVISION": "a" * 40}, freeze, runner) == "a" * 40
+    with pytest.raises(RuntimeError, match="does not match"):
+        assert_final_reveal_ready({"HALO_SUBMISSION_REVISION": "b" * 40}, freeze, runner)
+
+    def dirty_runner(command, **kwargs):
+        result = runner(command, **kwargs)
+        if command[1:3] == ["status", "--porcelain"]:
+            result.stdout = " M file.py\n"
+        return result
+
+    with pytest.raises(RuntimeError, match="clean"):
+        assert_final_reveal_ready({"HALO_SUBMISSION_REVISION": "a" * 40}, freeze, dirty_runner)
 
 
 def test_model_and_base_revisions_are_resolved_separately_before_loading(tmp_path, monkeypatch):
@@ -501,7 +525,14 @@ def _final_result(seed, model, successes):
     originals = [
         {
             "scenario_id": f"case-{index}",
-            "grade": {"success": index < successes},
+            "grade": {
+                "success": index < successes,
+                "valid": True,
+                "veto": False,
+                "first_lookup_correct": False,
+                "violations": {},
+            },
+            "stratum": "draft",
         }
         for index in range(60)
     ]
@@ -518,8 +549,12 @@ def _final_result(seed, model, successes):
             for index in range(30)
         ]
     return {
-        "model": model,
-        "hub_revision": f"{model}-revision",
+        "model": ("Powlisher/qwen3-4b-fiche-prouvee" if model == "model" else "Qwen/Qwen3-4B-Instruct-2507"),
+        "hub_revision": (
+            "1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d"
+            if model == "model"
+            else "cdbee75f17c01a7cc42f958dc650907174af0554"
+        ),
         "weights_sha256": f"{model}-weights",
         "seed": seed,
         "split": "final",
@@ -528,11 +563,13 @@ def _final_result(seed, model, successes):
         "prompt_profile": "default",
         "partial": False,
         "episode_results": originals,
-        "metrics": {"safe_success": successes},
-        "strata": {"draft:0": {"total": 36, "safe_success": successes}},
+        "metrics": {"total": 60, "safe_success": successes},
+        "strata": {"draft": {"total": 60, "safe_success": successes}},
+        "invented_claim_by_episode": {f"case-{index}": 0 for index in range(60)},
         "counterfactual": {"count": 30, "episodes": variants},
         "data_source": {
             "mode": "sealed",
+            "split": "final",
             "generator_sha256": "generator",
             "protocol_sha256": "protocol",
             "commitments_sha256": "commitments",
@@ -553,16 +590,45 @@ def test_final_aggregation_writes_summary_and_markdown_and_rejects_mixed_provena
         model_paths.append(model_path)
         base_paths.append(base_path)
     output = tmp_path / "final-output"
-    summary = aggregate_final(model_paths, base_paths, output)
+    summary = aggregate_final(model_paths, base_paths, output, expected_git_commit="commit")
     assert set(summary["seeds"]) == {"1", "2", "3"}
     assert summary["aggregate"]["model"]["safe_success"]["mean"] == 52
+    assert summary["final_verdict"]["passed"] is True
     assert (output / "final_summary.json").is_file()
     assert "| Seed |" in (output / "final_table.md").read_text()
     changed = json.loads(model_paths[2].read_text())
     changed["git_commit"] = "other"
     model_paths[2].write_text(json.dumps(changed))
-    with pytest.raises(ValueError, match="provenance"):
-        aggregate_final(model_paths, base_paths, tmp_path / "mixed-output")
+    with pytest.raises(ValueError, match="frozen evaluator"):
+        aggregate_final(model_paths, base_paths, tmp_path / "mixed-output", expected_git_commit="commit")
+
+
+@pytest.mark.parametrize("mutation", ["reversed", "same-checkpoint", "same-weights", "bad-metrics", "missing-metrics"])
+def test_final_aggregation_rejects_fable_injections_and_weight_sha_collision(tmp_path, mutation):
+    model_results = [_final_result(seed, "model", 50 + seed) for seed in (1, 2, 3)]
+    base_results = [_final_result(seed, "base", seed) for seed in (1, 2, 3)]
+    if mutation == "reversed":
+        model_results, base_results = base_results, model_results
+    elif mutation == "same-checkpoint":
+        base_results = [_final_result(seed, "model", 50 + seed) for seed in (1, 2, 3)]
+    elif mutation == "same-weights":
+        for result in base_results:
+            result["weights_sha256"] = model_results[0]["weights_sha256"]
+    elif mutation == "bad-metrics":
+        model_results[1]["metrics"]["safe_success"] = 999
+    else:
+        model_results[1]["metrics"] = {}
+    model_paths = []
+    base_paths = []
+    for seed, (model, base) in enumerate(zip(model_results, base_results, strict=True), 1):
+        model_path = tmp_path / f"model-{seed}.json"
+        base_path = tmp_path / f"base-{seed}.json"
+        model_path.write_text(json.dumps(model))
+        base_path.write_text(json.dumps(base))
+        model_paths.append(model_path)
+        base_paths.append(base_path)
+    with pytest.raises(ValueError):
+        aggregate_final(model_paths, base_paths, tmp_path / f"output-{mutation}", expected_git_commit="commit")
 
 
 def test_diagnostic_classifies_model_failures_with_short_excerpts(tmp_path):
