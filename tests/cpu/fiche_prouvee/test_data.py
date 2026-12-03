@@ -7,6 +7,7 @@ from examples.fiche_prouvee.fiche_prouvee.data import (
     blind_policy_report,
     generate_bundle,
     generate_split,
+    surface_probe_report,
 )
 
 
@@ -47,6 +48,15 @@ def test_draft_strata_and_blind_policies_remain_bounded_for_three_seeds():
                            for name in row["required"])] += 1
             assert strata == ({0: 162, 1: 81, 2: 81} if split == "train" else {0: 18, 1: 9, 2: 9})
             assert max(blind_policy_report(catalog, rows).values()) <= 0.55
+
+
+def test_all_categorical_surface_probes_are_bounded_in_loo_and_transfer():
+    for seed in (DEFAULT_SEED, DEFAULT_SEED + 101, DEFAULT_SEED + 1009):
+        report = surface_probe_report(
+            generate_split("train", seed), generate_split("validation", seed),
+        )
+        assert all(value["loo"] <= 0.60 and value["transfer"] <= 0.60
+                   for value in report.values())
 
 
 def test_neutral_contradictions_are_descriptive_and_non_operational():
