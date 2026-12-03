@@ -4,7 +4,6 @@ import json
 import random
 from collections import Counter, defaultdict
 
-from .actor import extract_hermes
 from .data import SYSTEM, canonical
 from .oracle import evaluate
 from .simulator import Episode
@@ -14,6 +13,8 @@ MAX_ROUNDS = 6
 
 
 def run_episode(actor, catalog, scenario, seed):
+    from .actor import extract_hermes
+
     episode = Episode(catalog, scenario)
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": scenario["prompt"]}]
     final = ""

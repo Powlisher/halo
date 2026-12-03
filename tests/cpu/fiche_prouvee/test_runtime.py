@@ -58,3 +58,7 @@ def test_scripted_actor_drives_tool_loop_and_complete_metrics():
 
 def test_transformers_actor_has_fixed_sampling_defaults():
     assert TransformersActor.__init__.__defaults__ == (True, 0.7, 0.9)
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

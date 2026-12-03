@@ -9,7 +9,11 @@ import pytest
 import yaml
 from jinja2 import Environment
 
-from fiche_prouvee.data import _demonstration, _sealed_seeds, generate_split
+from examples.fiche_prouvee.fiche_prouvee.data import (
+    _demonstration,
+    _sealed_seeds,
+    generate_split,
+)
 
 
 ROOT = Path(__file__).parents[3]
@@ -88,3 +92,7 @@ def test_vendorized_qwen_template_and_hermes_frames_match():
     assert rendered.count("<|im_start|>assistant\n") == sum(
         message["role"] == "assistant" for message in row["messages"]
     )
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

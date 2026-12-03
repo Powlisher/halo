@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from examples.fiche_prouvee.fiche_prouvee.content_guard import scan_paths, violations
 
 ROOT = Path(__file__).parents[3]
@@ -23,3 +25,7 @@ def test_every_added_benchmark_file_is_neutral():
     ]
     files = [path for path in paths if path.is_file() and "__pycache__" not in path.parts]
     assert not scan_paths(files)
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
