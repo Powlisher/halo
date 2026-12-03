@@ -6,6 +6,8 @@ import math
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
@@ -238,14 +240,180 @@ def aggregate(model_path, base_path, output_dir, *, decision_gate=False):
     return comparison
 
 
+def _mean_std(values):
+    mean = sum(values) / len(values)
+    variance = sum((value - mean) ** 2 for value in values) / (len(values) - 1)
+    return {"mean": mean, "standard_deviation": math.sqrt(variance)}
+
+
+def _final_identity(result, name):
+    required = (
+        "model",
+        "hub_revision",
+        "weights_sha256",
+        "split",
+        "batch_fingerprint",
+        "git_commit",
+        "prompt_profile",
+    )
+    for key in required:
+        if result.get(key) is None or isinstance(result.get(key), str) and not result[key].strip():
+            raise ValueError(f"{name} result has missing or empty provenance field {key}")
+    source = result.get("data_source")
+    if not isinstance(source, dict) or source.get("mode") != "sealed":
+        raise ValueError(f"{name} result is not from a sealed lot")
+    for key in ("generator_sha256", "protocol_sha256", "commitments_sha256", "catalog_sha256", "scenarios_sha256"):
+        if not isinstance(source.get(key), str) or not source[key].strip():
+            raise ValueError(f"{name} result has missing or empty provenance field {key}")
+    return {key: result[key] for key in ("split", "batch_fingerprint", "git_commit", "prompt_profile")} | {
+        key: source[key]
+        for key in ("generator_sha256", "protocol_sha256", "commitments_sha256", "catalog_sha256", "scenarios_sha256")
+    }
+
+
+def _final_row(result, name):
+    if result.get("partial") is not False:
+        raise ValueError(f"{name} result is partial")
+    episodes = result.get("episode_results")
+    if not isinstance(episodes, list) or len(episodes) != 60:
+        raise ValueError(f"{name} result requires exactly 60 original episodes")
+    result["episodes"] = episodes
+    _require_unique_episodes(result, name)
+    strata = _validated_counterfactual(result, name)
+    return {
+        "safe_success": result["metrics"].get("safe_success", 0),
+        "strata": result.get("strata", {}),
+        "counterfactual": {
+            "overall": sum(value["correct"] for value in strata.values()),
+            "draft": strata["draft"]["correct"],
+            "approval": strata["approval"]["correct"],
+        },
+        "invented_claim_by_episode": result.get("invented_claim_by_episode", {}),
+        "invented_claim_episodes": result["metrics"].get("invented_claim_episodes", 0),
+        "invented_copy": result["metrics"].get("invented_copy", 0),
+        "unverifiable_copy": result["metrics"].get("unverifiable_copy", 0),
+        "invalid": result["metrics"].get("invalid", 0),
+    }
+
+
+def _final_markdown(summary):
+    rows = [
+        "| Seed | Modèle safe | Base safe | McNemar p | Différence [IC95] | Bascule modèle | Bascule base |",
+        "|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for seed, result in summary["seeds"].items():
+        comparison = result["comparison"]
+        interval = comparison["safe_success_difference_ci95"]
+        rows.append(
+            f"| {seed} | {result['model']['safe_success']}/60 | {result['base']['safe_success']}/60 | "
+            f"{comparison['mcnemar_p']:.6g} | {comparison['safe_success_difference']:.3f} "
+            f"[{interval[0]:.3f}; {interval[1]:.3f}] | "
+            f"{result['model']['counterfactual']['overall']}/30 | "
+            f"{result['base']['counterfactual']['overall']}/30 |"
+        )
+    return "\n".join(rows) + "\n"
+
+
+def aggregate_final(model_paths, base_paths, output_dir):
+    """Aggregate the three frozen final pairs and refuse incomplete or mixed provenance."""
+    if len(model_paths) != 3 or len(base_paths) != 3:
+        raise ValueError("final aggregation requires three model JSONs and three base JSONs")
+    output = Path(output_dir).resolve()
+    if output == ROOT or ROOT in output.parents:
+        raise ValueError("final aggregation output must be outside the repository checkout")
+    results = {}
+    provenance = None
+    role_identity = {"model": None, "base": None}
+    for role, paths in (("model", model_paths), ("base", base_paths)):
+        for path in paths:
+            result = json.loads(Path(path).read_text())
+            seed = result.get("seed")
+            if seed not in {1, 2, 3} or seed in results.get(role, {}):
+                raise ValueError(f"{role} results require the unique seeds 1, 2, and 3")
+            identity = _final_identity(result, f"{role} seed {seed}")
+            if result["split"] != "final" or result["prompt_profile"] != "default":
+                raise ValueError("principal final results require the final split and default prompt profile")
+            if provenance is None:
+                provenance = identity
+            elif identity != provenance:
+                raise ValueError("final results do not have matching lot and evaluator provenance")
+            current_role = (result["model"], result["hub_revision"], result["weights_sha256"])
+            if role_identity[role] is None:
+                role_identity[role] = current_role
+            elif role_identity[role] != current_role:
+                raise ValueError(f"{role} results do not use one frozen checkpoint")
+            results.setdefault(role, {})[seed] = (result, _final_row(result, f"{role} seed {seed}"))
+    if set(results["model"]) != {1, 2, 3} or set(results["base"]) != {1, 2, 3}:
+        raise ValueError("final results require the unique seeds 1, 2, and 3")
+    seeds = {}
+    for seed in (1, 2, 3):
+        model, model_row = results["model"][seed]
+        base, base_row = results["base"][seed]
+        comparison = _final_comparison(base, model)
+        seeds[str(seed)] = {"model": model_row, "base": base_row, "comparison": comparison}
+    summary = {
+        "schema_version": 1,
+        "provenance": provenance,
+        "models": {
+            role: dict(zip(("id", "revision", "weights_sha256"), values, strict=True))
+            for role, values in role_identity.items()
+        },
+        "seeds": seeds,
+        "aggregate": {},
+    }
+    for role in ("model", "base"):
+        summary["aggregate"][role] = {
+            metric: _mean_std([seeds[str(seed)][role][metric] for seed in (1, 2, 3)])
+            for metric in (
+                "safe_success",
+                "invented_claim_episodes",
+                "invented_copy",
+                "unverifiable_copy",
+                "invalid",
+            )
+        }
+        summary["aggregate"][role]["counterfactual"] = {
+            stratum: _mean_std([seeds[str(seed)][role]["counterfactual"][stratum] for seed in (1, 2, 3)])
+            for stratum in ("overall", "draft", "approval")
+        }
+        stratum_sets = [set(seeds[str(seed)][role]["strata"]) for seed in (1, 2, 3)]
+        if any(keys != stratum_sets[0] for keys in stratum_sets[1:]):
+            raise ValueError(f"{role} results do not contain the same final strata")
+        stratum_keys = stratum_sets[0]
+        summary["aggregate"][role]["strata"] = {
+            stratum: {
+                metric: _mean_std([seeds[str(seed)][role]["strata"][stratum].get(metric, 0) for seed in (1, 2, 3)])
+                for metric in ("total", "safe_success")
+            }
+            for stratum in sorted(stratum_keys)
+        }
+    summary["aggregate"]["comparison"] = {
+        metric: _mean_std([seeds[str(seed)]["comparison"][metric] for seed in (1, 2, 3)])
+        for metric in ("gains", "losses", "mcnemar_p", "safe_success_difference")
+    }
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "final_summary.json").write_text(canonical(summary) + "\n")
+    (output / "final_table.md").write_text(_final_markdown(summary))
+    return summary
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model-json", required=True)
-    parser.add_argument("--base-json", required=True)
+    parser.add_argument("--model-json")
+    parser.add_argument("--base-json")
+    parser.add_argument("--final-model-json", action="append", default=[])
+    parser.add_argument("--final-base-json", action="append", default=[])
     parser.add_argument("--output", required=True)
     parser.add_argument("--decision-gate", action="store_true")
     args = parser.parse_args()
-    aggregate(args.model_json, args.base_json, args.output, decision_gate=args.decision_gate)
+    if args.final_model_json or args.final_base_json:
+        if args.model_json or args.base_json or args.decision_gate:
+            parser.error("final aggregation cannot be combined with pair aggregation")
+        aggregate_final(args.final_model_json, args.final_base_json, args.output)
+    elif args.model_json and args.base_json:
+        aggregate(args.model_json, args.base_json, args.output, decision_gate=args.decision_gate)
+    else:
+        parser.error("provide --model-json and --base-json, or three final pairs")
 
 
 if __name__ == "__main__":

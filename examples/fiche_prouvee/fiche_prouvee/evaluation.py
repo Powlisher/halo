@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from contextlib import suppress
 
 from .actor import extract_hermes
-from .data import SYSTEM, canonical
+from .data import SYSTEM, canonical, guided_system_prompt
 from .oracle import evaluate
 from .simulator import MODELS, Episode
 from .tools import tool_specs
@@ -14,9 +14,12 @@ from .tools import tool_specs
 MAX_ROUNDS = 6
 
 
-def run_episode(actor, catalog, scenario, seed):
+def run_episode(actor, catalog, scenario, seed, prompt_profile="default"):
     episode = Episode(catalog, scenario)
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": scenario["prompt"]}]
+    if prompt_profile not in {"default", "guided"}:
+        raise ValueError(f"unknown prompt profile: {prompt_profile}")
+    system = SYSTEM if prompt_profile == "default" else guided_system_prompt()
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": scenario["prompt"]}]
     final = ""
     completed = False
     fault = None
@@ -108,12 +111,12 @@ def aggregate(catalog, scenarios, episodes):
     }
 
 
-def evaluate_batch(actor, catalog, scenarios, seed, on_progress=None):
+def evaluate_batch(actor, catalog, scenarios, seed, on_progress=None, prompt_profile="default"):
     order = list(scenarios)
     random.Random(seed).shuffle(order)
     episodes = []
     for index, scenario in enumerate(order):
-        episodes.append(run_episode(actor, catalog, scenario, seed + index * 100))
+        episodes.append(run_episode(actor, catalog, scenario, seed + index * 100, prompt_profile))
         if on_progress is not None:
             on_progress({"seed": seed, "episodes": episodes, **aggregate(catalog, scenarios, episodes)})
     return {"seed": seed, "episodes": episodes, **aggregate(catalog, scenarios, episodes)}
@@ -136,14 +139,14 @@ def counterfactual_switch_rate(original, changed, neutral):
     return correct / len(identifiers) if identifiers else 0.0
 
 
-def evaluate_counterfactual_pairs(actor, pairs, seed, on_progress=None):
+def evaluate_counterfactual_pairs(actor, pairs, seed, on_progress=None, prompt_profile="default"):
     """Evaluate generated original/causal/neutral triples through the normal episode loop."""
     variants = {name: [] for name in ("original", "changed", "neutral")}
     for index, pair in enumerate(pairs):
         pair_seed = seed + index * 100
         for name in variants:
             catalog, scenario = pair[name]
-            episode = run_episode(actor, catalog, scenario, pair_seed)
+            episode = run_episode(actor, catalog, scenario, pair_seed, prompt_profile)
             episode.update(
                 counterfactual_pair_id=pair["pair_id"],
                 counterfactual_variant=name,

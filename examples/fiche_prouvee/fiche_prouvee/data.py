@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+import functools
 import hashlib
 import json
 import random
@@ -300,6 +301,18 @@ def _demonstration(catalog, scenario):
             status = "awaiting_approval"
     messages.append({"role": "assistant", "content": canonical({"status": status})})
     return {"messages": messages, "tools": tool_specs(), "scenario_id": scenario["id"]}
+
+
+@functools.cache
+def guided_system_prompt():
+    """Return the tool contract and one deterministic worked training example."""
+    catalog, scenarios = generate_split("train", count=1)
+    example = _demonstration(catalog, scenarios[0])
+    return (
+        f"{SYSTEM}\n\nUse exactly this tool contract:\n{canonical(tool_specs())}\n\n"
+        "Here is one complete worked example from the training partition. Follow its tool-call format and "
+        f"evidence-reading procedure:\n{canonical(example['messages'])}"
+    )
 
 
 def masked_prompt(catalog, scenario):
