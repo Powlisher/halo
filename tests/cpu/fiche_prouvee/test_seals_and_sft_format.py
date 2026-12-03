@@ -13,6 +13,7 @@ from jinja2 import Environment
 from examples.fiche_prouvee.evaluate import _load_data
 from examples.fiche_prouvee.fiche_prouvee.data import (
     _demonstration,
+    _published_seeds,
     _sealed_seeds,
     generate_split,
     guided_system_prompt,
@@ -75,6 +76,56 @@ def test_sealed_seed_commitment_rejects_any_changed_value(tmp_path):
     )
     with pytest.raises(ValueError, match="commitment mismatch"):
         _sealed_seeds(secret, commitments)
+
+
+def test_published_seed_verification_accepts_mode_644_and_rejects_a_commitment_mismatch(tmp_path, monkeypatch, capsys):
+    secrets = {
+        "decision": {"seed": 101, "salt": "11" * 32},
+        "final": {"seed": 202, "salt": "22" * 32},
+    }
+    published = tmp_path / "published-seeds.json"
+    published.write_text(json.dumps(secrets))
+    published.chmod(0o644)
+    commitments = tmp_path / "commitments.json"
+    commitments.write_text(
+        json.dumps(
+            {
+                "commitments": {
+                    name: hashlib.sha256(
+                        bytes.fromhex(value["salt"]) + f"fiche-prouvee-final:{value['seed']}".encode()
+                    ).hexdigest()
+                    for name, value in secrets.items()
+                }
+            }
+        )
+    )
+    assert _published_seeds(published, commitments) == {"decision": 101, "final": 202}
+    output = tmp_path / "public-verification"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "generate.py",
+            "--output",
+            str(output),
+            "--published-seeds",
+            str(published),
+            "--commitments",
+            str(commitments),
+        ],
+    )
+    main()
+    capsys.readouterr()
+    assert {path.name for path in output.iterdir()} == {
+        "decision.catalog.json",
+        "decision.scenarios.jsonl",
+        "final.catalog.json",
+        "final.scenarios.jsonl",
+        "proof.json",
+    }
+    secrets["final"]["seed"] += 1
+    published.write_text(json.dumps(secrets))
+    with pytest.raises(ValueError, match="commitment mismatch"):
+        _published_seeds(published, commitments)
 
 
 def test_reveal_writes_both_sealed_splits_end_to_end(tmp_path, monkeypatch, capsys):

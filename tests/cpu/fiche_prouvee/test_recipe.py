@@ -14,6 +14,8 @@ from examples.fiche_prouvee import prepare_training_data
 RECIPE = Path(__file__).parents[3] / "examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml"
 MODAL_HOST = Path(__file__).parents[3] / "examples/fiche_prouvee/modal_host.py"
 MODAL_REVEAL = Path(__file__).parents[3] / "examples/fiche_prouvee/modal_reveal.py"
+GENERATE = Path(__file__).parents[3] / "examples/fiche_prouvee/fiche_prouvee/data.py"
+EVALUATE = Path(__file__).parents[3] / "examples/fiche_prouvee/evaluate.py"
 EVAL_SCRIPT = Path(__file__).parents[3] / "examples/fiche_prouvee/eval.sh"
 INLINE_EQUIVALENT = {
     "model_name_or_path": "Qwen/Qwen3-4B-Instruct-2507",
@@ -55,6 +57,12 @@ def test_yaml_matches_inline_training_keys_and_uses_verified_data():
 
 def test_eval_script_defaults_to_powlisher_model():
     assert "Powlisher/qwen3-4b-fiche-prouvee" in EVAL_SCRIPT.read_text()
+
+
+def test_published_seed_mode_is_generate_only():
+    assert 'choice.add_argument("--published-seeds")' in GENERATE.read_text()
+    assert "--published-seeds" not in EVALUATE.read_text()
+    assert "--published-seeds" not in MODAL_REVEAL.read_text()
 
 
 def test_modal_host_has_no_sealed_secret_and_persists_outputs():
