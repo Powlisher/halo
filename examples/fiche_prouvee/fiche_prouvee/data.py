@@ -754,11 +754,11 @@ def write_bundle(output, seed=DEFAULT_SEED, split_seeds=None, splits=None):
     return report
 
 
-def _sealed_seeds(secret_path, commitment_path):
-    secret_path = Path(secret_path).expanduser()
-    if secret_path.stat().st_mode & 0o077:
+def _verified_seeds(seed_path, commitment_path, *, require_private_mode):
+    seed_path = Path(seed_path).expanduser()
+    if require_private_mode and seed_path.stat().st_mode & 0o077:
         raise PermissionError("sealed seed file must have mode 600")
-    secrets = json.loads(secret_path.read_text())
+    secrets = json.loads(seed_path.read_text())
     commitment = json.loads(Path(commitment_path).read_text())
     if set(secrets) != {"decision", "final"} or not all(
         set(value) == {"seed", "salt"}
@@ -780,19 +780,33 @@ def _sealed_seeds(secret_path, commitment_path):
     return {split: value["seed"] for split, value in secrets.items()}
 
 
+def _sealed_seeds(secret_path, commitment_path):
+    """Load private sealed seeds after enforcing owner-only file permissions."""
+    return _verified_seeds(secret_path, commitment_path, require_private_mode=True)
+
+
+def _published_seeds(published_path, commitment_path):
+    """Load published seeds whose schema and salted commitments match the sealed record."""
+    return _verified_seeds(published_path, commitment_path, require_private_mode=False)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
     choice = parser.add_mutually_exclusive_group()
     choice.add_argument("--fresh-seed", type=int)
     choice.add_argument("--reveal", action="store_true")
+    choice.add_argument("--published-seeds")
     parser.add_argument("--sealed-seeds", default="~/.halo-budget/sealed-seeds.json")
     parser.add_argument(
         "--commitments",
         default=str(Path(__file__).resolve().parents[1] / "sealed-commitments.json"),
     )
     args = parser.parse_args()
-    if args.reveal:
+    if args.published_seeds:
+        seeds = _published_seeds(args.published_seeds, args.commitments)
+        report = write_bundle(args.output, DEFAULT_SEED, split_seeds=seeds, splits=("decision", "final"))
+    elif args.reveal:
         seeds = _sealed_seeds(args.sealed_seeds, args.commitments)
         report = write_bundle(args.output, DEFAULT_SEED, split_seeds=seeds, splits=("decision", "final"))
     elif args.fresh_seed is not None:
