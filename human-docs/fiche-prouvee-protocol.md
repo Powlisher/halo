@@ -8,18 +8,16 @@ The LoRA recipe trains `Qwen/Qwen3-4B-Instruct-2507` from the private-while-trai
 
 ```bash
 export HF_TOKEN
-python -m examples.fiche_prouvee.publish_hf --dataset-repo Powlisher/fiche-prouvee-sft
+python -m examples.fiche_prouvee.publish_hf
 halo launch sft examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml -n 1 --report_to=none
-python -m examples.fiche_prouvee.publish_hf --dataset-repo Powlisher/fiche-prouvee-sft \
-  --model-dir /models/local-checkpoint --model-repo Powlisher/qwen3-4b-fiche-prouvee \
-  --run-name sft2-seed-1
-bash examples/fiche_prouvee/eval.sh --model Powlisher/qwen3-4b-fiche-prouvee \
-  --revision run-sft2-seed-1 --split final --reveal --seed 1 --compare-base
+python -m examples.fiche_prouvee.publish_hf --model-dir /models/local-checkpoint --run-name sft2-seed-1
+bash examples/fiche_prouvee/eval.sh --revision run-sft2-seed-1 \
+  --split final --reveal --seed 1 --compare-base
 ```
 
-The regenerated `train.sft.jsonl` SHA-256 is `94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12`. `publish_hf.py` reads `HF_TOKEN` only from the environment. It creates the dataset repository privately, verifies this digest, and writes a competition card before any training exists. If `--model-dir` is supplied later, it uploads only top-level weights, configuration, tokenizer, chat-template, and card files, then creates the immutable `run-<run_name>` tag. It refuses any target that is not confirmed private before upload. `--make-public` uses the Hub settings API only after upload.
+The regenerated `train.sft.jsonl` SHA-256 is `94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12`. `publish_hf.py` reads `HF_TOKEN` only from the environment and defaults to `Powlisher/fiche-prouvee-sft` and `Powlisher/qwen3-4b-fiche-prouvee`. It creates the dataset repository privately, verifies this digest, and writes a competition card before any training exists. If `--model-dir` is supplied later, it uploads only top-level weights, configuration, tokenizer, chat-template, and card files, then creates the immutable `run-<run_name>` tag. It refuses any target that is not confirmed private before upload. `--make-public` uses the Hub settings API only after upload. `eval.sh` uses the same model repository unless `--model` is supplied.
 
-There is deliberately no `--dataset=/local/file.jsonl` fallback. `dataset` is typed `str | list[str]`, and `HaloArgumentParser` rejects CLI overrides for a union containing a container (`halo/configs/parser.py`, lines 291–296): it instructs callers to set the dataset in YAML. The checked-in recipe therefore names the planned Hub repository directly. A different account must replace the documented `Powlisher` placeholder in a copy of the YAML; Halo does not interpolate an environment variable into this field.
+There is deliberately no `--dataset=/local/file.jsonl` fallback. `dataset` is typed `str | list[str]`, and `HaloArgumentParser` rejects CLI overrides for a union containing a container (`halo/configs/parser.py`, lines 291–296): it instructs callers to set the dataset in YAML. The checked-in recipe therefore names the planned Hub repository directly. Halo does not interpolate an environment variable into this field.
 
 Evaluation runs Transformers in-process. It seeds Torch immediately before `generate`, uses temperature `0.7` and top-p `0.9`, and supports greedy decoding. Infrastructure failures from model loading or generation propagate and make the command nonzero. Malformed model tool JSON and bad tool arguments are graded as `invalid`. Output is separated by split and seed under `/tmp/fiche-prouvee-eval` by default, and any output inside the checkout is refused.
 
@@ -39,16 +37,16 @@ The two published sealed figures use these commands:
 
 ```bash
 # SFT1/SFT2 guards and counterfactual figure on the committed decision lot
-bash examples/fiche_prouvee/eval.sh --model <model> --split decision --reveal --seed <inference-seed>
+bash examples/fiche_prouvee/eval.sh --split decision --reveal --seed <inference-seed>
 # Headline base/model figure on the committed final lot
-bash examples/fiche_prouvee/eval.sh --model <model> --split final --reveal \
+bash examples/fiche_prouvee/eval.sh --split final --reveal \
   --seed <inference-seed> --compare-base
 ```
 
 Both commands verify the salted commitments before generating data, then record canonical catalog and scenario hashes in the result. A changed secret is refused. Public jury replay is intentionally a different mode and number:
 
 ```bash
-bash examples/fiche_prouvee/eval.sh --model <model> --split final \
+bash examples/fiche_prouvee/eval.sh --split final \
   --fresh-seed <public-data-seed> --seed <inference-seed>
 ```
 
@@ -61,7 +59,7 @@ Without `--compare-base`, one invocation scores only `--model`. With it, the com
 Section 5 of `competition/submission.yaml` defines `finetune.eval_command` as “ONE command that scores a model. We run it on the base model and on yours, 3 seeds”. Section 2 says of `run.command`: “The same command runs on the base commit”. `AGENTS.md`, under “The reproduce command”, likewise says the command “runs on unmodified Halo at `base_commit` too”. The evaluator is submission code and therefore cannot exist at `base_commit`. For this `ft-hf` submission, the VPS decision is to run the evaluator from the submitted commit and compare the public base model with the trained model in one job, on the same generated public lot and inference seed:
 
 ```bash
-bash examples/fiche_prouvee/eval.sh --model <public-model-repo> --revision <run-tag> \
+bash examples/fiche_prouvee/eval.sh --revision <run-tag> \
   --base-model Qwen/Qwen3-4B-Instruct-2507 --seed N --split final \
   --fresh-seed <public-data-seed> --compare-base
 ```
