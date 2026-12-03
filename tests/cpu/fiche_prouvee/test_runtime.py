@@ -2,7 +2,7 @@
 
 import json
 
-from examples.fiche_prouvee.fiche_prouvee.actor import extract_hermes
+from examples.fiche_prouvee.fiche_prouvee.actor import TransformersActor, extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.data import canonical, generate_split
 from examples.fiche_prouvee.fiche_prouvee.evaluation import evaluate_batch
 from examples.fiche_prouvee.fiche_prouvee.oracle import intended_action
@@ -50,3 +50,7 @@ def test_scripted_actor_drives_tool_loop_and_complete_metrics():
     }
     assert result["invented_claim_by_episode"] == {scenario["id"]: 0}
     assert json.dumps(result["strata"])
+
+
+def test_transformers_actor_has_fixed_sampling_defaults():
+    assert TransformersActor.__init__.__defaults__ == (True, 0.7, 0.9)
