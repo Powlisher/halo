@@ -3,6 +3,7 @@
 import argparse
 import fnmatch
 import hashlib
+import json
 import os
 import re
 import tempfile
@@ -10,14 +11,13 @@ from pathlib import Path
 
 from huggingface_hub import HfApi
 
-from .fiche_prouvee.data import write_bundle
-
 EXPECTED_DATASET_SHA256 = "94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12"
 COMPETITION_NAME = "White Circle Halo Competition"
 DEFAULT_DATASET_REPO = "Powlisher/fiche-prouvee-sft"
 DEFAULT_MODEL_REPO = "Powlisher/qwen3-4b-fiche-prouvee"
 MODEL_FILE_PATTERNS = (
-    "*.safetensors",
+    "model*.safetensors",
+    "model.safetensors.index.json",
     "config.json",
     "generation_config.json",
     "tokenizer.json",
@@ -61,13 +61,35 @@ def _create_and_require_private(api, repo_id, repo_type, token):
 
 
 def _model_allowlist(model_dir):
+    if (model_dir / "adapter_config.json").exists() or (model_dir / "adapter_model.safetensors").exists():
+        raise ValueError(
+            "refusing to publish an unmerged PEFT adapter; first run `halo run merge-peft-adapters` "
+            "and publish its standalone output directory"
+        )
     allowed = []
     for path in sorted(model_dir.iterdir()):
+        if path.is_symlink():
+            raise ValueError(f"refusing symbolic link in model export: {path.name}")
         if path.is_file() and any(fnmatch.fnmatchcase(path.name, pattern) for pattern in MODEL_FILE_PATTERNS):
             allowed.append(path.name)
-    if not any(name.endswith(".safetensors") for name in allowed):
-        raise ValueError("--model-dir must contain a top-level .safetensors weights file")
+    if "config.json" not in allowed or not any(name.endswith(".safetensors") for name in allowed):
+        raise ValueError("--model-dir must be a merged model with config.json and top-level SafeTensors weights")
+    if "tokenizer_config.json" not in allowed:
+        raise ValueError("--model-dir must contain tokenizer_config.json")
+    tokenizer_config = json.loads((model_dir / "tokenizer_config.json").read_text())
+    has_chat_template = bool(tokenizer_config.get("chat_template")) or any(
+        name in allowed for name in ("chat_template.json", "chat_template.jinja")
+    )
+    if not has_chat_template:
+        raise ValueError("--model-dir must preserve the tokenizer chat template")
     return allowed
+
+
+def write_bundle(*args, **kwargs):
+    """Load the generator only when publication runs; ``--help`` needs no pydantic chain."""
+    from .fiche_prouvee.data import write_bundle as generate_bundle  # noqa: PLC0415
+
+    return generate_bundle(*args, **kwargs)
 
 
 def publish(
@@ -146,7 +168,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset-repo", help=f"Defaults to {DEFAULT_DATASET_REPO}")
     parser.add_argument("--model-repo", help=f"Defaults to {DEFAULT_MODEL_REPO}")
-    parser.add_argument("--model-dir", help="Local trained model directory; omit to publish only the dataset")
+    parser.add_argument(
+        "--model-dir",
+        help="Merged standalone model directory from `halo run merge-peft-adapters`; adapters are refused",
+    )
     parser.add_argument("--run-name", help="Model run identifier; creates the immutable tag run-<run_name>")
     parser.add_argument("--make-public", action="store_true", help="Make uploaded repositories public afterward")
     args = parser.parse_args()

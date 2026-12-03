@@ -134,6 +134,8 @@ def test_default_model_repository_is_powlisher(tmp_path, generated_sha):
     model = tmp_path / "model"
     model.mkdir()
     (model / "model.safetensors").write_bytes(b"weights")
+    (model / "config.json").write_text("{}\n")
+    (model / "tokenizer_config.json").write_text('{"chat_template":"template"}\n')
     result = publish_hf.publish(
         model_dir=model,
         run_name="one",
@@ -158,6 +160,8 @@ def test_existing_public_model_is_refused_before_any_upload(tmp_path, generated_
     model = tmp_path / "model"
     model.mkdir()
     (model / "model.safetensors").write_bytes(b"weights")
+    (model / "config.json").write_text("{}\n")
+    (model / "tokenizer_config.json").write_text('{"chat_template":"template"}\n')
     model_repo = "offline-user/model"
     api = FakeApi({("model", model_repo): False})
     with pytest.raises(RuntimeError, match="model repository .* is not private"):
@@ -179,6 +183,7 @@ def test_model_upload_uses_allowlist_creates_run_tag_and_can_make_public(tmp_pat
         "model.safetensors",
         "config.json",
         "tokenizer.json",
+        "tokenizer_config.json",
         "chat_template.jinja",
         "README.md",
         ".env",
@@ -186,6 +191,7 @@ def test_model_upload_uses_allowlist_creates_run_tag_and_can_make_public(tmp_pat
         "training.log",
     ):
         (model / name).write_text("not-sensitive\n")
+    (model / "tokenizer_config.json").write_text('{"chat_template":"template"}\n')
     checkpoint = model / "checkpoint-1"
     checkpoint.mkdir()
     (checkpoint / "model.safetensors").write_text("intermediate\n")
@@ -204,6 +210,7 @@ def test_model_upload_uses_allowlist_creates_run_tag_and_can_make_public(tmp_pat
         "model.safetensors",
         "config.json",
         "tokenizer.json",
+        "tokenizer_config.json",
         "chat_template.jinja",
         "README.md",
     }
@@ -215,6 +222,25 @@ def test_model_upload_uses_allowlist_creates_run_tag_and_can_make_public(tmp_pat
     updates = [call for call in api.calls if call[0] == "update_repo_settings"]
     assert len(updates) == 2
     assert all(call[2]["private"] is False for call in updates)
+
+
+def test_model_upload_refuses_unmerged_adapter_and_symlinks(tmp_path, generated_sha):
+    del generated_sha
+    adapter = tmp_path / "adapter"
+    adapter.mkdir()
+    (adapter / "adapter_config.json").write_text("{}\n")
+    (adapter / "adapter_model.safetensors").write_bytes(b"adapter")
+    with pytest.raises(ValueError, match="unmerged PEFT adapter.*merge-peft-adapters"):
+        publish_hf.publish(model_dir=adapter, run_name="one", api=FakeApi(), token="offline-token")
+
+    merged = tmp_path / "merged"
+    merged.mkdir()
+    (merged / "config.json").write_text("{}\n")
+    (merged / "model.safetensors").write_bytes(b"weights")
+    (merged / "tokenizer_config.json").write_text('{"chat_template":"template"}\n')
+    (merged / "tokenizer.json").symlink_to(tmp_path / "outside-tokenizer.json")
+    with pytest.raises(ValueError, match="symbolic link"):
+        publish_hf.publish(model_dir=merged, run_name="one", api=FakeApi(), token="offline-token")
 
 
 def test_huggingface_hub_133_signatures_match_the_calls():

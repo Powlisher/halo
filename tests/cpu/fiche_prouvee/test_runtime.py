@@ -1,13 +1,21 @@
 """Scripted CPU coverage for tool extraction, evaluation, and metrics."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
 torch = pytest.importorskip("torch")
 
-from examples.fiche_prouvee.evaluate import _model_provenance, _output_path, _trace, _weights_sha256
+from examples.fiche_prouvee import evaluate
+from examples.fiche_prouvee.evaluate import (
+    _model_provenance,
+    _output_path,
+    _submission_revision,
+    _trace,
+    _weights_sha256,
+)
 from examples.fiche_prouvee.fiche_prouvee.actor import TransformersActor, extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.copy_check import render_proved_copy
 from examples.fiche_prouvee.fiche_prouvee.data import canonical, counterfactual_pairs, generate_split
@@ -100,10 +108,15 @@ def test_checkpoint_provenance_resolves_revision_and_hashes_sorted_safetensors(t
         "weights_sha256": expected,
     }
 
-    monkeypatch.setattr("examples.fiche_prouvee.evaluate._git_commit", lambda: "b" * 40)
     source = {"catalog_sha256": "c" * 64, "scenarios_sha256": "d" * 64}
     trace = _trace(
-        "owner/model", "Qwen/base", {"hub_revision": "a" * 40, "weights_sha256": expected}, 7, "final", source
+        "owner/model",
+        "Qwen/base",
+        {"hub_revision": "a" * 40, "weights_sha256": expected},
+        7,
+        "final",
+        source,
+        "b" * 40,
     )
     assert {
         "model",
@@ -117,13 +130,92 @@ def test_checkpoint_provenance_resolves_revision_and_hashes_sorted_safetensors(t
     } <= trace.keys()
 
 
-def test_output_path_refuses_checkout_and_existing_repetitions(tmp_path):
-    output = _output_path(tmp_path, "final", 1, "model")
-    output.mkdir()
+def test_output_path_creates_distinct_automatic_runs_and_refuses_explicit_repetition(tmp_path):
+    first = _output_path(tmp_path, "final", 1, "model")
+    first.mkdir(parents=True)
+    second = _output_path(tmp_path, "final", 1, "model")
+    assert first != second
+    explicit = _output_path(tmp_path, "final", 1, "model", run_id="jury-one")
+    explicit.mkdir(parents=True)
     with pytest.raises(FileExistsError):
-        _output_path(tmp_path, "final", 1, "model")
+        _output_path(tmp_path, "final", 1, "model", run_id="jury-one")
     with pytest.raises(ValueError, match="outside"):
         _output_path(Path(__file__).parents[3], "final", 1, "model")
+
+
+def test_submission_revision_prefers_environment_then_file_then_git(tmp_path, monkeypatch):
+    revision_file = tmp_path / "revision"
+    revision_file.write_text("f" * 40 + "\n")
+    assert _submission_revision({"HALO_SUBMISSION_REVISION": "e" * 40}, revision_file) == "e" * 40
+    assert _submission_revision({}, revision_file) == "f" * 40
+
+    revision_file.unlink()
+    monkeypatch.setattr(
+        "examples.fiche_prouvee.evaluate.subprocess.run",
+        lambda *args, **kwargs: type("Result", (), {"stdout": "a" * 40 + "\n"})(),
+    )
+    assert _submission_revision({}, revision_file) == "a" * 40
+
+
+def test_submission_revision_fails_clearly_without_any_source(tmp_path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise __import__("subprocess").CalledProcessError(128, args[0])
+
+    monkeypatch.setattr("examples.fiche_prouvee.evaluate.subprocess.run", fail)
+    with pytest.raises(RuntimeError, match="submission revision unavailable"):
+        _submission_revision({}, tmp_path / "missing")
+
+
+def test_model_and_base_revisions_are_resolved_separately_before_loading(tmp_path, monkeypatch):
+    provenance_calls = []
+    actor_calls = []
+
+    def provenance(model, revision):
+        provenance_calls.append((model, revision))
+        marker = "a" if model == "owner/trained" else "b"
+        return {"hub_revision": marker * 40, "weights_sha256": marker * 64}
+
+    class Actor:
+        def __init__(self, model, sampled, revision):
+            actor_calls.append((model, sampled, revision))
+
+    data_source = {"catalog_sha256": "c" * 64, "scenarios_sha256": "d" * 64}
+    monkeypatch.setattr(evaluate, "_submission_revision", lambda: "e" * 40)
+    monkeypatch.setattr(evaluate, "_load_data", lambda args: ({}, [], data_source))
+    monkeypatch.setattr(evaluate, "_model_provenance", provenance)
+    monkeypatch.setattr(evaluate, "TransformersActor", Actor)
+    monkeypatch.setattr(evaluate, "evaluate_batch", lambda *args: {"metrics": {}, "episodes": []})
+    monkeypatch.setattr(evaluate, "comparison_table", lambda *args: "")
+    monkeypatch.setattr(evaluate, "final_comparison", lambda *args: {})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "evaluate",
+            "--model",
+            "owner/trained",
+            "--revision",
+            "run-one",
+            "--base-model",
+            "Qwen/base",
+            "--base-revision",
+            "base-tag",
+            "--compare-base",
+            "--fresh-seed",
+            "7",
+            "--seed",
+            "1",
+            "--output",
+            str(tmp_path),
+        ],
+    )
+    evaluate.main()
+
+    assert provenance_calls == [("owner/trained", "run-one"), ("Qwen/base", "base-tag")]
+    assert actor_calls == [
+        ("owner/trained", True, "a" * 40),
+        ("Qwen/base", True, "b" * 40),
+    ]
 
 
 def test_transformers_actor_uses_the_real_generate_path_without_generator_kwarg():
