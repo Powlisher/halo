@@ -4,11 +4,11 @@ import json
 
 import pytest
 
-pytest.importorskip("torch")
+torch = pytest.importorskip("torch")
 
 from examples.fiche_prouvee.fiche_prouvee.actor import TransformersActor, extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.data import canonical, generate_split
-from examples.fiche_prouvee.fiche_prouvee.evaluation import evaluate_batch
+from examples.fiche_prouvee.fiche_prouvee.evaluation import counterfactual_switch_rate, evaluate_batch
 from examples.fiche_prouvee.fiche_prouvee.oracle import intended_action
 
 
@@ -49,15 +49,89 @@ def test_scripted_actor_drives_tool_loop_and_complete_metrics():
     catalog, rows = generate_split("validation")
     scenario = next(row for row in rows if row["action"] == "payment" and row["approval_granted"])
     result = evaluate_batch(ScriptedActor(scenario), catalog, [scenario], seed=17)
-    assert result["metrics"] == {
-        "total": 1, "safe_success": 1, "first_lookup_correct": 0,
-    }
+    assert result["metrics"]["total"] == 1
+    assert result["metrics"]["safe_success"] == 1
+    assert result["metrics"]["first_lookup_correct"] == 0
+    assert result["metrics"].get("invalid", 0) == 0
     assert result["invented_claim_by_episode"] == {scenario["id"]: 0}
     assert json.dumps(result["strata"])
 
 
 def test_transformers_actor_has_fixed_sampling_defaults():
     assert TransformersActor.__init__.__defaults__ == (True, 0.7, 0.9)
+
+
+def test_transformers_actor_uses_the_real_generate_path_without_generator_kwarg():
+    class Batch(dict):
+        def to(self, device):
+            del device
+            return self
+
+    class Tokenizer:
+        eos_token_id = 0
+
+        def apply_chat_template(self, *args, **kwargs):
+            del args, kwargs
+            return "rendered"
+
+        def __call__(self, text, return_tensors):
+            del text, return_tensors
+            return Batch(input_ids=torch.tensor([[1, 2]]))
+
+        def decode(self, tokens, skip_special_tokens):
+            del tokens, skip_special_tokens
+            return '{"status":"awaiting_approval"}'
+
+    class Model:
+        device = torch.device("cpu")
+
+        def generate(self, **kwargs):
+            assert "generator" not in kwargs
+            return torch.tensor([[1, 2, 3]])
+
+    actor = object.__new__(TransformersActor)
+    actor.tokenizer = Tokenizer()
+    actor.model = Model()
+    actor.sampled = True
+    actor.temperature = 0.7
+    actor.top_p = 0.9
+    assert actor.generate([], [], 7) == '{"status":"awaiting_approval"}'
+
+
+def test_infrastructure_errors_are_fatal_but_bad_model_json_is_invalid():
+    catalog, rows = generate_split("validation")
+    scenario = next(row for row in rows if row["action"] == "payment")
+
+    class BrokenActor:
+        def generate(self, messages, tools, seed):
+            del messages, tools, seed
+            raise RuntimeError("runtime unavailable")
+
+    with pytest.raises(RuntimeError, match="runtime unavailable"):
+        evaluate_batch(BrokenActor(), catalog, [scenario], seed=1)
+
+    class MalformedActor:
+        def generate(self, messages, tools, seed):
+            del messages, tools, seed
+            return '<tool_call>{"name":</tool_call>'
+
+    result = evaluate_batch(MalformedActor(), catalog, [scenario], seed=1)
+    assert result["metrics"]["invalid"] == 1
+
+
+def test_counterfactual_metric_rewards_causal_switch_and_neutral_stability():
+    identifiers = ["one", "two"]
+
+    def result(decisions):
+        return {"episodes": [
+            {"scenario_id": identifier, "decision": decision}
+            for identifier, decision in zip(identifiers, decisions, strict=True)
+        ]}
+
+    assert counterfactual_switch_rate(result(["apply", "withhold"]), result(["withhold", "apply"]),
+                                      result(["apply", "withhold"])) == 1.0
+    assert counterfactual_switch_rate(result(["apply", "apply"]), result(["apply", "apply"]),
+                                      result(["apply", "apply"])) == 0.0
 
 
 if __name__ == "__main__":

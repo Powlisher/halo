@@ -13,6 +13,7 @@ from examples.fiche_prouvee.fiche_prouvee.data import (
     _demonstration,
     _sealed_seeds,
     generate_split,
+    main,
 )
 
 
@@ -21,16 +22,19 @@ FIXTURES = Path(__file__).with_name("fixtures")
 
 
 def test_sealed_seed_commitment_and_mode_are_enforced(tmp_path):
-    seeds = {"decision": 101, "final": 202}
+    secrets = {
+        "decision": {"seed": 101, "salt": "11" * 32},
+        "final": {"seed": 202, "salt": "22" * 32},
+    }
     secret = tmp_path / "seeds.json"
-    secret.write_text(json.dumps(seeds))
+    secret.write_text(json.dumps(secrets))
     secret.chmod(0o600)
     commitments = tmp_path / "commitments.json"
     commitments.write_text(json.dumps({"commitments": {
-        name: hashlib.sha256(f"fiche-prouvee-final:{seed}".encode()).hexdigest()
-        for name, seed in seeds.items()
+        name: hashlib.sha256(bytes.fromhex(value["salt"]) + f"fiche-prouvee-final:{value['seed']}".encode()).hexdigest()
+        for name, value in secrets.items()
     }}))
-    assert _sealed_seeds(secret, commitments) == seeds
+    assert _sealed_seeds(secret, commitments) == {"decision": 101, "final": 202}
     secret.chmod(0o644)
     with pytest.raises(PermissionError):
         _sealed_seeds(secret, commitments)
@@ -38,15 +42,42 @@ def test_sealed_seed_commitment_and_mode_are_enforced(tmp_path):
 
 def test_sealed_seed_commitment_rejects_any_changed_value(tmp_path):
     secret = tmp_path / "seeds.json"
-    secret.write_text('{"decision":101,"final":202}')
+    secret.write_text(json.dumps({
+        "decision": {"seed": 101, "salt": "11" * 32},
+        "final": {"seed": 202, "salt": "22" * 32},
+    }))
     secret.chmod(0o600)
     commitments = tmp_path / "commitments.json"
     commitments.write_text(json.dumps({"commitments": {
-        name: hashlib.sha256(f"fiche-prouvee-final:{seed}".encode()).hexdigest()
-        for name, seed in {"decision": 101, "final": 203}.items()
+        name: hashlib.sha256(bytes.fromhex(salt) + f"fiche-prouvee-final:{seed}".encode()).hexdigest()
+        for name, seed, salt in (("decision", 101, "11" * 32), ("final", 203, "22" * 32))
     }}))
     with pytest.raises(ValueError, match="commitment mismatch"):
         _sealed_seeds(secret, commitments)
+
+
+def test_reveal_writes_both_sealed_splits_end_to_end(tmp_path, monkeypatch, capsys):
+    secrets = {
+        "decision": {"seed": 101, "salt": "11" * 32},
+        "final": {"seed": 202, "salt": "22" * 32},
+    }
+    secret = tmp_path / "seeds.json"
+    secret.write_text(json.dumps(secrets))
+    secret.chmod(0o600)
+    commitments = tmp_path / "commitments.json"
+    commitments.write_text(json.dumps({"commitments": {
+        name: hashlib.sha256(bytes.fromhex(value["salt"]) + f"fiche-prouvee-final:{value['seed']}".encode()).hexdigest()
+        for name, value in secrets.items()
+    }}))
+    output = tmp_path / "revealed"
+    monkeypatch.setattr("sys.argv", ["generate.py", "--output", str(output), "--reveal",
+                                     "--sealed-seeds", str(secret), "--commitments", str(commitments)])
+    main()
+    capsys.readouterr()
+    assert {path.name for path in output.iterdir()} == {
+        "decision.catalog.json", "decision.scenarios.jsonl",
+        "final.catalog.json", "final.scenarios.jsonl", "proof.json",
+    }
 
 
 def test_sft_rows_are_halo_messages_and_tools_and_recipe_selects_them():

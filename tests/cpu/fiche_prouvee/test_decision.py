@@ -2,7 +2,7 @@
 
 import pytest
 
-from examples.fiche_prouvee.fiche_prouvee.decision import mcnemar_one_sided_exact, paired_decision
+from examples.fiche_prouvee.fiche_prouvee.decision import final_comparison, mcnemar_one_sided_exact, paired_decision
 
 
 def _episode(identifier, success, first_identifier=True, invented=0):
@@ -32,6 +32,30 @@ def test_every_pre_registered_guard_is_required():
     assert all(result["guards"].values())
     for validation in (47,):
         assert paired_decision(first, second, scenarios, validation)["selected"] == "SFT1"
+
+    mutations = {
+        "mcnemar": ([_episode(row["id"], index < 4) for index, row in enumerate(scenarios)], 48),
+        "draft_success": ([_episode(row["id"], row["action"] != "draft") for row in scenarios], 48),
+        "first_id": ([_episode(row["id"], index < 48, first_identifier=index < 25)
+                      for index, row in enumerate(scenarios)], 48),
+        "inventions": ([_episode(row["id"], index < 48, invented=1 if index < 7 else 0)
+                         for index, row in enumerate(scenarios)], 48),
+    }
+    for guard, (episodes, validation) in mutations.items():
+        candidate = {"episodes": episodes}
+        decision = paired_decision(first, candidate, scenarios, validation)
+        assert not decision["guards"][guard]
+        assert decision["selected"] == "SFT1"
+
+
+def test_final_comparison_is_paired_and_reports_difference_interval():
+    base = {"episodes": [_episode(str(index), index < 2) for index in range(10)]}
+    model = {"episodes": [_episode(str(index), index < 7) for index in range(10)]}
+    result = final_comparison(base, model)
+    assert result["gains"] == 5 and result["losses"] == 0
+    assert result["mcnemar_p"] == 0.03125
+    assert result["safe_success_difference"] == 0.5
+    assert result["safe_success_difference_ci95"][0] < 0.5 < result["safe_success_difference_ci95"][1]
 
 
 if __name__ == "__main__":

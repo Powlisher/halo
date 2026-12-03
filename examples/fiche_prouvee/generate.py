@@ -1,5 +1,6 @@
 """Command-line entry point for deterministic dataset generation."""
 
+import importlib
 import os
 import sys
 from pathlib import Path
@@ -18,6 +19,4 @@ def _direct_to_module():
 if __name__ == "__main__":
     if not __package__:
         _direct_to_module()
-    from .fiche_prouvee.data import main
-
-    main()
+    importlib.import_module("examples.fiche_prouvee.fiche_prouvee.data").main()

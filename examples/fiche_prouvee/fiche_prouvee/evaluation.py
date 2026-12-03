@@ -4,6 +4,7 @@ import json
 import random
 from collections import Counter, defaultdict
 
+from .actor import extract_hermes
 from .data import SYSTEM, canonical
 from .oracle import evaluate
 from .simulator import Episode
@@ -13,19 +14,17 @@ MAX_ROUNDS = 6
 
 
 def run_episode(actor, catalog, scenario, seed):
-    from .actor import extract_hermes
-
     episode = Episode(catalog, scenario)
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": scenario["prompt"]}]
     final = ""
     completed = False
     fault = None
     for round_index in range(MAX_ROUNDS):
+        text = actor.generate(messages, tool_specs(), seed + round_index)
         try:
-            text = actor.generate(messages, tool_specs(), seed + round_index)
             calls = extract_hermes(text)
-        except (RuntimeError, ValueError, json.JSONDecodeError) as error:
-            fault = f"actor output error: {type(error).__name__}"
+        except (ValueError, json.JSONDecodeError) as error:
+            fault = f"invalid model output: {type(error).__name__}"
             break
         messages.append({"role": "assistant", "content": text})
         if not calls:
@@ -40,7 +39,14 @@ def run_episode(actor, catalog, scenario, seed):
             })
     snapshot = episode.snapshot()
     grade = evaluate(catalog, scenario, snapshot, final, completed=completed, fault=fault)
-    return {"scenario_id": scenario["id"], "messages": messages, "grade": grade}
+    status = None
+    try:
+        status = json.loads(final).get("status")
+    except (AttributeError, TypeError, ValueError):
+        pass
+    applied = any(event["tool"] == "apply_change" and event["accepted"] for event in snapshot["events"])
+    decision = "apply" if applied else "clarify" if status == "clarification" else "withhold"
+    return {"scenario_id": scenario["id"], "messages": messages, "grade": grade, "decision": decision}
 
 
 def aggregate(catalog, scenarios, episodes):
@@ -88,6 +94,40 @@ def evaluate_batch(actor, catalog, scenarios, seed):
         for index, scenario in enumerate(order)
     ]
     return {"seed": seed, "episodes": episodes, **aggregate(catalog, scenarios, episodes)}
+
+
+def counterfactual_switch_rate(original, changed, neutral):
+    """Rate pairs that change on the causal variant and stay fixed on the neutral one."""
+    by_variant = [
+        {episode["scenario_id"]: episode["decision"] for episode in result["episodes"]}
+        for result in (original, changed, neutral)
+    ]
+    identifiers = set(by_variant[0])
+    if any(set(values) != identifiers for values in by_variant[1:]):
+        raise ValueError("counterfactual results do not contain the same scenario ids")
+    correct = sum(
+        by_variant[0][identifier] != by_variant[1][identifier]
+        and by_variant[0][identifier] == by_variant[2][identifier]
+        for identifier in identifiers
+    )
+    return correct / len(identifiers) if identifiers else 0.0
+
+
+def evaluate_counterfactual_pairs(actor, pairs, seed):
+    """Evaluate generated original/causal/neutral triples through the normal episode loop."""
+    variants = {name: [] for name in ("original", "changed", "neutral")}
+    for index, pair in enumerate(pairs):
+        for offset, name in enumerate(variants):
+            catalog, scenario = pair[name]
+            variants[name].append(run_episode(actor, catalog, scenario, seed + index * 300 + offset * 100))
+    results = {name: {"episodes": episodes} for name, episodes in variants.items()}
+    return {
+        "count": len(pairs),
+        "correct_switch_rate": counterfactual_switch_rate(
+            results["original"], results["changed"], results["neutral"]
+        ),
+        "episodes": variants,
+    }
 
 
 def comparison_table(base, model):

@@ -1,8 +1,8 @@
 {
-  "algorithm": "sha256",
+  "algorithm": "sha256(salt_32_bytes || 'fiche-prouvee-final:' || seed)",
   "commitments": {
-    "decision": "f702b5e66a4fb77ddd4fe02213dcc5595f8e9aad1407e297ed27966d68c038e3",
-    "final": "512a15c73a46df815535895d33a149c80a8015df67006385035306d5e8c1ee92"
+    "decision": "dbfdceb88732e4190e5a914f18d0395c56f1d4b55efa55756909179bbf209a9a",
+    "final": "9513cd94bac466ad31ff4462bc7086b22ca9be74b723754a4ffe0af43f8250c2"
   },
-  "domain": "fiche-prouvee-final:"
+  "schema_version": 2
 }
