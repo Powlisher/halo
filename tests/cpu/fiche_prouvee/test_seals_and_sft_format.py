@@ -154,6 +154,9 @@ def test_evaluation_reveal_verifies_commitment_before_generation(tmp_path):
     catalog, scenarios, source = _load_data(args)
     assert len(catalog["products"]) == len(scenarios) == 60
     assert source["mode"] == "sealed"
+    assert set(source["disjunction"]) == {"train:validation", "train:decision", "validation:decision"}
+    assert all(not row["exact_overlap"] and not row["near_duplicate_count"] for row in source["disjunction"].values())
+    assert {"generator_sha256", "protocol_sha256", "commitments_sha256"} <= source.keys()
     secrets["decision"]["seed"] += 1
     secret.write_text(json.dumps(secrets))
     with pytest.raises(ValueError, match="commitment mismatch"):
@@ -172,13 +175,12 @@ def test_fresh_seed_replay_is_explicitly_distinct_from_sealed_replay():
     )
     _, scenarios, source = _load_data(args)
     assert len(scenarios) == 60
-    assert source == {
+    assert {key: source[key] for key in ("mode", "split", "public_seed")} == {
         "mode": "fresh",
         "split": "final",
         "public_seed": 303,
-        "catalog_sha256": source["catalog_sha256"],
-        "scenarios_sha256": source["scenarios_sha256"],
     }
+    assert {"catalog_sha256", "scenarios_sha256", "generator_sha256", "protocol_sha256"} <= source.keys()
 
 
 def test_sft_rows_are_halo_messages_and_tools_and_recipe_selects_them():

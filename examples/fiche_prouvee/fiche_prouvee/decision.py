@@ -58,4 +58,5 @@ def final_comparison(base, model):
         "mcnemar_p": mcnemar_one_sided_exact(gains, losses),
         "safe_success_difference": mean,
         "safe_success_difference_ci95": [max(-1.0, mean - half_width), min(1.0, mean + half_width)],
+        "ci_method": "paired normal approximation; [0, 0] with no discordance is not evidence of equality",
     }

@@ -27,10 +27,11 @@ def extract_hermes(text):
 
 
 class TransformersActor:
-    def __init__(self, model_id, sampled=True, temperature=0.7, top_p=0.9):
-        self.tokenizer = AutoTokenizer.from_pretrained(model_id)
+    def __init__(self, model_id, sampled=True, temperature=0.7, top_p=0.9, revision=None):
+        self.tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
         self.model = AutoModelForCausalLM.from_pretrained(
             model_id,
+            revision=revision,
             torch_dtype="auto",
             device_map="auto",
         )
