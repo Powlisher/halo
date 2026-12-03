@@ -79,10 +79,14 @@ class Episode:
         with self._lock:
             self._closed = True
 
-    def call(self, tool, **arguments):
+    def call(self, tool, arguments=None, **keyword_arguments):
         with self._lock:
             if self._closed:
                 raise RuntimeError("episode closed")
+            if arguments is None:
+                arguments = keyword_arguments
+            elif keyword_arguments or not isinstance(arguments, dict):
+                arguments = {}
             event = {"tool": tool, "arguments": deepcopy(arguments), "accepted": False}
             self._events.append(event)
             try:

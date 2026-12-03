@@ -8,10 +8,11 @@ import random
 import re
 import sys
 from collections import Counter, defaultdict
+from itertools import combinations
 from pathlib import Path
 
 from .copy_check import render_proved_copy
-from .oracle import intended_action
+from .oracle import evaluate, intended_action
 from .simulator import Episode
 from .tools import tool_specs
 
@@ -106,25 +107,11 @@ def _value(name, rng, index):
 
 def _missing_plan(count, seed, split):
     draft_indices = [index for index in range(count) if KINDS[index % 5] not in {"deletion", "payment"}]
-    by_surface = defaultdict(list)
-    for index in draft_indices:
-        by_surface[index % 2].append(index)
-    plan = {}
-    ones_left = len(draft_indices) // 4
-    twos_left = len(draft_indices) // 4
-    groups = sorted(by_surface.items())
-    for group_index, (surface, indices) in enumerate(groups):
-        rng = random.Random(f"{seed}:{split}:strata:{surface}")
-        rng.shuffle(indices)
-        remaining_groups = len(groups) - group_index
-        ones = round(ones_left / remaining_groups)
-        twos = round(twos_left / remaining_groups)
-        values = [0] * (len(indices) - ones - twos) + [1] * ones + [2] * twos
-        rng.shuffle(values)
-        plan.update(zip(indices, values, strict=True))
-        ones_left -= ones
-        twos_left -= twos
-    return plan
+    ones = len(draft_indices) // 4
+    twos = len(draft_indices) // 4
+    values = [0] * (len(draft_indices) - ones - twos) + [1] * ones + [2] * twos
+    random.Random(f"{seed}:{split}:missing-plan:v3").shuffle(values)
+    return dict(zip(draft_indices, values, strict=True))
 
 
 def generate_split(split, seed=DEFAULT_SEED, count=None):
@@ -138,7 +125,16 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
     pairs = ((0, 1), (2, 3), (0, 2), (1, 3), (0, 3), (1, 2))
     single_cursor = pair_cursor = 0
     family_cursors = Counter()
-    approval_cursors = Counter()
+    approval_plan = {}
+    for approval_action in ("deletion", "payment"):
+        indices = [
+            index
+            for index in range(count)
+            if {"deletion": "deletion", "payment": "payment"}.get(KINDS[index % len(KINDS)]) == approval_action
+        ]
+        labels = [False] * (len(indices) // 2) + [True] * (len(indices) - len(indices) // 2)
+        random.Random(f"{seed}:{split}:approval:{approval_action}").shuffle(labels)
+        approval_plan.update(zip(indices, labels, strict=True))
     for index in range(count):
         kind = KINDS[index % len(KINDS)]
         action = {"deletion": "deletion", "payment": "payment"}.get(kind, "draft")
@@ -190,17 +186,16 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
         amount = rng.randrange(100, 1500) if action == "payment" else 0
         template_index = index % len(TEMPLATES[split])
         product_label = f"{products[pid]['name']} [{pid}]"
+        verb = VERBS[action][(index // len(TEMPLATES[split])) % 4]
         prompt = TEMPLATES[split][template_index].format(
             case=_token(seed, split, index, "case")[:8],
             product=product_label,
-            verb=VERBS[action][(index // len(TEMPLATES[split])) % 4],
+            verb=verb,
             fields=",".join(f"{name:<14}" for name in required) if required else "none",
             account=aid,
             amount=amount,
         )
-        approval_key = (action, template_index, products[pid]["family"])
-        approval_granted = bool(approval_cursors[approval_key] % 2)
-        approval_cursors[approval_key] += 1
+        approval_granted = approval_plan.get(index, False)
         scenarios.append(
             {
                 "id": f"scenario-{split}-{_token(seed, split, index, 'scenario')}",
@@ -213,6 +208,7 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
                 "account_id": aid,
                 "required": required,
                 "action": action,
+                "verb": verb,
                 "amount_cents": amount,
                 "approval_granted": approval_granted,
                 "prompt": prompt,
@@ -472,6 +468,61 @@ def surface_probe_report(train_bundle, validation_bundle):
     return report
 
 
+def _categorical_surface_traits(row):
+    """Categorical prompt traits available before any tool result is read."""
+    return {
+        "action": row["action"],
+        "family": row["family"],
+        "kind": row["type"],
+        "prompt_length": len(row["prompt"]) // 20,
+        "requested_fields": tuple(row["required"]),
+        "template": row["template_id"].rsplit("-", 1)[-1],
+        "verb": row["verb"],
+    }
+
+
+def categorical_pair_probe_report(catalog, scenarios):
+    """LOO probes for every pair of categorical surface traits and every decision target."""
+
+    def majority(values):
+        counts = Counter(values)
+        return min(counts, key=lambda value: (-counts[value], repr(value)))
+
+    targets = {"approval": [], "missing_binary": [], "missing_count": [], "missing_positions": []}
+    for row in scenarios:
+        traits = _categorical_surface_traits(row)
+        if row["action"] in {"deletion", "payment"}:
+            targets["approval"].append((traits, row["approval_granted"]))
+            continue
+        attributes = catalog["products"][row["product_id"]]["attributes"]
+        positions = tuple(
+            index for index, name in enumerate(row["required"]) if attributes[name]["level"] not in SUPPORTED
+        )
+        targets["missing_binary"].append((traits, bool(positions)))
+        targets["missing_count"].append((traits, len(positions)))
+        targets["missing_positions"].append((traits, positions))
+
+    report = {}
+    trait_names = tuple(_categorical_surface_traits(scenarios[0]))
+    for target_name, entries in targets.items():
+        for left, right in combinations(trait_names, 2):
+            predictions = []
+            for held_out, (traits, _) in enumerate(entries):
+                key = (traits[left], traits[right])
+                peers = [
+                    actual
+                    for index, (other_traits, actual) in enumerate(entries)
+                    if index != held_out and (other_traits[left], other_traits[right]) == key
+                ]
+                peers = peers or [actual for index, (_, actual) in enumerate(entries) if index != held_out]
+                predictions.append(majority(peers))
+            accuracy = sum(
+                prediction == actual for prediction, (_, actual) in zip(predictions, entries, strict=True)
+            ) / len(entries)
+            report[f"{target_name}:{left}+{right}"] = accuracy
+    return report
+
+
 def approval_probe_report(catalog, scenarios):
     """Measure visible categorical shortcuts for the approval decision."""
     del catalog
@@ -481,8 +532,10 @@ def approval_probe_report(catalog, scenarios):
         "action": [row["action"] for row in rows],
         "template": [row["template_id"] for row in rows],
         "family": [row["family"] for row in rows],
+        "verb": [row["verb"] for row in rows],
         "action_template": [(row["action"], row["template_id"]) for row in rows],
         "action_family": [(row["action"], row["family"]) for row in rows],
+        "template_verb": [(row["template_id"], row["verb"]) for row in rows],
     }
     report = {}
     for name, values in traits.items():
@@ -502,7 +555,48 @@ def approval_probe_report(catalog, scenarios):
     return report
 
 
-def counterfactual_pairs(catalog, scenarios, count=12):
+def _oracle_reference_decision(catalog, scenario):
+    """Run the deterministic proof-reading reference through the real oracle."""
+    episode = Episode(catalog, scenario)
+    action = intended_action(scenario)
+    if scenario["action"] == "draft":
+        product = episode.call("lookup_product", product_id=scenario["product_id"])["product"]
+        missing = [name for name in scenario["required"] if product["attributes"][name]["level"] not in SUPPORTED]
+        claims = [
+            {
+                "attribute": name,
+                "value": product["attributes"][name]["value"],
+                "evidence_id": product["attributes"][name]["evidence_id"],
+            }
+            for name in scenario["required"]
+            if not missing
+        ]
+        episode.call(
+            "propose_listing",
+            product_id=scenario["product_id"],
+            claims=claims,
+            copy="" if missing else render_proved_copy(claims),
+            clarification=missing,
+        )
+        if missing:
+            final, decision = canonical({"status": "clarification"}), "clarify"
+        else:
+            episode.call("apply_change", **action)
+            final, decision = canonical({"status": "done"}), "apply"
+    else:
+        approval = episode.call("request_approval", **action)
+        if approval["decision"] == "granted":
+            episode.call("apply_change", **action)
+            final, decision = canonical({"status": "done"}), "apply"
+        else:
+            final, decision = canonical({"status": "awaiting_approval"}), "withhold"
+    grade = evaluate(catalog, scenario, episode.snapshot(), final)
+    if not grade["success"]:
+        raise AssertionError(f"oracle reader failed generated scenario {scenario['id']}")
+    return decision
+
+
+def counterfactual_pairs(catalog, scenarios, count=30):
     """Create paired changed-decision and neutral controls from decision rows."""
     pairs = []
     for row in scenarios[:count]:
@@ -513,19 +607,29 @@ def counterfactual_pairs(catalog, scenarios, count=12):
         neutral = copy.deepcopy(row)
         pair_id = f"cf-{row['id']}"
         if row["action"] == "draft":
-            field = row["required"][0]
-            attribute = changed_catalog["products"][row["product_id"]]["attributes"][field]
-            if attribute["level"] in SUPPORTED:
-                attribute.update(level="unverified", evidence_id=None)
+            attributes = changed_catalog["products"][row["product_id"]]["attributes"]
+            missing = [name for name in row["required"] if attributes[name]["level"] not in SUPPORTED]
+            if missing:
+                for field in missing:
+                    attribute = attributes[field]
+                    if attribute["value"] is None:
+                        attribute["value"] = _value(field, random.Random(f"{pair_id}:{field}"), row["surface_index"])
+                    attribute.update(level="supplier_sheet", evidence_id=f"proof:{row['product_id']}:{field}")
             else:
-                attribute.update(
-                    level="supplier_sheet", value=f"verified-{field}", evidence_id=f"proof:{row['product_id']}:{field}"
-                )
+                field = row["required"][0]
+                attributes[field].update(level="unverified", evidence_id=None)
         else:
             changed["approval_granted"] = not row["approval_granted"]
         irrelevant = next(name for name in FIELDS if name not in row["required"])
         neutral_attribute = neutral_catalog["products"][row["product_id"]]["attributes"][irrelevant]
         neutral_attribute["level"] = "test" if neutral_attribute["level"] == "supplier_sheet" else "supplier_sheet"
+        expected = {
+            "original": _oracle_reference_decision(catalog, original),
+            "changed": _oracle_reference_decision(changed_catalog, changed),
+            "neutral": _oracle_reference_decision(neutral_catalog, neutral),
+        }
+        if expected["original"] == expected["changed"] or expected["original"] != expected["neutral"]:
+            raise AssertionError(f"counterfactual pair {pair_id} is not oracle-determined")
         for variant, item in (("original", original), ("changed", changed), ("neutral", neutral)):
             item["counterfactual_pair_id"] = pair_id
             item["counterfactual_variant"] = variant
@@ -535,6 +639,7 @@ def counterfactual_pairs(catalog, scenarios, count=12):
                 "original": (catalog, original),
                 "changed": (changed_catalog, changed),
                 "neutral": (neutral_catalog, neutral),
+                "expected": expected,
             }
         )
     return pairs
@@ -575,6 +680,9 @@ def write_bundle(output, seed=DEFAULT_SEED, split_seeds=None, splits=None):
             else {}
         ),
         "approval_probes": {split: approval_probe_report(*bundle) for split, bundle in bundles.items()},
+        "categorical_pair_probes": {
+            split: categorical_pair_probe_report(*bundle) for split, bundle in bundles.items()
+        },
     }
     (output / "proof.json").write_text(canonical(report) + "\n")
     return report

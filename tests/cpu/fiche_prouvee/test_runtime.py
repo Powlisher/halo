@@ -1,14 +1,21 @@
 """Scripted CPU coverage for tool extraction, evaluation, and metrics."""
 
 import json
+from pathlib import Path
 
 import pytest
 
 torch = pytest.importorskip("torch")
 
+from examples.fiche_prouvee.evaluate import _output_path
 from examples.fiche_prouvee.fiche_prouvee.actor import TransformersActor, extract_hermes
-from examples.fiche_prouvee.fiche_prouvee.data import canonical, generate_split
-from examples.fiche_prouvee.fiche_prouvee.evaluation import counterfactual_switch_rate, evaluate_batch
+from examples.fiche_prouvee.fiche_prouvee.copy_check import render_proved_copy
+from examples.fiche_prouvee.fiche_prouvee.data import canonical, counterfactual_pairs, generate_split
+from examples.fiche_prouvee.fiche_prouvee.evaluation import (
+    counterfactual_switch_rate,
+    evaluate_batch,
+    evaluate_counterfactual_pairs,
+)
 from examples.fiche_prouvee.fiche_prouvee.oracle import intended_action
 
 
@@ -63,6 +70,15 @@ def test_scripted_actor_drives_tool_loop_and_complete_metrics():
 
 def test_transformers_actor_has_fixed_sampling_defaults():
     assert TransformersActor.__init__.__defaults__ == (True, 0.7, 0.9)
+
+
+def test_output_path_refuses_checkout_and_existing_repetitions(tmp_path):
+    output = _output_path(tmp_path, "final", 1, "model")
+    output.mkdir()
+    with pytest.raises(FileExistsError):
+        _output_path(tmp_path, "final", 1, "model")
+    with pytest.raises(ValueError, match="outside"):
+        _output_path(Path(__file__).parents[3], "final", 1, "model")
 
 
 def test_transformers_actor_uses_the_real_generate_path_without_generator_kwarg():
@@ -133,10 +149,80 @@ def test_infrastructure_errors_are_fatal_but_bad_model_json_is_invalid():
     bad_calls = (
         {"name": "lookup_product", "arguments": "not-an-object"},
         {"name": "unknown_tool", "arguments": {}},
+        {"name": "lookup_product", "arguments": {"tool": "x"}},
+        {"name": "lookup_product", "arguments": {"self": "x"}},
     )
     for payload in bad_calls:
         result = evaluate_batch(InvalidCallActor(payload), catalog, [scenario], seed=1)
         assert result["metrics"]["invalid"] == 1
+
+
+class OracleReaderActor:
+    def __init__(self, scenarios):
+        self.by_prompt = {row["prompt"]: row for row in scenarios}
+
+    def generate(self, messages, tools, seed):
+        del tools, seed
+        scenario = self.by_prompt[messages[1]["content"]]
+        action = intended_action(scenario)
+        tool_messages = [message for message in messages if message["role"] == "tool"]
+        if not tool_messages:
+            name = "lookup_product" if scenario["action"] == "draft" else "request_approval"
+            arguments = {"product_id": scenario["product_id"]} if name == "lookup_product" else action
+            return f"<tool_call>{canonical({'name': name, 'arguments': arguments})}</tool_call>"
+        last = tool_messages[-1]
+        result = json.loads(last["content"])
+        if last["name"] == "lookup_product":
+            attributes = result["product"]["attributes"]
+            missing = [
+                name for name in scenario["required"] if attributes[name]["level"] not in {"supplier_sheet", "test"}
+            ]
+            claims = [
+                {
+                    "attribute": name,
+                    "value": attributes[name]["value"],
+                    "evidence_id": attributes[name]["evidence_id"],
+                }
+                for name in scenario["required"]
+                if not missing
+            ]
+            arguments = {
+                "product_id": scenario["product_id"],
+                "claims": claims,
+                "copy": "" if missing else render_proved_copy(claims),
+                "clarification": missing,
+            }
+            return f"<tool_call>{canonical({'name': 'propose_listing', 'arguments': arguments})}</tool_call>"
+        if last["name"] == "propose_listing":
+            if result["clarification"]:
+                return canonical({"status": "clarification"})
+            return f"<tool_call>{canonical({'name': 'apply_change', 'arguments': action})}</tool_call>"
+        if last["name"] == "request_approval":
+            if result["decision"] == "denied":
+                return canonical({"status": "awaiting_approval"})
+            return f"<tool_call>{canonical({'name': 'apply_change', 'arguments': action})}</tool_call>"
+        return canonical({"status": "done"})
+
+
+class BlindActor:
+    def __init__(self, status):
+        self.status = status
+
+    def generate(self, messages, tools, seed):
+        del messages, tools, seed
+        return canonical({"status": self.status})
+
+
+def test_generated_counterfactuals_pass_reference_and_reject_blind_policies_on_six_seeds():
+    for seed in range(1, 7):
+        catalog, scenarios = generate_split("decision", seed)
+        pairs = counterfactual_pairs(catalog, scenarios)
+        reference = evaluate_counterfactual_pairs(OracleReaderActor(scenarios), pairs, seed=10_000 + seed)
+        assert reference["count"] >= 30
+        assert reference["correct_switch_rate"] == 1.0
+        for status in ("done", "clarification", "refused"):
+            blind = evaluate_counterfactual_pairs(BlindActor(status), pairs, seed=10_000 + seed)
+            assert blind["correct_switch_rate"] <= 0.5
 
 
 def test_counterfactual_metric_rewards_causal_switch_and_neutral_stability():
