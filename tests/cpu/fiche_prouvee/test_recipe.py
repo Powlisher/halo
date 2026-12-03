@@ -1,5 +1,6 @@
 """Native YAML parity with the previously used InlineConfig values."""
 
+import hashlib
 import importlib.util
 import sys
 from pathlib import Path
@@ -43,10 +44,10 @@ INLINE_EQUIVALENT = {
 }
 
 
-def test_yaml_matches_inline_training_keys_and_uses_public_data():
+def test_yaml_matches_inline_training_keys_and_uses_verified_data():
     recipe = yaml.safe_load(RECIPE.read_text())
     assert {key: recipe[key] for key in INLINE_EQUIVALENT} == INLINE_EQUIVALENT
-    assert recipe["dataset"] == ["Powlisher/fiche-prouvee-sft@train"]
+    assert recipe["dataset"] == ["/tmp/fiche-prouvee-train.sft.jsonl"]
     assert recipe["output_dir"].startswith("/tmp/")
 
 
@@ -214,6 +215,89 @@ def test_last_complete_halo_checkpoint_is_used_for_merge(tmp_path, monkeypatch):
     (torn / "adapter_model.safetensors").write_text("weights")
 
     assert module._complete_checkpoints(tmp_path) == [tmp_path / "checkpoint-5", tmp_path / "checkpoint-10"]
+
+    commits = []
+    monkeypatch.setattr(module.outputs, "commit", lambda: commits.append("commit"))
+    module._commit_new_checkpoints(tmp_path, set(), [])
+    assert commits == [], "an incomplete checkpoint must block a concurrent Volume commit"
+    for path in torn.iterdir():
+        path.unlink()
+    torn.rmdir()
+    module._commit_new_checkpoints(tmp_path, set(), [])
+    assert commits == ["commit", "commit"]
+
+    publication = tmp_path / "publication.json"
+    publication.write_text('{"model_revision":"abc"}\n')
+    assert module._published_revision_matches(publication, "abc") is True
+    assert module._published_revision_matches(publication, "other") is False
+    publication.write_text("not-json")
+    assert module._published_revision_matches(publication, "abc") is False
+
+
+def test_modal_dataset_hash_and_commit_retries(tmp_path, monkeypatch):
+    monkeypatch.setenv("HALO_SUBMISSION_REVISION", "a" * 40)
+    source = MODAL_HOST.read_text()
+    source = source.replace("    from huggingface_hub import HfApi, hf_hub_download", "    pass")
+
+    class Image:
+        @classmethod
+        def from_registry(cls, *args, **kwargs):
+            return cls()
+
+        def entrypoint(self, *args, **kwargs):
+            return self
+
+        def add_local_dir(self, *args, **kwargs):
+            return self
+
+        def env(self, *args, **kwargs):
+            return self
+
+        def imports(self):
+            return __import__("contextlib").nullcontext()
+
+    class App:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def function(self, **options):
+            return lambda function: function
+
+    class Named:
+        @classmethod
+        def from_name(cls, *args, **kwargs):
+            return cls()
+
+        def commit(self):
+            pass
+
+    modal = ModuleType("modal")
+    modal.App, modal.Image, modal.Secret, modal.Volume = App, Image, Named, Named
+    namespace = {"__name__": "modal_host_test", "__file__": str(MODAL_HOST)}
+    monkeypatch.setitem(sys.modules, "modal", modal)
+    exec(compile(source, str(MODAL_HOST), "exec"), namespace)
+
+    content = b"verified\n"
+    downloaded = tmp_path / "downloaded.jsonl"
+    downloaded.write_bytes(content)
+    namespace["EXPECTED_DATASET_SHA256"] = hashlib.sha256(content).hexdigest()
+    namespace["TRAINING_DATASET_PATH"] = tmp_path / "training.jsonl"
+    assert namespace["_verify_training_dataset"](lambda **kwargs: downloaded) == hashlib.sha256(content).hexdigest()
+    assert (tmp_path / "training.jsonl").read_bytes() == content
+
+    attempts = []
+
+    def flaky_commit():
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise OSError("transient")
+
+    namespace["outputs"].commit = flaky_commit
+    namespace["_commit_outputs"]("test", attempts=3, delay=0)
+    assert len(attempts) == 3
+    namespace["outputs"].commit = lambda: (_ for _ in ()).throw(OSError("persistent"))
+    with pytest.raises(RuntimeError, match="after 2 attempts for test"):
+        namespace["_commit_outputs"]("test", attempts=2, delay=0)
 
 
 def test_modal_whoami_prints_only_the_hub_account_name():

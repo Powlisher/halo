@@ -183,7 +183,7 @@ def test_model_and_base_revisions_are_resolved_separately_before_loading(tmp_pat
     monkeypatch.setattr(evaluate, "_load_data", lambda args: ({}, [], data_source))
     monkeypatch.setattr(evaluate, "_model_provenance", provenance)
     monkeypatch.setattr(evaluate, "TransformersActor", Actor)
-    monkeypatch.setattr(evaluate, "evaluate_batch", lambda *args: {"metrics": {}, "episodes": []})
+    monkeypatch.setattr(evaluate, "evaluate_batch", lambda *args, **kwargs: {"metrics": {}, "episodes": []})
     monkeypatch.setattr(evaluate, "comparison_table", lambda *args: "")
     monkeypatch.setattr(evaluate, "final_comparison", lambda *args: {})
     monkeypatch.setattr(
@@ -215,6 +215,57 @@ def test_model_and_base_revisions_are_resolved_separately_before_loading(tmp_pat
         ("owner/trained", True, "a" * 40),
         ("Qwen/base", True, "b" * 40),
     ]
+
+
+def test_interrupted_evaluation_leaves_partial_json_and_progress(tmp_path, monkeypatch):
+    output = tmp_path / "run"
+    data_source = {"catalog_sha256": "c" * 64, "scenarios_sha256": "d" * 64}
+
+    class Actor:
+        last_generation_tokens = 0
+
+        def __init__(self, *args, **kwargs):
+            del args, kwargs
+
+    def interrupt(actor, catalog, scenarios, seed, on_progress):
+        del actor, catalog, scenarios
+        on_progress({"seed": seed, "episodes": [{"scenario_id": "one"}], "metrics": {"total": 1}})
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(evaluate, "_submission_revision", lambda: "e" * 40)
+    monkeypatch.setattr(evaluate, "_load_data", lambda args: ({}, [{}], data_source))
+    monkeypatch.setattr(
+        evaluate, "_model_provenance", lambda *args: {"hub_revision": "a" * 40, "weights_sha256": "b" * 64}
+    )
+    monkeypatch.setattr(evaluate, "_output_path", lambda *args, **kwargs: output)
+    monkeypatch.setattr(evaluate, "TransformersActor", Actor)
+    monkeypatch.setattr(evaluate, "evaluate_batch", interrupt)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "evaluate",
+            "--model",
+            "owner/model",
+            "--fresh-seed",
+            "7",
+            "--seed",
+            "1",
+            "--output",
+            str(tmp_path),
+            "--smoke",
+        ],
+    )
+
+    with pytest.raises(KeyboardInterrupt):
+        evaluate.main()
+
+    partial = json.loads((output / "model.json").read_text())
+    progress = json.loads((output / "progress.json").read_text())
+    assert partial["partial"] is True
+    assert partial["episodes"] == 1
+    assert len(partial["episode_results"]) == 1
+    assert progress["phase"] == "main"
 
 
 def test_transformers_actor_uses_the_real_generate_path_without_generator_kwarg():
@@ -252,6 +303,7 @@ def test_transformers_actor_uses_the_real_generate_path_without_generator_kwarg(
     actor.temperature = 0.7
     actor.top_p = 0.9
     assert actor.generate([], [], 7) == '{"status":"awaiting_approval"}'
+    assert actor.last_generation_tokens == 1
 
 
 def test_infrastructure_errors_are_fatal_but_bad_model_json_is_invalid():

@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
 
@@ -58,6 +59,21 @@ def _create_and_require_private(api, repo_id, repo_type, token):
     info = api.repo_info(repo_id, repo_type=repo_type, token=token)
     if info.private is not True:
         raise RuntimeError(f"refusing to upload: {repo_type} repository {repo_id} is not private")
+
+
+def preflight_publish(dataset_repo, model_repo, run_name, *, api, token):
+    """Require private destinations and resolve an existing immutable run tag before any upload."""
+    _create_and_require_private(api, dataset_repo, "dataset", token)
+    _create_and_require_private(api, model_repo, "model", token)
+    tag_name = f"run-{run_name}"
+    refs = api.list_repo_refs(model_repo, repo_type="model", token=token)
+    tag = next((tag for tag in refs.tags if tag.name == tag_name), None)
+    return {
+        "dataset_repo": dataset_repo,
+        "model_repo": model_repo,
+        "model_tag": tag_name,
+        "model_revision": None if tag is None else tag.target_commit,
+    }
 
 
 def _model_allowlist(model_dir):
@@ -116,6 +132,20 @@ def publish(
     if model_path is not None and not model_path.is_dir():
         raise ValueError("--model-dir must be an existing directory")
 
+    preflight = None
+    if model_path is not None:
+        preflight = preflight_publish(
+            dataset_repo,
+            resolved_model_repo,
+            run_name,
+            api=api,
+            token=token,
+        )
+        if preflight["model_revision"] is not None:
+            raise FileExistsError(
+                f"refusing to upload: {preflight['model_tag']} already exists at {preflight['model_revision']}"
+            )
+
     with tempfile.TemporaryDirectory(prefix="fiche-prouvee-publish-") as temporary:
         dataset_dir = Path(temporary) / "dataset"
         report = write_bundle(dataset_dir, splits=("train",))
@@ -126,9 +156,8 @@ def publish(
         (dataset_dir / "README.md").write_text(_dataset_card(actual_sha256))
 
         allowlist = _model_allowlist(model_path) if model_path is not None else None
-        _create_and_require_private(api, dataset_repo, "dataset", token)
-        if model_path is not None:
-            _create_and_require_private(api, resolved_model_repo, "model", token)
+        if model_path is None:
+            _create_and_require_private(api, dataset_repo, "dataset", token)
 
         api.upload_folder(repo_id=dataset_repo, repo_type="dataset", folder_path=str(dataset_dir), token=token)
         model_revision = None
@@ -174,14 +203,30 @@ def main():
     )
     parser.add_argument("--run-name", help="Model run identifier; creates the immutable tag run-<run_name>")
     parser.add_argument("--make-public", action="store_true", help="Make uploaded repositories public afterward")
+    parser.add_argument("--preflight", action="store_true", help="Check private destinations and run tag only")
     args = parser.parse_args()
-    publish(
-        args.dataset_repo,
-        args.model_repo,
-        args.model_dir,
-        make_public=args.make_public,
-        run_name=args.run_name,
-    )
+    if args.preflight:
+        if args.model_dir is not None or not args.run_name:
+            parser.error("--preflight requires --run-name and does not accept --model-dir")
+        token = os.environ.get("HF_TOKEN")
+        if not token:
+            raise RuntimeError("HF_TOKEN must be set")
+        result = preflight_publish(
+            args.dataset_repo or DEFAULT_DATASET_REPO,
+            args.model_repo or DEFAULT_MODEL_REPO,
+            args.run_name,
+            api=HfApi(),
+            token=token,
+        )
+    else:
+        result = publish(
+            args.dataset_repo,
+            args.model_repo,
+            args.model_dir,
+            make_public=args.make_public,
+            run_name=args.run_name,
+        )
+    sys.stdout.write(json.dumps(result, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":

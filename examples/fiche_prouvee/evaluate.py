@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from huggingface_hub import HfApi, snapshot_download
@@ -26,6 +27,45 @@ ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = ROOT / "human-docs/fiche-prouvee-protocol.md"
 GENERATOR = Path(__file__).resolve().parent / "fiche_prouvee/data.py"
 REVISION_FILE = ROOT / ".halo-submission-revision"
+
+
+class MeasuredActor:
+    """Count model generations and generated tokens without changing actor behavior."""
+
+    def __init__(self, actor):
+        self.actor = actor
+        self.generations = 0
+        self.tokens_generated = 0
+
+    def generate(self, messages, tools, seed):
+        text = self.actor.generate(messages, tools, seed)
+        self.generations += 1
+        self.tokens_generated += self.actor.last_generation_tokens
+        return text
+
+
+def _runtime(actor, started, episodes, *, partial):
+    elapsed = time.monotonic() - started
+    return {
+        "elapsed_seconds": elapsed,
+        "episodes": episodes,
+        "generations": actor.generations,
+        "tokens_generated": actor.tokens_generated,
+        "seconds_per_episode": elapsed / episodes if episodes else None,
+        "partial": partial,
+    }
+
+
+def _write_progress(output, result, runtime, phase):
+    output.mkdir(parents=True, exist_ok=True)
+    partial = dict(result)
+    if isinstance(partial.get("episodes"), list):
+        partial["episode_results"] = partial.pop("episodes")
+    partial.update(runtime)
+    (output / "model.json").write_text(canonical(partial) + "\n")
+    (output / "progress.json").write_text(
+        canonical({**runtime, "phase": phase, "updated_at": datetime.datetime.now(datetime.UTC).isoformat()}) + "\n"
+    )
 
 
 def _load_data(args):
@@ -176,7 +216,15 @@ def main():
     parser.add_argument("--run-id", help="Distinct label for a repeated run; existing output is never overwritten")
     parser.add_argument("--limit", type=int, help="Evaluate only the first N public replay cases")
     parser.add_argument("--offset", type=int, default=0, help="Skip the first N public replay cases")
+    parser.add_argument("--smoke", action="store_true", help="Skip decision counterfactuals for a bounded smoke")
+    parser.add_argument(
+        "--counterfactual-limit", type=int, help="Evaluate only the first N decision counterfactual triples"
+    )
     args = parser.parse_args()
+    if args.smoke and args.counterfactual_limit is not None:
+        raise ValueError("--smoke and --counterfactual-limit are mutually exclusive")
+    if args.counterfactual_limit is not None and args.counterfactual_limit < 0:
+        raise ValueError("--counterfactual-limit must be non-negative")
     submission_revision = _submission_revision()
     catalog, scenarios, data_source = _load_data(args)
     if args.offset or args.limit is not None:
@@ -201,29 +249,63 @@ def main():
     base_provenance = None
     if args.compare_base:
         base_provenance = _model_provenance(args.base_model, args.base_revision)
-    model_actor = TransformersActor(args.model, sampled=not args.greedy, revision=model_provenance["hub_revision"])
-    model_result = evaluate_batch(model_actor, catalog, scenarios, args.seed)
-    model_result["data_source"] = data_source
-    model_result.update(
-        _trace(
-            args.model,
-            args.base_model,
-            model_provenance,
-            args.seed,
-            args.split,
-            data_source,
-            submission_revision,
-        )
+    started = time.monotonic()
+    model_actor = MeasuredActor(
+        TransformersActor(args.model, sampled=not args.greedy, revision=model_provenance["hub_revision"])
     )
-    if args.split == "decision":
-        model_result["counterfactual"] = evaluate_counterfactual_pairs(
-            model_actor, counterfactual_pairs(catalog, scenarios), args.seed
+    trace = _trace(
+        args.model,
+        args.base_model,
+        model_provenance,
+        args.seed,
+        args.split,
+        data_source,
+        submission_revision,
+    )
+    partial_result = {"data_source": data_source, **trace}
+
+    def save_main_progress(result):
+        partial_result.update(result)
+        _write_progress(
+            output,
+            partial_result,
+            _runtime(model_actor, started, len(result["episodes"]), partial=True),
+            "main",
         )
+
+    model_result = evaluate_batch(model_actor, catalog, scenarios, args.seed, on_progress=save_main_progress)
+    model_result["data_source"] = data_source
+    model_result.update(trace)
+    if args.split == "decision" and not args.smoke:
+        pairs = counterfactual_pairs(catalog, scenarios)
+        if args.counterfactual_limit is not None:
+            pairs = pairs[: args.counterfactual_limit]
+
+        def save_counterfactual_progress(result):
+            partial_result["counterfactual"] = result
+            completed = len(model_result["episodes"]) + sum(len(rows) for rows in result["episodes"].values())
+            _write_progress(
+                output,
+                partial_result,
+                _runtime(model_actor, started, completed, partial=True),
+                "counterfactual",
+            )
+
+        model_result["counterfactual"] = evaluate_counterfactual_pairs(
+            model_actor, pairs, args.seed, on_progress=save_counterfactual_progress
+        )
+    episode_count = len(model_result["episodes"])
+    if "counterfactual" in model_result:
+        episode_count += 3 * model_result["counterfactual"]["count"]
+    model_output = {**model_result, "episode_results": model_result["episodes"]}
+    model_output.pop("episodes")
+    model_output.update(_runtime(model_actor, started, episode_count, partial=False))
     output.mkdir(parents=True, exist_ok=True)
-    (output / "model.json").write_text(canonical(model_result) + "\n")
+    (output / "model.json").write_text(canonical(model_output) + "\n")
     if args.compare_base:
-        base_actor = TransformersActor(
-            args.base_model, sampled=not args.greedy, revision=base_provenance["hub_revision"]
+        base_started = time.monotonic()
+        base_actor = MeasuredActor(
+            TransformersActor(args.base_model, sampled=not args.greedy, revision=base_provenance["hub_revision"])
         )
         base_result = evaluate_batch(base_actor, catalog, scenarios, args.seed)
         base_result["data_source"] = data_source
@@ -238,11 +320,18 @@ def main():
                 submission_revision,
             )
         )
-        if args.split == "decision":
-            base_result["counterfactual"] = evaluate_counterfactual_pairs(
-                base_actor, counterfactual_pairs(catalog, scenarios), args.seed
-            )
-        (output / "base.json").write_text(canonical(base_result) + "\n")
+        if args.split == "decision" and not args.smoke:
+            pairs = counterfactual_pairs(catalog, scenarios)
+            if args.counterfactual_limit is not None:
+                pairs = pairs[: args.counterfactual_limit]
+            base_result["counterfactual"] = evaluate_counterfactual_pairs(base_actor, pairs, args.seed)
+        base_episodes = len(base_result["episodes"])
+        if "counterfactual" in base_result:
+            base_episodes += 3 * base_result["counterfactual"]["count"]
+        base_output = {**base_result, "episode_results": base_result["episodes"]}
+        base_output.pop("episodes")
+        base_output.update(_runtime(base_actor, base_started, base_episodes, partial=False))
+        (output / "base.json").write_text(canonical(base_output) + "\n")
         (output / "comparison.tsv").write_text(comparison_table(base_result, model_result))
         comparison = final_comparison(base_result, model_result)
         comparison.update(
