@@ -20,6 +20,8 @@ from .fiche_prouvee.data import (
     counterfactual_pairs,
     disjunction_proof,
     generate_split,
+    generate_split_fingerprints,
+    hidden_disjunction_proof,
 )
 from .fiche_prouvee.decision import final_comparison
 from .fiche_prouvee.evaluation import comparison_table, evaluate_batch, evaluate_counterfactual_pairs
@@ -96,13 +98,16 @@ def _load_data(args):
         split_seeds = _sealed_seeds(args.sealed_seeds, args.commitments)
         catalog, scenarios = generate_split(args.split, split_seeds[args.split])
         source = {"mode": "sealed", "split": args.split}
-        bundles = {
+        public_bundles = {
             "train": generate_split("train"),
             "validation": generate_split("validation"),
-            "decision": generate_split("decision", split_seeds["decision"]),
-            "final": generate_split("final", split_seeds["final"]),
         }
-        source["disjunction"] = disjunction_proof(bundles)
+        visible_bundles = {**public_bundles, args.split: (catalog, scenarios)}
+        source["disjunction"] = disjunction_proof(visible_bundles)
+        other_split = "final" if args.split == "decision" else "decision"
+        hidden_fingerprints = generate_split_fingerprints(other_split, split_seeds[other_split])
+        source["disjunction"].update(hidden_disjunction_proof(visible_bundles, other_split, hidden_fingerprints))
+        del hidden_fingerprints
         if any(values["exact_overlap"] or values["near_duplicate_count"] for values in source["disjunction"].values()):
             raise ValueError("sealed split overlaps a development split")
     elif args.fresh_seed is not None:

@@ -39,6 +39,7 @@ DATASET_REVISION = "main"
 EXPECTED_DATASET_SHA256 = "f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae"
 TRAINING_DATASET_PATH = Path("/tmp/fiche-prouvee-train.sft.jsonl")
 COMMIT_ATTEMPTS = 3
+PAID_EVALUATION_TIMEOUT_SECONDS = int(2.50 / 4.29 * 3_600)
 
 
 def _commit_outputs(context, *, attempts=COMMIT_ATTEMPTS, delay=1):
@@ -364,7 +365,13 @@ def evaluate(
     )
 
 
-@app.function(image=image, gpu="H100", timeout=7_200, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=PAID_EVALUATION_TIMEOUT_SECONDS,
+    secrets=[hf_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
 def evaluate_full(
     model,
     seed,
@@ -377,15 +384,15 @@ def evaluate_full(
     offset=0,
     counterfactual_limit=None,
 ):
-    """Run a full public lot after checking it fits the separate 7,200 s cap."""
+    """Run a full public lot within the hard USD-derived server timeout."""
     seconds_per_episode = float(seconds_per_episode)
     episodes = int(limit) if limit is not None else 60
     if split == "decision":
         pairs = 30 if counterfactual_limit is None else int(counterfactual_limit)
         episodes += 3 * pairs
     projected = episodes * seconds_per_episode
-    if seconds_per_episode <= 0 or projected * 1.25 + 300 > 7_200:
-        raise ValueError("projection exceeds the 7,200 s cap with the required 25% + 300 s margin")
+    if seconds_per_episode <= 0 or projected * 1.25 + 300 > PAID_EVALUATION_TIMEOUT_SECONDS:
+        raise ValueError("projection exceeds the USD-derived cap with the required 25% + 300 s margin")
     _run_evaluation(
         model,
         revision,

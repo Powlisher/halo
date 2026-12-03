@@ -122,7 +122,7 @@ def test_reveal_writes_both_sealed_splits_end_to_end(tmp_path, monkeypatch, caps
     }
 
 
-def test_evaluation_reveal_verifies_commitment_before_generation(tmp_path):
+def test_evaluation_reveal_verifies_commitment_before_generation(tmp_path, monkeypatch):
     secrets = {
         "decision": {"seed": 101, "salt": "11" * 32},
         "final": {"seed": 202, "salt": "22" * 32},
@@ -152,9 +152,19 @@ def test_evaluation_reveal_verifies_commitment_before_generation(tmp_path):
         sealed_seeds=secret,
         commitments=commitments,
     )
+    generated = []
+    original_generate_split = generate_split
+
+    def tracked_generate_split(split, *values, **options):
+        generated.append(split)
+        return original_generate_split(split, *values, **options)
+
+    monkeypatch.setattr("examples.fiche_prouvee.evaluate.generate_split", tracked_generate_split)
     catalog, scenarios, source = _load_data(args)
     assert len(catalog["products"]) == len(scenarios) == 60
     assert source["mode"] == "sealed"
+    assert "final" not in generated
+    assert {row["split"] for row in scenarios} == {"decision"}
     assert set(source["disjunction"]) == {
         "train:validation",
         "train:decision",

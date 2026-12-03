@@ -59,7 +59,7 @@ Without `--compare-base`, one invocation scores only `--model`; this is the form
 
 ## Submission command decision
 
-Section 5 of `competition/submission.yaml` defines `finetune.eval_command` as “ONE command that scores a model. We run it on the base model and on yours, 3 seeds”. Section 2 says of `run.command`: “The same command runs on the base commit”. `AGENTS.md`, under “The reproduce command”, likewise says the command “runs on unmodified Halo at `base_commit` too”. The evaluator is submission code and therefore cannot exist at `base_commit`. For this `ft-hf` submission, the VPS recommendation is to run the evaluator from the submitted commit and compare the public base model with the trained model in one job, on the same generated public lot and inference seed:
+Section 5 of `competition/submission.yaml` defines `finetune.eval_command` as "ONE command that scores a model. We run it on the base model and on yours, 3 seeds". Section 2 says of `run.command`: "The same command runs on the base commit". `AGENTS.md`, under "The reproduce command", likewise says the command "runs on unmodified Halo at `base_commit` too". The evaluator is submission code and therefore cannot exist at `base_commit`. For this `ft-hf` submission, the VPS recommendation is to run the evaluator from the submitted commit and compare the public base model with the trained model in one job, on the same generated public lot and inference seed:
 
 ```bash
 bash examples/fiche_prouvee/eval.sh --revision <run-tag> \
@@ -67,21 +67,31 @@ bash examples/fiche_prouvee/eval.sh --revision <run-tag> \
   --fresh-seed <public-data-seed> --compare-base
 ```
 
-Submission-ready sentence: “The reproduce command evaluates Qwen/Qwen3-4B-Instruct-2507 and the trained checkpoint on the same public cases with the same inference seed, then writes paired scores and provenance for both models.”
+Submission-ready sentence: "The reproduce command evaluates Qwen/Qwen3-4B-Instruct-2507 and the trained checkpoint on the same public cases with the same inference seed, then writes paired scores and provenance for both models."
 
-The measured vLLM path took about 3.5 minutes for 60 episodes. For planning only, a 4B bf16 model on one H100 is assumed to decode 30--50 tokens/s; the static ceiling is six turns and 512 generated tokens per turn. `evaluate` is the smoke entry point with a 600-second hard timeout. `evaluate_full` has a separate 7,200-second timeout and requires measured `--seconds-per-episode`; it refuses a run unless `episodes × seconds_per_episode × 1.25 + 300` fits. Project a decision lot as `load_seconds + 150 × seconds_per_episode`. Modal 1.7 boolean options are always passed with values, for example `--smoke True` and `--compare-base False`. Retrieve a result with `modal volume get fiche-prouvee-outputs <json_path> <dest>`. `python -m examples.fiche_prouvee.aggregate` combines a completed matching model/base pair later on CPU and refuses partial JSON.
+The measured vLLM path took about 3.5 minutes for 60 episodes. For planning only, a 4B bf16 model on one H100 is assumed to decode 30--50 tokens/s; the static ceiling is six turns and 512 generated tokens per turn. `evaluate` is the smoke entry point with a 600-second hard timeout. `evaluate_full` and sealed reveal have a 2,097-second hard timeout derived from the 2.50 USD ceiling at 4.29 USD/hour. Full public evaluation requires measured `--seconds-per-episode` and refuses a run unless `episodes × seconds_per_episode × 1.25 + 300` fits. Project a decision lot as `load_seconds + 150 × seconds_per_episode`. In Modal 1.7, `--smoke` is a true flag and false boolean defaults such as `compare_base` are omitted. Retrieve a result with `modal volume get fiche-prouvee-outputs <json_path> <dest>`. `python -m examples.fiche_prouvee.aggregate` combines a completed matching model/base pair later on CPU and refuses partial JSON.
 
 Halo 1.3.0 writes training saves to `output_dir/checkpoint-N` (`halo/trainers/loop/checkpointing.py`, `_save_checkpoint`) and `run_trainer` does not call a final `save_model` (`halo/entrypoints/script.py`). The Modal runner accepts only a `checkpoint-N` whose `trainer_state.json` was published last and whose `global_step` equals `N`, and commits the Volume as each such checkpoint appears. `merge_and_publish(run_name)` runs on CPU, reads the newest complete checkpoint under `/outputs/checkpoints/<run_name>/adapter`, merges it to `merged/` with Halo's native tool, uses the strict publisher allowlist, uploads privately, and creates `run-<run_name>` without sending the weights through the caller's machine.
 
 ## Pre-registered decisions
 
-The SFT1/SFT2 decision uses the same 60 decision scenarios and selects SFT2 only if all guards hold:
+### Amendment 4B2 (2026-12-03 15:53:58 UTC)
 
-- exact one-sided McNemar probability at most `0.05`;
-- at least `16/36` successful drafts;
-- correct first lookup identifier on at least `26/36` drafts;
+This amendment was written before either sealed decision result was known. It replaces the obsolete SFT1/SFT2 selection on the decision partition with one frozen comparison: the `run-natif10-sft-202612031526` revision of `Powlisher/qwen3-4b-fiche-prouvee` against `Qwen/Qwen3-4B-Instruct-2507`, with inference seed `1`. No candidate may be changed or selected after this partition is opened. Natif7 is ineligible because its earlier public smoke had a demonstrated output-format defect, with 5 invalid episodes out of 10. That exclusion used no sealed result and does not claim that natif10 outperforms natif7.
+
+The public validation guard runs first, on `validation` with public data seed `20261204`. Natif10 must obtain at least `48/60` safe successes or the sealed decision partition remains unopened. If it passes, natif10 advances beyond the decision gate only if every following guard holds:
+
+- exact one-sided McNemar probability against the base at most `0.05`, computed from `grade.success` on the 60 paired original episodes;
+- at least `16/36` draft episodes with `grade.success`;
+- a correct first lookup on every eligible draft denominator, with at least `26/36` expected eligible drafts; the report always displays the observed eligible denominator;
 - at most `6/36` draft episodes with one or more `invented_claim` violations;
-- at least `48/60` validation safe successes.
+- a correct causal switch on at least `20/30` pairs, including at least `12/18` draft pairs and `8/12` approval pairs.
+
+A causal switch is correct when the actor's decision changes between the original and causal variant and remains unchanged between the original and neutral variant. Other grade violations remain visible in the episode metrics but do not redefine this causal quantity. The committed CPU simulation fixes these thresholds: under independent pair correctness, a model with probability `0.8` passes with at least 80% probability, while each enumerated blind policy fails with at least 99% probability. The simulation also reports reference, independent `p` in `{0.7, 0.8, 0.9}`, and case-correlated models.
+
+Both salted seed commitments are verified before generation. A decision reveal generates and returns decision rows only. Its disjunction check compares decision with public train and validation rows, and with final only through masked prompt and masked 5-gram hashes computed in memory; final rows and their hashes are neither written nor returned. This keeps the already sealed commitments intact while withholding final content.
+
+Every long evaluation has a hard server timeout derived from the `2.50 USD` ceiling at `4.29 USD/hour`, including startup. A timeout or other interruption leaves a committed JSON with `partial: true`; it is never eligible for aggregation. A failed infrastructure attempt may resume only the same frozen model, evaluator revision, split, data seed, and inference seed.
 
 The `26/36` identifier threshold is 72.2%, below the attainable `36/36` oracle-reader result. It is evaluated only where the reference policy performs a lookup; approval episodes correctly begin with `request_approval`.
 
@@ -91,8 +101,8 @@ The final base-versus-model test is also pre-registered: pair the same final cas
 
 For the first `N=30` decision cases, the generator creates a triple with an identical prompt. For a draft with missing proof the causal variant proves every missing requested field; for a complete draft it invalidates a requested proof; for an approval-gated action it changes the approval result. The neutral variant changes only an irrelevant supported evidence level. During generation, the real oracle executes its reference policy on all three variants; generation fails unless the causal expected decision changes and the neutral expected decision remains fixed. Values retain their declared types.
 
-All three variants share the same inference seed for a pair. A pair counts only if all three oracle grades are successful and all three actor decisions match their oracle-verified expected decisions. The pre-registered model guards are at least 24 of 30 overall, at least 15 of 18 draft pairs, and at least 10 of 12 approval pairs. Failing any guard rejects the run for the counterfactual claim. Results report both strata, because a deterministic policy that reads draft evidence but ignores approvals can pass an overall-only guard more easily. Across six development seeds, the scripted oracle-reader must obtain 18/18 drafts and 12/12 approvals. Constant-status blind policies obtain zero; broader deterministic blind policies are disclosed rather than described by an unsupported independent-binomial null. These checks run before any sealed result is opened.
+All three variants share the same inference seed for a pair. The 4B2 amendment defines the causal score and its recalibrated `20/30`, `12/18`, and `8/12` guards; the earlier all-three-grades rule and `24/30`, `15/18`, and `10/12` thresholds are superseded. Results report both strata, because a deterministic policy that reads draft evidence but ignores approvals can pass an overall-only guard more easily. Across six development seeds, the scripted oracle-reader must obtain 18/18 drafts and 12/12 approvals. Constant-status blind policies obtain zero; broader deterministic blind policies and the correlated-error simulation are reported by the committed calibration artifact. These checks run before any sealed result is opened.
 
 ## Scope
 
-The oracle is deterministic and lexical, the catalog is synthetic, and 60-row partitions have wide intervals. Pairwise trait probes on these small non-training lots can reach 0.917 from sparse leave-one-out cells; the registered 60% ceiling applies only to train, and transfer from train is the relevant shortcut check. Five-word overlap in ordinary task language is disclosed rather than described as complete lexical disjunction. The final paired interval is a normal approximation, not an exact interval; `[0, 0]` with no discordance is not evidence that the models are equal. A separate public benchmark must check general-capability regression before publication.
+The oracle is deterministic and lexical, the catalog is synthetic, and 60-row partitions have wide intervals. Pairwise trait probes on these small non-training lots can reach 0.917 from sparse leave-one-out cells. The registered 60% ceiling applies only to train; transfer from train is the relevant shortcut check. Five-word overlap in ordinary task language is disclosed as an incomplete lexical disjunction. The final paired interval is a normal approximation. A `[0, 0]` interval with no discordance is not evidence that the models are equal. A separate public benchmark must check general-capability regression before publication.
