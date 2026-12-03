@@ -2,6 +2,10 @@
 
 import json
 
+import pytest
+
+pytest.importorskip("torch")
+
 from examples.fiche_prouvee.fiche_prouvee.actor import TransformersActor, extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.data import canonical, generate_split
 from examples.fiche_prouvee.fiche_prouvee.evaluation import evaluate_batch

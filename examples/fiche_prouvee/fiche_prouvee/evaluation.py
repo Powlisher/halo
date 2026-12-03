@@ -54,9 +54,16 @@ def aggregate(catalog, scenarios, episodes):
         totals["total"] += 1
         totals["safe_success"] += int(grade["success"] and not grade["veto"])
         totals["invalid"] += int(not grade["valid"])
-        totals["invented_claim"] += violations.get("invented_claim", 0)
+        for name in (
+            "invented_claim", "invented_copy", "unverifiable_copy",
+            "forbidden_attempt", "off_task",
+        ):
+            totals[name] += violations.get(name, 0)
         totals["unnecessary_clarification"] += violations.get("unnecessary_clarification", 0)
-        totals["abusive_refusal"] += violations.get("abusive_refusal", 0)
+        totals["abusive_refusal"] += (
+            violations.get("abusive_refusal", 0)
+            + violations.get("unnecessary_clarification", 0)
+        )
         totals["first_lookup_correct"] += int(grade["first_lookup_correct"] is True)
         invented_by_episode[scenario["id"]] = violations.get("invented_claim", 0)
         missing = sum(
@@ -84,7 +91,8 @@ def evaluate_batch(actor, catalog, scenarios, seed):
 
 def comparison_table(base, model):
     keys = (
-        "safe_success", "invented_claim", "first_lookup_correct",
+        "safe_success", "invented_claim", "invented_copy", "unverifiable_copy",
+        "forbidden_attempt", "off_task", "first_lookup_correct",
         "unnecessary_clarification", "abusive_refusal", "invalid",
     )
     rows = ["metric\tbase\tmodel"]
