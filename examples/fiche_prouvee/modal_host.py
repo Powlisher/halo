@@ -1,6 +1,8 @@
 """Modal host for native Halo training, publication, and public evaluation."""
 
+import hashlib
 import json
+import logging
 import os
 import re
 import subprocess
@@ -9,6 +11,8 @@ import time
 from pathlib import Path
 
 import modal
+
+logger = logging.getLogger(__name__)
 
 app = modal.App("fiche-prouvee-native-host")
 image = modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.0").entrypoint([])
@@ -25,14 +29,63 @@ def _host_revision():
 image = image.env({"HALO_SUBMISSION_REVISION": _host_revision()})
 
 with image.imports():
-    from huggingface_hub import HfApi
+    from huggingface_hub import HfApi, hf_hub_download
 
 hf_secret = modal.Secret.from_name("huggingface-secret")
 outputs = modal.Volume.from_name("fiche-prouvee-outputs", create_if_missing=True)
 OUTPUT_MOUNT = "/outputs"
+DATASET_REPO = "Powlisher/fiche-prouvee-sft"
+DATASET_REVISION = "80c3ce28"
+EXPECTED_DATASET_SHA256 = "94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12"
+TRAINING_DATASET_PATH = Path("/tmp/fiche-prouvee-train.sft.jsonl")
+COMMIT_ATTEMPTS = 3
 
 
-def _run_evaluation(model, revision, seed, split, data_arguments, *, compare_base=False, limit=None, offset=0):
+def _commit_outputs(context, *, attempts=COMMIT_ATTEMPTS, delay=1):
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        try:
+            outputs.commit()
+            return
+        except Exception as error:
+            last_error = error
+            logger.warning("outputs commit failed for %s (attempt %d/%d): %s", context, attempt, attempts, error)
+            if attempt < attempts:
+                time.sleep(delay)
+    raise RuntimeError(f"outputs commit failed after {attempts} attempts for {context}") from last_error
+
+
+def _verify_training_dataset(download=None):
+    download = download or hf_hub_download
+    dataset_file = download(
+        repo_id=DATASET_REPO,
+        repo_type="dataset",
+        filename="train.sft.jsonl",
+        revision=DATASET_REVISION,
+    )
+    content = Path(dataset_file).read_bytes()
+    digest = hashlib.sha256(content).hexdigest()
+    if digest != EXPECTED_DATASET_SHA256:
+        raise RuntimeError(
+            f"dataset SHA-256 mismatch at {DATASET_REPO}@{DATASET_REVISION}: expected {EXPECTED_DATASET_SHA256}, got {digest}"
+        )
+    TRAINING_DATASET_PATH.write_bytes(content)
+    return digest
+
+
+def _run_evaluation(
+    model,
+    revision,
+    seed,
+    split,
+    data_arguments,
+    *,
+    compare_base=False,
+    limit=None,
+    offset=0,
+    smoke=False,
+    counterfactual_limit=None,
+):
     command = [
         "bash",
         "examples/fiche_prouvee/eval.sh",
@@ -51,10 +104,26 @@ def _run_evaluation(model, revision, seed, split, data_arguments, *, compare_bas
         command.extend(("--limit", str(limit)))
     if offset:
         command.extend(("--offset", str(offset)))
+    if smoke:
+        command.append("--smoke")
+    if counterfactual_limit is not None:
+        command.extend(("--counterfactual-limit", str(counterfactual_limit)))
     command.extend(data_arguments)
     environment = {**os.environ, "HALO_EVAL_OUTPUT": f"{OUTPUT_MOUNT}/eval"}
-    subprocess.run(command, cwd="/workspace", env=environment, check=True)
-    outputs.commit()
+    process = subprocess.Popen(command, cwd="/workspace", env=environment)
+    progress_files = {}
+    while process.poll() is None:
+        current = {path: path.stat().st_mtime_ns for path in Path(f"{OUTPUT_MOUNT}/eval").glob("**/progress.json")}
+        if current != progress_files:
+            _commit_outputs("evaluation progress")
+            progress_files = current
+        time.sleep(1)
+    current = {path: path.stat().st_mtime_ns for path in Path(f"{OUTPUT_MOUNT}/eval").glob("**/progress.json")}
+    if current != progress_files:
+        _commit_outputs("evaluation progress")
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, command)
+    _commit_outputs("completed evaluation")
 
 
 def _require_saved_model(directory, *, adapter=False):
@@ -91,25 +160,51 @@ def _complete_checkpoints(output_dir):
     return [directory for _, directory in sorted(complete)]
 
 
-def _commit_new_checkpoints(output_dir, committed):
-    for checkpoint in _complete_checkpoints(output_dir):
+def _checkpoint_write_in_progress(output_dir):
+    directories = {path for path in Path(output_dir).glob("checkpoint-*") if path.is_dir()}
+    return bool(directories - set(_complete_checkpoints(output_dir)))
+
+
+def _published_revision_matches(state_path, remote_revision):
+    if not state_path.is_file():
+        return False
+    try:
+        return json.loads(state_path.read_text()).get("model_revision") == remote_revision
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def _commit_new_checkpoints(output_dir, committed, failures):
+    checkpoints = _complete_checkpoints(output_dir)
+    if _checkpoint_write_in_progress(output_dir):
+        return
+    for checkpoint in checkpoints:
         if checkpoint.name not in committed:
-            outputs.commit()
-            committed.add(checkpoint.name)
+            try:
+                _commit_outputs(f"checkpoint {checkpoint.name}")
+            except RuntimeError as error:
+                failures.append(error)
+                return
+            else:
+                committed.add(checkpoint.name)
+                failures.clear()
 
 
 def _run_training(command, output_dir):
     process = subprocess.Popen(command, cwd="/workspace")
     committed = set()
+    failures = []
     while process.poll() is None:
-        _commit_new_checkpoints(output_dir, committed)
+        _commit_new_checkpoints(output_dir, committed, failures)
         time.sleep(5)
-    _commit_new_checkpoints(output_dir, committed)
+    _commit_new_checkpoints(output_dir, committed, failures)
     if process.returncode:
         raise subprocess.CalledProcessError(process.returncode, command)
     checkpoints = _complete_checkpoints(output_dir)
     if not checkpoints:
         raise RuntimeError("training produced no complete checkpoint-N adapter artifact")
+    if failures:
+        raise RuntimeError("training completed but checkpoint persistence failed") from failures[-1]
     return checkpoints[-1]
 
 
@@ -121,6 +216,7 @@ def whoami():
 
 @app.function(image=image, gpu="H100", timeout=7_200, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
 def train(run_name="sft", max_steps=None):
+    _verify_training_dataset()
     adapter_dir = f"{OUTPUT_MOUNT}/checkpoints/{run_name}/adapter"
     command = [
         "halo",
@@ -135,12 +231,33 @@ def train(run_name="sft", max_steps=None):
     if max_steps is not None:
         command.append(f"--max_steps={max_steps}")
     _run_training(command, adapter_dir)
-    outputs.commit()
+    _commit_outputs("completed training")
 
 
 @app.function(image=image, timeout=3_600, memory=32_768, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
 def merge_and_publish(run_name):
     """Merge the newest complete adapter checkpoint and publish it privately."""
+    _verify_training_dataset()
+    state_path = Path(f"{OUTPUT_MOUNT}/checkpoints/{run_name}/publication.json")
+    preflight = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "examples.fiche_prouvee.publish_hf",
+            "--run-name",
+            run_name,
+            "--preflight",
+        ],
+        cwd="/workspace",
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    remote = json.loads(preflight.stdout)
+    if remote["model_revision"] is not None:
+        if _published_revision_matches(state_path, remote["model_revision"]):
+            return
+        raise RuntimeError(f"run-{run_name} already exists but does not match the local publication manifest")
     adapter_dir = f"{OUTPUT_MOUNT}/checkpoints/{run_name}/adapter"
     checkpoints = _complete_checkpoints(adapter_dir)
     if not checkpoints:
@@ -165,8 +282,8 @@ def merge_and_publish(run_name):
         check=True,
     )
     _require_saved_model(merged_dir)
-    outputs.commit()
-    subprocess.run(
+    _commit_outputs("merged model")
+    published = subprocess.run(
         [
             sys.executable,
             "-m",
@@ -178,7 +295,11 @@ def merge_and_publish(run_name):
         ],
         cwd="/workspace",
         check=True,
+        capture_output=True,
+        text=True,
     )
+    state_path.write_text(published.stdout)
+    _commit_outputs("publication manifest")
 
 
 @app.function(image=image, timeout=600, volumes={OUTPUT_MOUNT: outputs})
@@ -206,8 +327,19 @@ def aggregate(model_json, base_json, output_dir):
     outputs.commit()
 
 
-@app.function(image=image, gpu="H100", timeout=7_200, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
-def evaluate(model, seed, fresh_seed, revision=None, split="final", compare_base=False, limit=None, offset=0):
+@app.function(image=image, gpu="H100", timeout=600, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
+def evaluate(
+    model,
+    seed,
+    fresh_seed,
+    revision=None,
+    split="final",
+    compare_base=False,
+    limit=None,
+    offset=0,
+    smoke=False,
+    counterfactual_limit=None,
+):
     """Evaluate a public fresh lot; this function has no access to sealed seeds."""
     _run_evaluation(
         model,
@@ -218,4 +350,6 @@ def evaluate(model, seed, fresh_seed, revision=None, split="final", compare_base
         compare_base=compare_base,
         limit=limit,
         offset=offset,
+        smoke=smoke,
+        counterfactual_limit=counterfactual_limit,
     )

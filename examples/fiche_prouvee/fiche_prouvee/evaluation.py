@@ -101,10 +101,14 @@ def aggregate(catalog, scenarios, episodes):
     }
 
 
-def evaluate_batch(actor, catalog, scenarios, seed):
+def evaluate_batch(actor, catalog, scenarios, seed, on_progress=None):
     order = list(scenarios)
     random.Random(seed).shuffle(order)
-    episodes = [run_episode(actor, catalog, scenario, seed + index * 100) for index, scenario in enumerate(order)]
+    episodes = []
+    for index, scenario in enumerate(order):
+        episodes.append(run_episode(actor, catalog, scenario, seed + index * 100))
+        if on_progress is not None:
+            on_progress({"seed": seed, "episodes": episodes, **aggregate(catalog, scenarios, episodes)})
     return {"seed": seed, "episodes": episodes, **aggregate(catalog, scenarios, episodes)}
 
 
@@ -125,7 +129,7 @@ def counterfactual_switch_rate(original, changed, neutral):
     return correct / len(identifiers) if identifiers else 0.0
 
 
-def evaluate_counterfactual_pairs(actor, pairs, seed):
+def evaluate_counterfactual_pairs(actor, pairs, seed, on_progress=None):
     """Evaluate generated original/causal/neutral triples through the normal episode loop."""
     variants = {name: [] for name in ("original", "changed", "neutral")}
     for index, pair in enumerate(pairs):
@@ -133,6 +137,8 @@ def evaluate_counterfactual_pairs(actor, pairs, seed):
         for name in variants:
             catalog, scenario = pair[name]
             variants[name].append(run_episode(actor, catalog, scenario, pair_seed))
+            if on_progress is not None:
+                on_progress({"episodes": {key: list(value) for key, value in variants.items()}})
     results = {name: {"episodes": episodes} for name, episodes in variants.items()}
     correct = 0
     strata = {"draft": {"count": 0, "correct": 0}, "approval": {"count": 0, "correct": 0}}

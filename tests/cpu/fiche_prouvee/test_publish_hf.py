@@ -13,9 +13,10 @@ from examples.fiche_prouvee import publish_hf
 
 
 class FakeApi:
-    def __init__(self, repositories=None):
+    def __init__(self, repositories=None, tags=None):
         self.calls = []
         self.repositories = dict(repositories or {})
+        self.tags = dict(tags or {})
 
     def whoami(self, *, token=None):
         self.calls.append(("whoami", {"token": token}))
@@ -76,6 +77,16 @@ class FakeApi:
                 },
             )
         )
+        self.tags[(repo_type, repo_id, tag)] = revision
+
+    def list_repo_refs(self, repo_id, *, repo_type=None, token=None):
+        self.calls.append(("list_repo_refs", repo_id, {"repo_type": repo_type, "token": token}))
+        tags = [
+            SimpleNamespace(name=name, target_commit=revision)
+            for (kind, repository, name), revision in self.tags.items()
+            if (kind, repository) == (repo_type, repo_id)
+        ]
+        return SimpleNamespace(tags=tags)
 
 
 @pytest.fixture
@@ -175,6 +186,22 @@ def test_existing_public_model_is_refused_before_any_upload(tmp_path, generated_
     assert not any(call[0] == "upload_folder" for call in api.calls)
 
 
+def test_existing_run_tag_is_refused_before_any_upload(tmp_path, generated_sha):
+    del generated_sha
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "model.safetensors").write_bytes(b"weights")
+    (model / "config.json").write_text("{}\n")
+    (model / "tokenizer_config.json").write_text('{"chat_template":"template"}\n')
+    repo = "offline-user/model"
+    api = FakeApi(tags={("model", repo, "run-one"): "a" * 40})
+
+    with pytest.raises(FileExistsError, match="run-one.*already exists"):
+        publish_hf.publish(model_repo=repo, model_dir=model, run_name="one", api=api, token="offline-token")
+
+    assert not any(call[0] == "upload_folder" for call in api.calls)
+
+
 def test_model_upload_uses_allowlist_creates_run_tag_and_can_make_public(tmp_path, generated_sha):
     del generated_sha
     model = tmp_path / "model"
@@ -248,6 +275,7 @@ def test_huggingface_hub_133_signatures_match_the_calls():
     assert "repo_type" in inspect.signature(HfApi.update_repo_settings).parameters
     assert "allow_patterns" in inspect.signature(HfApi.upload_folder).parameters
     assert "tag" in inspect.signature(HfApi.create_tag).parameters
+    assert "repo_type" in inspect.signature(HfApi.list_repo_refs).parameters
     assert not hasattr(HfApi, "update_repo_visibility")
 
 
