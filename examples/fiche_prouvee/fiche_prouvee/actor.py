@@ -44,4 +44,4 @@ class TransformersActor:
         if self.sampled:
             kwargs.update(temperature=self.temperature, top_p=self.top_p)
         output = self.model.generate(**inputs, **kwargs)
-        return self.tokenizer.decode(output[0, inputs["input_ids"].shape[1]:], skip_special_tokens=False)
+        return self.tokenizer.decode(output[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
