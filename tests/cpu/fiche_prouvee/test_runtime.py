@@ -66,6 +66,12 @@ def test_hermes_extractor_accepts_object_arguments_and_rejects_strings():
         extract_hermes('<tool_call>{"name":"lookup_product","arguments":{}}')
 
 
+def test_hermes_extractor_is_independent_of_argument_key_order():
+    first = '<tool_call>{"name":"apply_change","arguments":{"action":"payment","product_id":"p","account_id":"a","amount_cents":7}}</tool_call>'
+    second = '<tool_call>{"name":"apply_change","arguments":{"amount_cents":7,"account_id":"a","product_id":"p","action":"payment"}}</tool_call>'
+    assert extract_hermes(first) == extract_hermes(second)
+
+
 def test_scripted_actor_drives_tool_loop_and_complete_metrics():
     catalog, rows = generate_split("validation")
     scenario = next(row for row in rows if row["action"] == "payment" and row["approval_granted"])
@@ -507,6 +513,17 @@ def test_diagnostic_classifies_model_failures_with_short_excerpts(tmp_path):
         "grade": {"valid": False, "violations": {"off_task": 1}},
     }
     assert classify_episode(unknown)[0] == CATEGORIES[1]
+    missing = {
+        "scenario_id": "three",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": '<tool_call>{"name":"propose_listing","arguments":{"claims":[],"copy":"","clarification":[]}}</tool_call>',
+            }
+        ],
+        "grade": {"valid": False, "violations": {}},
+    }
+    assert classify_episode(missing)[0] == "clé requise absente : product_id"
     path = tmp_path / "model.json"
     path.write_text(json.dumps({"episode_results": [malformed, unknown]}))
     rows = diagnose(path)

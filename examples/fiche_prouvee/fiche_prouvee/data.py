@@ -14,7 +14,7 @@ from pathlib import Path
 from .copy_check import render_proved_copy
 from .oracle import evaluate, intended_action
 from .simulator import Episode
-from .tools import tool_specs
+from .tools import serialize_tool_arguments, tool_specs
 
 DEFAULT_SEED = 71_220_261
 SUPPORTED = {"supplier_sheet", "test"}
@@ -234,7 +234,7 @@ def _demonstration(catalog, scenario):
                     {
                         "id": call_id,
                         "type": "function",
-                        "function": {"name": name, "arguments": canonical(arguments)},
+                        "function": {"name": name, "arguments": serialize_tool_arguments(name, arguments)},
                     }
                 ],
             }

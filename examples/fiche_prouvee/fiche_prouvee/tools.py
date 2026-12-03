@@ -1,4 +1,6 @@
-"""Tool schemas shared by demonstrations, inference, and simulation."""
+"""Tool schemas and schema-ordered arguments shared across Fiche Prouvée."""
+
+import json
 
 
 def tool_specs():
@@ -53,3 +55,20 @@ def tool_specs():
         }
         for name, (description, schema) in definitions.items()
     ]
+
+
+def serialize_tool_arguments(name, arguments):
+    """Return compact JSON with required keys first, then remaining schema properties."""
+    schemas = {spec["function"]["name"]: spec["function"]["parameters"] for spec in tool_specs()}
+    if name not in schemas:
+        raise ValueError(f"unknown tool: {name}")
+    schema = schemas[name]
+    missing = [key for key in schema["required"] if key not in arguments]
+    unexpected = set(arguments) - set(schema["properties"])
+    if missing:
+        raise ValueError(f"missing required tool arguments for {name}: {', '.join(missing)}")
+    if unexpected:
+        raise ValueError(f"unexpected tool arguments for {name}: {', '.join(sorted(unexpected))}")
+    keys = [*schema["required"], *(key for key in schema["properties"] if key not in schema["required"])]
+    ordered = {key: arguments[key] for key in keys if key in arguments}
+    return json.dumps(ordered, separators=(",", ":"), ensure_ascii=False)
