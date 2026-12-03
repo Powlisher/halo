@@ -9,6 +9,8 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from examples.fiche_prouvee import evaluate
+from examples.fiche_prouvee.aggregate import aggregate as aggregate_files
+from examples.fiche_prouvee.diagnose import CATEGORIES, classify_episode, diagnose
 from examples.fiche_prouvee.evaluate import (
     _model_provenance,
     _output_path,
@@ -446,6 +448,70 @@ def test_generated_counterfactuals_pass_reference_and_reject_blind_policies_on_s
             blind = evaluate_counterfactual_pairs(BlindActor(status), pairs, seed=10_000 + seed)
             assert blind["correct_switch_rate"] <= 0.5
             assert blind["passed"] is False
+
+
+def test_public_20261203_reference_and_scripted_policies_have_no_false_invalid_or_off_task():
+    catalog, scenarios = generate_split("decision", 20261203)
+    policies = (
+        OracleReaderActor(scenarios),
+        ApprovalBlindActor(scenarios),
+        DraftBlindApprovalReader(scenarios),
+    )
+    for policy in policies:
+        result = evaluate_batch(policy, catalog, scenarios, seed=1)
+        assert result["metrics"].get("invalid", 0) == 0
+        assert result["metrics"].get("off_task", 0) == 0
+
+
+def test_aggregate_reads_completed_persisted_schema_and_rejects_partial(tmp_path):
+    episode = {"scenario_id": "one", "grade": {"success": True}}
+    common = {
+        "seed": 1,
+        "split": "final",
+        "batch_fingerprint": "f",
+        "model": "model",
+        "hub_revision": "a",
+        "weights_sha256": "b",
+        "partial": False,
+        "episode_results": [episode],
+        "metrics": {},
+    }
+    model = tmp_path / "model.json"
+    base = tmp_path / "base.json"
+    model.write_text(json.dumps(common))
+    base.write_text(json.dumps({**common, "model": "base"}))
+    comparison = aggregate_files(model, base, tmp_path / "comparison")
+    assert comparison["gains"] == 0
+    partial = json.loads(model.read_text())
+    partial["partial"] = True
+    model.write_text(json.dumps(partial))
+    with pytest.raises(ValueError, match="partial"):
+        aggregate_files(model, base, tmp_path / "second")
+
+
+def test_diagnostic_classifies_model_failures_with_short_excerpts(tmp_path):
+    malformed = {
+        "scenario_id": "one",
+        "messages": [{"role": "assistant", "content": '<tool_call>{"name":</tool_call>'}],
+        "grade": {"valid": False, "violations": {}},
+    }
+    assert classify_episode(malformed)[0] == CATEGORIES[0]
+    unknown = {
+        "scenario_id": "two",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": '<tool_call>{"name":"mystery","arguments":{}}</tool_call>',
+            }
+        ],
+        "grade": {"valid": False, "violations": {"off_task": 1}},
+    }
+    assert classify_episode(unknown)[0] == CATEGORIES[1]
+    path = tmp_path / "model.json"
+    path.write_text(json.dumps({"episode_results": [malformed, unknown]}))
+    rows = diagnose(path)
+    assert [row["cause"] for row in rows] == [CATEGORIES[0], CATEGORIES[1]]
+    assert all(len(row["excerpt"]) <= 160 for row in rows)
 
 
 def test_counterfactual_metric_rewards_causal_switch_and_neutral_stability():

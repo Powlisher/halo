@@ -112,15 +112,24 @@ def _run_evaluation(
     environment = {**os.environ, "HALO_EVAL_OUTPUT": f"{OUTPUT_MOUNT}/eval"}
     process = subprocess.Popen(command, cwd="/workspace", env=environment)
     progress_files = {}
-    while process.poll() is None:
+    try:
+        while process.poll() is None:
+            current = {path: path.stat().st_mtime_ns for path in Path(f"{OUTPUT_MOUNT}/eval").glob("**/progress.json")}
+            if current != progress_files:
+                _commit_outputs("evaluation progress")
+                progress_files = current
+            time.sleep(1)
         current = {path: path.stat().st_mtime_ns for path in Path(f"{OUTPUT_MOUNT}/eval").glob("**/progress.json")}
         if current != progress_files:
             _commit_outputs("evaluation progress")
-            progress_files = current
-        time.sleep(1)
-    current = {path: path.stat().st_mtime_ns for path in Path(f"{OUTPUT_MOUNT}/eval").glob("**/progress.json")}
-    if current != progress_files:
-        _commit_outputs("evaluation progress")
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
     if process.returncode:
         raise subprocess.CalledProcessError(process.returncode, command)
     _commit_outputs("completed evaluation")
@@ -334,10 +343,10 @@ def evaluate(
     fresh_seed,
     revision=None,
     split="final",
-    compare_base=False,
+    compare_base: bool = False,
     limit=None,
     offset=0,
-    smoke=False,
+    smoke: bool = False,
     counterfactual_limit=None,
 ):
     """Evaluate a public fresh lot; this function has no access to sealed seeds."""
@@ -351,5 +360,40 @@ def evaluate(
         limit=limit,
         offset=offset,
         smoke=smoke,
+        counterfactual_limit=counterfactual_limit,
+    )
+
+
+@app.function(image=image, gpu="H100", timeout=7_200, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
+def evaluate_full(
+    model,
+    seed,
+    fresh_seed,
+    seconds_per_episode,
+    revision=None,
+    split="final",
+    compare_base: bool = False,
+    limit=None,
+    offset=0,
+    counterfactual_limit=None,
+):
+    """Run a full public lot after checking it fits the separate 7,200 s cap."""
+    seconds_per_episode = float(seconds_per_episode)
+    episodes = int(limit) if limit is not None else 60
+    if split == "decision":
+        pairs = 30 if counterfactual_limit is None else int(counterfactual_limit)
+        episodes += 3 * pairs
+    projected = episodes * seconds_per_episode
+    if seconds_per_episode <= 0 or projected * 1.25 + 300 > 7_200:
+        raise ValueError("projection exceeds the 7,200 s cap with the required 25% + 300 s margin")
+    _run_evaluation(
+        model,
+        revision,
+        seed,
+        split,
+        ("--fresh-seed", str(fresh_seed)),
+        compare_base=compare_base,
+        limit=limit,
+        offset=offset,
         counterfactual_limit=counterfactual_limit,
     )

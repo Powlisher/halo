@@ -154,7 +154,14 @@ def test_evaluation_reveal_verifies_commitment_before_generation(tmp_path):
     catalog, scenarios, source = _load_data(args)
     assert len(catalog["products"]) == len(scenarios) == 60
     assert source["mode"] == "sealed"
-    assert set(source["disjunction"]) == {"train:validation", "train:decision", "validation:decision"}
+    assert set(source["disjunction"]) == {
+        "train:validation",
+        "train:decision",
+        "train:final",
+        "validation:decision",
+        "validation:final",
+        "decision:final",
+    }
     assert all(not row["exact_overlap"] and not row["near_duplicate_count"] for row in source["disjunction"].values())
     assert {"generator_sha256", "protocol_sha256", "commitments_sha256"} <= source.keys()
     secrets["decision"]["seed"] += 1

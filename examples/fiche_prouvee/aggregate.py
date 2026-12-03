@@ -12,6 +12,12 @@ from .fiche_prouvee.evaluation import comparison_table
 def aggregate(model_path, base_path, output_dir):
     model = json.loads(Path(model_path).read_text())
     base = json.loads(Path(base_path).read_text())
+    for name, result in (("model", model), ("base", base)):
+        if result.get("partial") is not False:
+            raise ValueError(f"{name} result is partial")
+        if not isinstance(result.get("episode_results"), list):
+            raise ValueError(f"{name} result has no episode_results list")
+        result["episodes"] = result["episode_results"]
     identity = ("seed", "split", "batch_fingerprint")
     if any(model.get(key) != base.get(key) for key in identity):
         raise ValueError("model and base results do not describe the same seed, split, and evaluation batch")
