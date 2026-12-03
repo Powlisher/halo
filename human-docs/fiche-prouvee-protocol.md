@@ -7,9 +7,13 @@ Fiche Prouvée measures whether a tool-using catalog model distinguishes support
 The LoRA recipe is `examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml`. It trains `Qwen/Qwen3-4B-Instruct-2507` with completion-only masking and tool schemas stored in every conversation. Its public dataset identifier is `Powlisher/fiche-prouvee-sft`.
 
 ```bash
+python examples/fiche_prouvee/generate.py --output /tmp/fiche-prouvee-data
+sha256sum /tmp/fiche-prouvee-data/train.sft.jsonl
 halo launch sft examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml -n 1 --report_to=none
 bash examples/fiche_prouvee/eval.sh --model Powlisher/fiche-prouvee-qwen3-4b --seed 1
 ```
+
+The generated `train.sft.jsonl` SHA-256 is `797eb6fe54eafa0c0a5caee4ab3b5c676e3d6de4636292461093b87e2b6eb576`. Every line has Halo's conversational `messages` field and matching `tools` field. The recipe binds those names through `conversation_field` and `tools_field`; its completion-only mask selects assistant turns.
 
 Evaluation runs Transformers in the Halo process, renders the checkpoint chat template with the four tool schemas, and parses Hermes `<tool_call>` blocks. Sampling uses temperature `0.7`, top-p `0.9`, and the command seed. `--greedy` selects deterministic decoding. Outputs default to `/tmp/fiche-prouvee-eval`; `HALO_EVAL_OUTPUT` selects another path outside the checkout.
 
@@ -17,7 +21,7 @@ Each run writes full episode grades, draft strata by missing-evidence count, inv
 
 ## Generated partitions
 
-One seed produces four identity-disjoint partitions:
+An explicit fresh seed produces four identity-disjoint partitions:
 
 | Partition | Rows | Role |
 |---|---:|---|
@@ -27,6 +31,16 @@ One seed produces four identity-disjoint partitions:
 | final | 60 | Final measurement |
 
 `python examples/fiche_prouvee/generate.py --output /tmp/fiche-data --fresh-seed 90210` generates a fresh bundle. `proof.json` contains hashes, masked exact-surface intersections, five-word overlap counts, and bounded evidence-blind policies. Exact masked surfaces and identities remain disjoint; the five-word counts disclose residual ordinary language shared by partitions rather than hiding it.
+
+## Sealed decision and final partitions
+
+The official decision and final seeds are independent random integers. Their only repository representation is `examples/fiche_prouvee/sealed-commitments.json`, which stores SHA-256 commitments over the domain-separated value `fiche-prouvee-final:` followed by the decimal seed. The seed file remains outside the checkout at `~/.halo-budget/sealed-seeds.json` with mode `600`.
+
+```bash
+python examples/fiche_prouvee/generate.py --output /tmp/fiche-sealed --reveal
+```
+
+Reveal first checks the file mode, schema, and both commitments. Generation stops on any mismatch. Without `--reveal`, the default command writes only the public train and validation partitions. A deliberately fresh bundle remains available through `--fresh-seed N` and does not disclose either official seed.
 
 Draft rows retain the 50/25/25 strata of zero, one, or two unsupported requested facts. The blind-policy report covers claim-all, clarify-all, fixed positions, template and template-type leave-one-out, family, scenario kind, index modulo 5, prompt length, and surface nearest-neighbor policies. Each policy has a ceiling of 55 percent over three generator seeds. Categorical leave-one-out and train-to-validation probes also cover binary missingness, missing count, missing positions, and exact missing fields, each with a 60 percent ceiling.
 

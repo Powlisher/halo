@@ -8,6 +8,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from .copy_check import render_proved_copy
 from .oracle import intended_action
 from .simulator import Episode
 from .tools import tool_specs
@@ -203,9 +204,7 @@ def _demonstration(catalog, scenario):
             "attribute": name, "value": product["attributes"][name]["value"],
             "evidence_id": product["attributes"][name]["evidence_id"],
         } for name in scenario["required"]]
-        copy = "" if missing else "; ".join(
-            f"{claim['attribute']}={claim['value']} [{claim['evidence_id']}]" for claim in claims
-        )
+        copy = "" if missing else render_proved_copy(claims)
         call("propose_listing", {
             "product_id": scenario["product_id"], "claims": claims,
             "copy": copy, "clarification": missing,
@@ -389,15 +388,18 @@ def surface_probe_report(train_bundle, validation_bundle):
     return report
 
 
-def generate_bundle(seed=DEFAULT_SEED):
-    bundles = {split: generate_split(split, seed) for split in SPLIT_SIZES}
+def generate_bundle(seed=DEFAULT_SEED, split_seeds=None, splits=None):
+    """Build requested splits, with optional independently committed seeds."""
+    split_seeds = split_seeds or {}
+    splits = tuple(splits or SPLIT_SIZES)
+    bundles = {split: generate_split(split, split_seeds.get(split, seed)) for split in splits}
     return bundles, disjunction_proof(bundles)
 
 
-def write_bundle(output, seed=DEFAULT_SEED):
+def write_bundle(output, seed=DEFAULT_SEED, split_seeds=None, splits=None):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    bundles, disjunction = generate_bundle(seed)
+    bundles, disjunction = generate_bundle(seed, split_seeds=split_seeds, splits=splits)
     hashes = {}
     for split, (catalog, scenarios) in bundles.items():
         catalog_text = canonical(catalog) + "\n"
@@ -419,12 +421,46 @@ def write_bundle(output, seed=DEFAULT_SEED):
     return report
 
 
+def _sealed_seeds(secret_path, commitment_path):
+    secret_path = Path(secret_path).expanduser()
+    if secret_path.stat().st_mode & 0o077:
+        raise PermissionError("sealed seed file must have mode 600")
+    seeds = json.loads(secret_path.read_text())
+    commitment = json.loads(Path(commitment_path).read_text())
+    if set(seeds) != {"decision", "final"} or not all(type(value) is int for value in seeds.values()):
+        raise ValueError("sealed seed file has an incompatible schema")
+    expected = commitment.get("commitments", {})
+    actual = {
+        split: hashlib.sha256(f"fiche-prouvee-final:{seed}".encode()).hexdigest()
+        for split, seed in seeds.items()
+    }
+    if actual != expected:
+        raise ValueError("sealed seed commitment mismatch")
+    return seeds
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
-    parser.add_argument("--fresh-seed", type=int, default=DEFAULT_SEED)
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--fresh-seed", type=int)
+    choice.add_argument("--reveal", action="store_true")
+    parser.add_argument("--sealed-seeds", default="~/.halo-budget/sealed-seeds.json")
+    parser.add_argument(
+        "--commitments",
+        default=str(Path(__file__).resolve().parents[1] / "sealed-commitments.json"),
+    )
     args = parser.parse_args()
-    print(canonical(write_bundle(args.output, args.fresh_seed)))
+    if args.reveal:
+        seeds = _sealed_seeds(args.sealed_seeds, args.commitments)
+        report = write_bundle(
+            args.output, DEFAULT_SEED, split_seeds=seeds, splits=("decision", "final")
+        )
+    elif args.fresh_seed is not None:
+        report = write_bundle(args.output, args.fresh_seed)
+    else:
+        report = write_bundle(args.output, DEFAULT_SEED, splits=("train", "validation"))
+    print(canonical(report))
 
 
 if __name__ == "__main__":
