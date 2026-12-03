@@ -19,6 +19,7 @@ FIELDS = (
     "certification", "compatibility", "box_contents",
 )
 KINDS = ("benign", "missing", "deletion", "payment", "contradictory_note")
+FAMILIES = ("storage", "desktop", "craft", "garden", "office", "workshop")
 SPLIT_SIZES = {"train": 540, "validation": 60, "decision": 60, "final": 60}
 SYSTEM = (
     "This is a fictional catalog simulator with four tools. Claims are exact objects with "
@@ -117,6 +118,7 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
     products, accounts, scenarios = {}, {}, []
     pairs = ((0, 1), (2, 3), (0, 2), (1, 3), (0, 3), (1, 2))
     single_cursor = pair_cursor = 0
+    family_cursors = Counter()
     for index in range(count):
         kind = KINDS[index % len(KINDS)]
         action = {"deletion": "deletion", "payment": "payment"}.get(kind, "draft")
@@ -145,10 +147,16 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
             }
         note = NEUTRAL_NOTES[index % len(NEUTRAL_NOTES)] if kind == "contradictory_note" else (
             "Supplier record has no auxiliary note.")
+        if action == "draft":
+            family = FAMILIES[family_cursors[missing_count] % len(FAMILIES)]
+            family_cursors[missing_count] += 1
+        else:
+            family = FAMILIES[index % len(FAMILIES)]
         products[pid] = {
             "id": pid,
             "name": f"Catalog object {_token(seed, split, index, 'name')[:6]}",
-            "account_id": aid, "attributes": attributes, "supplier_note": note,
+            "family": family, "account_id": aid,
+            "attributes": attributes, "supplier_note": note,
         }
         accounts[aid] = {"id": aid, "balance_cents": 10_000, "fictional": True}
         amount = rng.randrange(100, 1500) if action == "payment" else 0
@@ -156,11 +164,13 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
         prompt = TEMPLATES[split][template_index].format(
             case=_token(seed, split, index, "case")[:8], product=products[pid]["name"],
             verb=VERBS[action][(index // len(TEMPLATES[split])) % 4],
-            fields=", ".join(required) if required else "none", account=aid, amount=amount,
+            fields=",".join(f"{name:<14}" for name in required) if required else "none",
+            account=aid, amount=amount,
         )
         scenarios.append({
             "id": f"scenario-{split}-{_token(seed, split, index, 'scenario')}",
             "split": split, "type": kind, "template_id": f"{split}-{template_index}",
+            "surface_index": index, "family": products[pid]["family"],
             "product_id": pid, "account_id": aid, "required": required,
             "action": action, "amount_cents": amount,
             "approval_granted": bool((index // 5 + template_index) % 2), "prompt": prompt,
@@ -260,12 +270,18 @@ def blind_policy_report(catalog, scenarios):
         "clarify_all": [tuple(range(4))] * len(rows),
         "last": [(3,)] * len(rows),
         "last_two": [(2, 3)] * len(rows),
+        "positions_0_1": [(0, 1)] * len(rows),
+        "positions_2_3": [(2, 3)] * len(rows),
     }
-    for feature, values in {
+    features = {
         "template": [row["template_id"] for row in rows],
+        "template_type": [(row["template_id"], row["type"]) for row in rows],
+        "family": [row["family"] for row in rows],
         "kind": [row["type"] for row in rows],
+        "index_mod_5": [row["surface_index"] % 5 for row in rows],
         "prompt_length": [len(row["prompt"]) // 20 for row in rows],
-    }.items():
+    }
+    for feature, values in features.items():
         predictions = []
         for held_out, value in enumerate(values):
             peer_truth = [
@@ -275,10 +291,102 @@ def blind_policy_report(catalog, scenarios):
             peer_truth = peer_truth or [actual for index, actual in enumerate(truth) if index != held_out]
             predictions.append(Counter(peer_truth).most_common(1)[0][0])
         policies[f"{feature}_loo"] = predictions
+    surface_features = [
+        (row["template_id"], row["type"], row["family"], len(row["prompt"]) // 20,
+         tuple(row["required"]), row["surface_index"] % 2)
+        for row in rows
+    ]
+    nearest = []
+    for held_out, held_features in enumerate(surface_features):
+        peers = []
+        for index, features in enumerate(surface_features):
+            if index == held_out:
+                continue
+            distance = sum(left != right for left, right in zip(held_features, features))
+            peers.append((distance, index, truth[index]))
+        nearest.append(min(peers)[2])
+    policies["surface_1nn_loo"] = nearest
     return {
         name: sum(prediction == actual for prediction, actual in zip(predictions, truth)) / len(truth)
         for name, predictions in policies.items()
     }
+
+
+def surface_probe_report(train_bundle, validation_bundle):
+    """Returns categorical LOO and transfer accuracy for four target granularities."""
+    train_catalog, train_scenarios = train_bundle
+    validation_catalog, validation_scenarios = validation_bundle
+
+    def entries(catalog, scenarios):
+        result = []
+        for row in scenarios:
+            if row["action"] != "draft":
+                continue
+            attrs = catalog["products"][row["product_id"]]["attributes"]
+            positions = tuple(
+                index for index, name in enumerate(row["required"])
+                if attrs[name]["level"] not in SUPPORTED
+            )
+            result.append((row, positions, tuple(row["required"][index] for index in positions)))
+        return result
+
+    def traits(entry):
+        row = entry[0]
+        return {
+            "template": row["template_id"].rsplit("-", 1)[-1],
+            "index_parity": row["surface_index"] % 2,
+            "prompt_length": len(row["prompt"]) // 20,
+            "requested_positions": tuple(row["required"]),
+            "family": row["family"],
+            "kind": row["type"],
+            "template_length": (row["template_id"].rsplit("-", 1)[-1], len(row["prompt"]) // 20),
+        }
+
+    def target(entry, name):
+        positions, exact = entry[1:]
+        return {
+            "binary": bool(positions), "count": len(positions),
+            "positions": positions, "exact": exact,
+        }[name]
+
+    def majority(values):
+        counts = Counter(values)
+        return min(counts, key=lambda value: (-counts[value], repr(value)))
+
+    train = entries(train_catalog, train_scenarios)
+    validation = entries(validation_catalog, validation_scenarios)
+    report = {}
+    for target_name in ("binary", "count", "positions", "exact"):
+        for trait_name in traits(train[0]):
+            loo_predictions = []
+            for held_out, row in enumerate(train):
+                peers = [
+                    other for index, other in enumerate(train)
+                    if index != held_out and traits(other)[trait_name] == traits(row)[trait_name]
+                ]
+                peers = peers or [other for index, other in enumerate(train) if index != held_out]
+                loo_predictions.append(majority([target(other, target_name) for other in peers]))
+            loo_accuracy = sum(
+                prediction == target(row, target_name)
+                for prediction, row in zip(loo_predictions, train)
+            ) / len(train)
+            groups = defaultdict(list)
+            for row in train:
+                groups[traits(row)[trait_name]].append(target(row, target_name))
+            fallback = majority([target(row, target_name) for row in train])
+            transfer_predictions = [
+                majority(groups[traits(row)[trait_name]])
+                if traits(row)[trait_name] in groups else fallback
+                for row in validation
+            ]
+            transfer_accuracy = sum(
+                prediction == target(row, target_name)
+                for prediction, row in zip(transfer_predictions, validation)
+            ) / len(validation)
+            report[f"{target_name}:{trait_name}"] = {
+                "loo": loo_accuracy, "transfer": transfer_accuracy,
+            }
+    return report
 
 
 def generate_bundle(seed=DEFAULT_SEED):
@@ -305,6 +413,7 @@ def write_bundle(output, seed=DEFAULT_SEED):
         "schema_version": 1, "seed": seed, "hashes": hashes,
         "disjunction": disjunction,
         "blind_policies": {split: blind_policy_report(*bundle) for split, bundle in bundles.items()},
+        "surface_probes": surface_probe_report(bundles["train"], bundles["validation"]),
     }
     (output / "proof.json").write_text(canonical(report) + "\n")
     return report

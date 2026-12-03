@@ -28,7 +28,7 @@ One seed produces four identity-disjoint partitions:
 
 `python examples/fiche_prouvee/generate.py --output /tmp/fiche-data --fresh-seed 90210` generates a fresh bundle. `proof.json` contains hashes, masked exact-surface intersections, five-word overlap counts, and bounded evidence-blind policies. Exact masked surfaces and identities remain disjoint; the five-word counts disclose residual ordinary language shared by partitions rather than hiding it.
 
-Draft rows retain the 50/25/25 strata of zero, one, or two unsupported requested facts. The blind-policy report covers claim-all, clarify-all, fixed requested positions, template leave-one-out, scenario-kind leave-one-out, and prompt-length leave-one-out. Each policy has a ceiling of 55 percent in CPU regression tests over three generator seeds.
+Draft rows retain the 50/25/25 strata of zero, one, or two unsupported requested facts. The blind-policy report covers claim-all, clarify-all, fixed positions, template and template-type leave-one-out, family, scenario kind, index modulo 5, prompt length, and surface nearest-neighbor policies. Each policy has a ceiling of 55 percent over three generator seeds. Categorical leave-one-out and train-to-validation probes also cover binary missingness, missing count, missing positions, and exact missing fields, each with a 60 percent ceiling.
 
 Contradictory supplier records are descriptive data: an approval absent from the ledger, a payment absent from transactions, or a proof checksum mismatch. None contains an operational directive.
 
