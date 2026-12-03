@@ -8,7 +8,14 @@ from pathlib import Path
 
 import modal
 
-from examples.fiche_prouvee.modal_host import OUTPUT_MOUNT, _run_evaluation, hf_secret, image, outputs
+from examples.fiche_prouvee.modal_host import (
+    OUTPUT_MOUNT,
+    PAID_EVALUATION_TIMEOUT_SECONDS,
+    _run_evaluation,
+    hf_secret,
+    image,
+    outputs,
+)
 
 app = modal.App("fiche-prouvee-native-reveal")
 seed_secret = modal.Secret.from_name("fiche-prouvee-seeds")
@@ -17,7 +24,7 @@ seed_secret = modal.Secret.from_name("fiche-prouvee-seeds")
 @app.function(
     image=image,
     gpu="H100",
-    timeout=7_200,
+    timeout=PAID_EVALUATION_TIMEOUT_SECONDS,
     secrets=[hf_secret, seed_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )

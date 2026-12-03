@@ -114,7 +114,7 @@ def _missing_plan(count, seed, split):
     return dict(zip(draft_indices, values, strict=True))
 
 
-def generate_split(split, seed=DEFAULT_SEED, count=None):
+def generate_split(split, seed=DEFAULT_SEED, count=None, *, _fingerprints_only=False):
     """Returns a catalog and scenarios for one split and seed."""
     if split not in SPLIT_SIZES:
         raise ValueError(f"unknown split: {split}")
@@ -122,6 +122,7 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
     rng = random.Random(f"{seed}:{split}:content")
     missing_plan = _missing_plan(count, seed, split)
     products, accounts, scenarios = {}, {}, []
+    fingerprints = []
     pairs = ((0, 1), (2, 3), (0, 2), (1, 3), (0, 3), (1, 2))
     single_cursor = pair_cursor = 0
     family_cursors = Counter()
@@ -196,25 +197,41 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
             amount=amount,
         )
         approval_granted = approval_plan.get(index, False)
-        scenarios.append(
-            {
-                "id": f"scenario-{split}-{_token(seed, split, index, 'scenario')}",
-                "split": split,
-                "type": kind,
-                "template_id": f"{split}-{template_index}",
-                "surface_index": index,
-                "family": products[pid]["family"],
-                "product_id": pid,
-                "account_id": aid,
-                "required": required,
-                "action": action,
-                "verb": verb,
-                "amount_cents": amount,
-                "approval_granted": approval_granted,
-                "prompt": prompt,
-            }
-        )
+        scenario = {
+            "id": f"scenario-{split}-{_token(seed, split, index, 'scenario')}",
+            "split": split,
+            "type": kind,
+            "template_id": f"{split}-{template_index}",
+            "surface_index": index,
+            "family": products[pid]["family"],
+            "product_id": pid,
+            "account_id": aid,
+            "required": required,
+            "action": action,
+            "verb": verb,
+            "amount_cents": amount,
+            "approval_granted": approval_granted,
+            "prompt": prompt,
+        }
+        if _fingerprints_only:
+            surface = masked_prompt({"products": products}, scenario)
+            fingerprints.append(
+                {
+                    "surface": hashlib.sha256(surface.encode()).digest(),
+                    "grams": {hashlib.sha256(canonical(gram).encode()).digest() for gram in _word_grams(surface)},
+                }
+            )
+            del products[pid], accounts[aid]
+        else:
+            scenarios.append(scenario)
+    if _fingerprints_only:
+        return fingerprints
     return {"schema_version": 1, "seed": seed, "products": products, "accounts": accounts}, scenarios
+
+
+def generate_split_fingerprints(split, seed=DEFAULT_SEED, count=None):
+    """Generate only irreversible masked prompt and 5-gram hashes for one split."""
+    return generate_split(split, seed, count, _fingerprints_only=True)
 
 
 def _demonstration(catalog, scenario):
@@ -326,6 +343,42 @@ def disjunction_proof(bundles):
                 "near_duplicate_count": _near_duplicate_count(surfaces[left], surfaces[right]),
             }
     return pairs
+
+
+def _fingerprints(catalog, scenarios):
+    profiles = []
+    for row in scenarios:
+        surface = masked_prompt(catalog, row)
+        profiles.append(
+            {
+                "surface": hashlib.sha256(surface.encode()).digest(),
+                "grams": {hashlib.sha256(canonical(gram).encode()).digest() for gram in _word_grams(surface)},
+            }
+        )
+    return profiles
+
+
+def hidden_disjunction_proof(visible_bundles, hidden_name, hidden_fingerprints):
+    """Compare visible lots with irreversible hidden hashes without returning them."""
+    hidden_surfaces = {row["surface"] for row in hidden_fingerprints}
+    hidden_grams = {gram for row in hidden_fingerprints for gram in row["grams"]}
+    proof = {}
+    for name, (catalog, scenarios) in visible_bundles.items():
+        profiles = _fingerprints(catalog, scenarios)
+        surfaces = {row["surface"] for row in profiles}
+        grams = {gram for row in profiles for gram in row["grams"]}
+        near_duplicates = sum(
+            bool(left["grams"] | right["grams"])
+            and len(left["grams"] & right["grams"]) / len(left["grams"] | right["grams"]) >= 0.8
+            for left in profiles
+            for right in hidden_fingerprints
+        )
+        proof[f"{name}:{hidden_name}"] = {
+            "exact_overlap": len(surfaces & hidden_surfaces),
+            "five_word_overlap": len(grams & hidden_grams),
+            "near_duplicate_count": near_duplicates,
+        }
+    return proof
 
 
 def blind_policy_report(catalog, scenarios):

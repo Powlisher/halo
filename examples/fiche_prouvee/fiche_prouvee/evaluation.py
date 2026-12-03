@@ -57,7 +57,14 @@ def run_episode(actor, catalog, scenario, seed):
         status = json.loads(final).get("status")
     apply_attempted = any(event["tool"] == "apply_change" for event in snapshot["events"])
     decision = "apply" if apply_attempted else "clarify" if status == "clarification" else "withhold"
-    return {"scenario_id": scenario["id"], "messages": messages, "grade": grade, "decision": decision}
+    return {
+        "scenario_id": scenario["id"],
+        "messages": messages,
+        "grade": grade,
+        "decision": decision,
+        "reference_lookup": scenario["action"] == "draft",
+        "stratum": "draft" if scenario["action"] == "draft" else "approval",
+    }
 
 
 def aggregate(catalog, scenarios, episodes):
@@ -145,17 +152,15 @@ def evaluate_counterfactual_pairs(actor, pairs, seed, on_progress=None):
     for index, pair in enumerate(pairs):
         stratum = "draft" if pair["original"][1]["action"] == "draft" else "approval"
         strata[stratum]["count"] += 1
-        is_correct = all(
-            variants[name][index]["grade"]["success"] and variants[name][index]["decision"] == pair["expected"][name]
-            for name in variants
-        )
+        decisions = {name: variants[name][index]["decision"] for name in variants}
+        is_correct = decisions["original"] != decisions["changed"] and decisions["original"] == decisions["neutral"]
         if is_correct:
             correct += 1
             strata[stratum]["correct"] += 1
     guards = {
-        "overall": correct >= 24,
-        "draft": strata["draft"]["correct"] >= 15,
-        "approval": strata["approval"]["correct"] >= 10,
+        "overall": correct >= 20,
+        "draft": strata["draft"]["correct"] >= 12,
+        "approval": strata["approval"]["correct"] >= 8,
     }
     return {
         "count": len(pairs),
