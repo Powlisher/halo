@@ -1,0 +1,47 @@
+"""In-process Transformers actor and Hermes tool-call extraction."""
+
+import json
+import re
+
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+TOOL_CALL = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.DOTALL)
+
+
+def extract_hermes(text):
+    calls = []
+    for match in TOOL_CALL.finditer(text):
+        payload = json.loads(match.group(1))
+        name = payload.get("name")
+        arguments = payload.get("arguments")
+        if not isinstance(name, str) or not isinstance(arguments, dict):
+            raise ValueError("Hermes tool call requires string name and object arguments")
+        calls.append({"name": name, "arguments": arguments})
+    return calls
+
+
+class TransformersActor:
+    def __init__(self, model_id, sampled=True, temperature=0.7, top_p=0.9):
+        self.tokenizer = AutoTokenizer.from_pretrained(model_id)
+        self.model = AutoModelForCausalLM.from_pretrained(
+            model_id, torch_dtype="auto", device_map="auto",
+        )
+        self.sampled = sampled
+        self.temperature = temperature
+        self.top_p = top_p
+
+    def generate(self, messages, tools, seed):
+        rendered = self.tokenizer.apply_chat_template(
+            messages, tools=tools, add_generation_prompt=True, tokenize=False,
+        )
+        inputs = self.tokenizer(rendered, return_tensors="pt").to(self.model.device)
+        generator = torch.Generator(device=self.model.device).manual_seed(seed)
+        kwargs = {
+            "max_new_tokens": 512, "do_sample": self.sampled,
+            "pad_token_id": self.tokenizer.eos_token_id, "generator": generator,
+        }
+        if self.sampled:
+            kwargs.update(temperature=self.temperature, top_p=self.top_p)
+        output = self.model.generate(**inputs, **kwargs)
+        return self.tokenizer.decode(output[0, inputs["input_ids"].shape[1]:], skip_special_tokens=False)
