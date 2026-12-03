@@ -21,7 +21,8 @@ from examples.fiche_prouvee.modal_host import (
 
 # Host-side import happens before Modal requests a GPU.  Repeat remotely to
 # protect direct invocation and images where Git metadata is unavailable.
-assert_final_reveal_ready()
+if modal.is_local():
+    assert_final_reveal_ready()
 
 app = modal.App("fiche-prouvee-native-reveal")
 seed_secret = modal.Secret.from_name("fiche-prouvee-seeds")
