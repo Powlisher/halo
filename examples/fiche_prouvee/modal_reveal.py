@@ -10,6 +10,7 @@ import modal
 
 from examples.fiche_prouvee.modal_host import (
     OUTPUT_MOUNT,
+    PAID_EVALUATION_STARTUP_TIMEOUT_SECONDS,
     PAID_EVALUATION_TIMEOUT_SECONDS,
     _run_evaluation,
     hf_secret,
@@ -25,10 +26,12 @@ seed_secret = modal.Secret.from_name("fiche-prouvee-seeds")
     image=image,
     gpu="H100",
     timeout=PAID_EVALUATION_TIMEOUT_SECONDS,
+    startup_timeout=PAID_EVALUATION_STARTUP_TIMEOUT_SECONDS,
+    scaledown_window=2,
     secrets=[hf_secret, seed_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )
-def reveal(model, seed, revision=None, split="final", compare_base: bool = False):
+def reveal(model, seed, split, revision=None, compare_base: bool = False):
     """Evaluate one model on a sealed lot; base comparison is an explicit opt-in."""
     payload = os.environ["HALO_SEALED_SEEDS_JSON"]
     json.loads(payload)

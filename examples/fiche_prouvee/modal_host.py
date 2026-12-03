@@ -40,6 +40,7 @@ EXPECTED_DATASET_SHA256 = "f045f138f13b8caa86fa237c5fa494160b718c142c744ac310168
 TRAINING_DATASET_PATH = Path("/tmp/fiche-prouvee-train.sft.jsonl")
 COMMIT_ATTEMPTS = 3
 PAID_EVALUATION_TIMEOUT_SECONDS = int(2.50 / 4.29 * 3_600)
+PAID_EVALUATION_STARTUP_TIMEOUT_SECONDS = 60
 
 
 def _commit_outputs(context, *, attempts=COMMIT_ATTEMPTS, delay=1):
@@ -369,6 +370,8 @@ def evaluate(
     image=image,
     gpu="H100",
     timeout=PAID_EVALUATION_TIMEOUT_SECONDS,
+    startup_timeout=PAID_EVALUATION_STARTUP_TIMEOUT_SECONDS,
+    scaledown_window=2,
     secrets=[hf_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )
