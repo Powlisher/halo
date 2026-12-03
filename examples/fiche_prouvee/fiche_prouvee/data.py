@@ -306,7 +306,7 @@ def _demonstration(catalog, scenario):
 @functools.cache
 def guided_system_prompt():
     """Return the tool contract and one deterministic worked training example."""
-    catalog, scenarios = generate_split("train", count=1)
+    catalog, scenarios = generate_split("train")
     example = _demonstration(catalog, scenarios[0])
     return (
         f"{SYSTEM}\n\nUse exactly this tool contract:\n{canonical(tool_specs())}\n\n"

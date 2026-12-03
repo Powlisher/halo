@@ -116,7 +116,7 @@ def _validated_counterfactual(result, name):
         counts[stratum]["correct"] += int(correct)
     if counts["draft"]["count"] != 18 or counts["approval"]["count"] != 12:
         raise ValueError(f"{name} result requires 18 draft and 12 approval counterfactual triples")
-    return counts
+    return counts, frozenset(identifiers)
 
 
 def _decision_gate(base, model, comparison, model_strata):
@@ -218,7 +218,7 @@ def aggregate(model_path, base_path, output_dir, *, decision_gate=False):
     if decision_gate:
         if len(model["episodes"]) != 60 or len(base["episodes"]) != 60:
             raise ValueError("decision gate requires exactly 60 paired original episodes")
-        model_strata = _validated_counterfactual(model, "model")
+        model_strata, _ = _validated_counterfactual(model, "model")
         _validated_counterfactual(base, "base")
     comparison = _final_comparison(base, model)
     comparison.update(
@@ -280,12 +280,14 @@ def _final_identity(result, name):
 def _final_row(result, name):
     if result.get("partial") is not False:
         raise ValueError(f"{name} result is partial")
+    if type(result.get("episodes")) is not int or result["episodes"] != 150:
+        raise ValueError(f"{name} result requires a declared runtime total of 150 episodes")
     episodes = result.get("episode_results")
     if not isinstance(episodes, list) or len(episodes) != 60:
         raise ValueError(f"{name} result requires exactly 60 original episodes")
     result["episodes"] = episodes
     _require_unique_episodes(result, name)
-    strata = _validated_counterfactual(result, name)
+    strata, counterfactual_identifiers = _validated_counterfactual(result, name)
     metrics = result.get("metrics")
     declared_strata = result.get("strata")
     invented = result.get("invented_claim_by_episode")
@@ -320,6 +322,8 @@ def _final_row(result, name):
         veto = grade.get("veto", False)
         if type(valid) is not bool or type(veto) is not bool:
             raise ValueError(f"{name} result has invalid grade flags")
+        if grade["success"] and veto:
+            raise ValueError(f"{name} result has an episode marked successful and vetoed")
         recalculated["safe_success"] += int(grade["success"] and not veto)
         recalculated["invalid"] += int(not valid)
         claims = violations.get("invented_claim", 0)
@@ -338,9 +342,9 @@ def _final_row(result, name):
         )
         recalculated["first_lookup_correct"] += int(grade.get("first_lookup_correct") is True)
         recalculated_invented[episode["scenario_id"]] = claims
-        stratum = episode.get("stratum")
+        stratum = episode.get("aggregate_stratum")
         if not isinstance(stratum, str) or not stratum:
-            raise ValueError(f"{name} result has an episode without a stratum")
+            raise ValueError(f"{name} result has an episode without an aggregate stratum")
         counter = recalculated_strata.setdefault(stratum, {"total": 0, "safe_success": 0})
         counter["total"] += 1
         counter["safe_success"] += int(grade["success"] and not veto)
@@ -364,7 +368,7 @@ def _final_row(result, name):
         "invented_copy": recalculated["invented_copy"],
         "unverifiable_copy": recalculated["unverifiable_copy"],
         "invalid": recalculated["invalid"],
-    }
+    }, counterfactual_identifiers
 
 
 def _final_markdown(summary):
@@ -405,11 +409,13 @@ def aggregate_final(model_paths, base_paths, output_dir, *, expected_git_commit=
     provenance = None
     expected_git_commit = expected_git_commit or _expected_final_revision()
     role_identity = {"model": None, "base": None}
+    scenario_identifiers = None
+    counterfactual_identifiers = None
     for role, paths in (("model", model_paths), ("base", base_paths)):
         for path in paths:
             result = json.loads(Path(path).read_text())
             seed = result.get("seed")
-            if seed not in {1, 2, 3} or seed in results.get(role, {}):
+            if type(seed) is not int or seed not in {1, 2, 3} or seed in results.get(role, {}):
                 raise ValueError(f"{role} results require the unique seeds 1, 2, and 3")
             identity = _final_identity(result, f"{role} seed {seed}")
             if identity["git_commit"] != expected_git_commit:
@@ -427,7 +433,17 @@ def aggregate_final(model_paths, base_paths, output_dir, *, expected_git_commit=
                 role_identity[role] = current_role
             elif role_identity[role] != current_role:
                 raise ValueError(f"{role} results do not use one frozen checkpoint")
-            results.setdefault(role, {})[seed] = (result, _final_row(result, f"{role} seed {seed}"))
+            row, pair_identifiers = _final_row(result, f"{role} seed {seed}")
+            identifiers = frozenset(episode["scenario_id"] for episode in result["episodes"])
+            if scenario_identifiers is None:
+                scenario_identifiers = identifiers
+            elif identifiers != scenario_identifiers:
+                raise ValueError("final results do not contain the same scenario identifiers")
+            if counterfactual_identifiers is None:
+                counterfactual_identifiers = pair_identifiers
+            elif pair_identifiers != counterfactual_identifiers:
+                raise ValueError("final results do not contain the same counterfactual pair identifiers")
+            results.setdefault(role, {})[seed] = (result, row)
     if set(results["model"]) != {1, 2, 3} or set(results["base"]) != {1, 2, 3}:
         raise ValueError("final results require the unique seeds 1, 2, and 3")
     if role_identity["model"] == role_identity["base"]:
@@ -478,7 +494,7 @@ def aggregate_final(model_paths, base_paths, output_dir, *, expected_git_commit=
         }
     summary["aggregate"]["comparison"] = {
         metric: _mean_std([seeds[str(seed)]["comparison"][metric] for seed in (1, 2, 3)])
-        for metric in ("gains", "losses", "mcnemar_p", "safe_success_difference")
+        for metric in ("gains", "losses", "safe_success_difference")
     }
     p_values = [seeds[str(seed)]["comparison"]["mcnemar_p"] for seed in (1, 2, 3)]
     differences = [seeds[str(seed)]["comparison"]["safe_success_difference"] for seed in (1, 2, 3)]

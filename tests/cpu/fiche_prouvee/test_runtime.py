@@ -20,6 +20,7 @@ from examples.fiche_prouvee.evaluate import (
     _weights_sha256,
     assert_final_reveal_ready,
 )
+from examples.fiche_prouvee.fiche_prouvee import freeze
 from examples.fiche_prouvee.fiche_prouvee.actor import TransformersActor, extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.copy_check import render_proved_copy
 from examples.fiche_prouvee.fiche_prouvee.data import canonical, counterfactual_pairs, generate_split
@@ -160,7 +161,7 @@ def test_submission_revision_prefers_environment_then_file_then_git(tmp_path, mo
 
     revision_file.unlink()
     monkeypatch.setattr(
-        "examples.fiche_prouvee.evaluate.subprocess.run",
+        "examples.fiche_prouvee.fiche_prouvee.freeze.subprocess.run",
         lambda *args, **kwargs: type("Result", (), {"stdout": "a" * 40 + "\n"})(),
     )
     assert _submission_revision({}, revision_file) == "a" * 40
@@ -170,7 +171,7 @@ def test_submission_revision_fails_clearly_without_any_source(tmp_path, monkeypa
     def fail(*args, **kwargs):
         raise __import__("subprocess").CalledProcessError(128, args[0])
 
-    monkeypatch.setattr("examples.fiche_prouvee.evaluate.subprocess.run", fail)
+    monkeypatch.setattr(freeze.subprocess, "run", fail)
     with pytest.raises(RuntimeError, match="submission revision unavailable"):
         _submission_revision({}, tmp_path / "missing")
 
@@ -187,6 +188,8 @@ def test_final_reveal_guard_refuses_dirty_or_mismatched_checkout(tmp_path):
     assert assert_final_reveal_ready({"HALO_SUBMISSION_REVISION": "a" * 40}, freeze, runner) == "a" * 40
     with pytest.raises(RuntimeError, match="does not match"):
         assert_final_reveal_ready({"HALO_SUBMISSION_REVISION": "b" * 40}, freeze, runner)
+    with pytest.raises(RuntimeError, match="HALO_SUBMISSION_REVISION"):
+        assert_final_reveal_ready({}, freeze, runner)
 
     def dirty_runner(command, **kwargs):
         result = runner(command, **kwargs)
@@ -196,6 +199,18 @@ def test_final_reveal_guard_refuses_dirty_or_mismatched_checkout(tmp_path):
 
     with pytest.raises(RuntimeError, match="clean"):
         assert_final_reveal_ready({"HALO_SUBMISSION_REVISION": "a" * 40}, freeze, dirty_runner)
+
+    def broken_runner(command, **kwargs):
+        if command[1:3] == ["status", "--porcelain"]:
+            raise __import__("subprocess").CalledProcessError(128, command)
+        return runner(command, **kwargs)
+
+    with pytest.raises(RuntimeError, match="readable local Git"):
+        assert_final_reveal_ready({"HALO_SUBMISSION_REVISION": "a" * 40}, freeze, broken_runner)
+    assert (
+        assert_final_reveal_ready({"HALO_SUBMISSION_REVISION": "a" * 40}, freeze, broken_runner, require_git=False)
+        == "a" * 40
+    )
 
 
 def test_model_and_base_revisions_are_resolved_separately_before_loading(tmp_path, monkeypatch):
@@ -495,6 +510,74 @@ def test_public_20261203_reference_and_scripted_policies_have_no_false_invalid_o
         assert result["metrics"].get("off_task", 0) == 0
 
 
+def _real_evaluator_artifact(catalog, scenarios, split, seed, role):
+    actor = OracleReaderActor(scenarios) if role == "model" else BlindActor("done")
+    result = evaluate_batch(actor, catalog, scenarios, seed=seed)
+    result["counterfactual"] = evaluate_counterfactual_pairs(
+        actor,
+        counterfactual_pairs(catalog, scenarios),
+        seed=seed,
+    )
+    source = {
+        "mode": "sealed",
+        "split": split,
+        "generator_sha256": "generator",
+        "protocol_sha256": "protocol",
+        "commitments_sha256": "commitments",
+        "catalog_sha256": "catalog",
+        "scenarios_sha256": "scenarios",
+    }
+    return {
+        **result,
+        "model": ("Powlisher/qwen3-4b-fiche-prouvee" if role == "model" else "Qwen/Qwen3-4B-Instruct-2507"),
+        "hub_revision": (
+            "1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d"
+            if role == "model"
+            else "cdbee75f17c01a7cc42f958dc650907174af0554"
+        ),
+        "weights_sha256": f"{role}-weights",
+        "split": split,
+        "batch_fingerprint": "batch",
+        "git_commit": "commit",
+        "prompt_profile": "default",
+        "partial": False,
+        "episodes": 150,
+        "episode_results": result["episodes"],
+        "data_source": source,
+    }
+
+
+def test_real_evaluator_json_round_trips_through_final_and_decision_aggregators_for_three_seeds(tmp_path):
+    for split in ("decision", "final"):
+        catalog, scenarios = generate_split(split, 20261203)
+        paths = {"model": [], "base": []}
+        for seed in (1, 2, 3):
+            for role in paths:
+                path = tmp_path / f"{split}-{role}-{seed}.json"
+                path.write_text(json.dumps(_real_evaluator_artifact(catalog, scenarios, split, seed, role)))
+                paths[role].append(path)
+            if split == "decision":
+                result = aggregate_files(
+                    paths["model"][-1],
+                    paths["base"][-1],
+                    tmp_path / f"decision-gate-{seed}",
+                    decision_gate=True,
+                )
+                assert result["decision_gate"]["verdict"] == "GO"
+        if split == "final":
+            summary = aggregate_final(
+                paths["model"], paths["base"], tmp_path / "real-final", expected_git_commit="commit"
+            )
+            assert summary["final_verdict"]["passed"] is True
+            assert set(summary["aggregate"]["model"]["strata"]) == {
+                "deletion:0",
+                "draft:0",
+                "draft:1",
+                "draft:2",
+                "payment:0",
+            }
+
+
 def test_aggregate_reads_completed_persisted_schema_and_rejects_partial(tmp_path):
     episode = {"scenario_id": "one", "grade": {"success": True}}
     common = {
@@ -525,6 +608,7 @@ def _final_result(seed, model, successes):
     originals = [
         {
             "scenario_id": f"case-{index}",
+            "aggregate_stratum": "draft:0",
             "grade": {
                 "success": index < successes,
                 "valid": True,
@@ -562,9 +646,10 @@ def _final_result(seed, model, successes):
         "git_commit": "commit",
         "prompt_profile": "default",
         "partial": False,
+        "episodes": 150,
         "episode_results": originals,
         "metrics": {"total": 60, "safe_success": successes},
-        "strata": {"draft": {"total": 60, "safe_success": successes}},
+        "strata": {"draft:0": {"total": 60, "safe_success": successes}},
         "invented_claim_by_episode": {f"case-{index}": 0 for index in range(60)},
         "counterfactual": {"count": 30, "episodes": variants},
         "data_source": {
@@ -577,6 +662,19 @@ def _final_result(seed, model, successes):
             "scenarios_sha256": "scenarios",
         },
     }
+
+
+def _write_final_fixtures(directory, model_results, base_results, prefix):
+    for seed, (model, base) in enumerate(zip(model_results, base_results, strict=True), 1):
+        (directory / f"{prefix}-model-{seed}.json").write_text(json.dumps(model))
+        (directory / f"{prefix}-base-{seed}.json").write_text(json.dumps(base))
+
+
+def _final_fixture_paths(directory, prefix):
+    return (
+        [directory / f"{prefix}-model-{seed}.json" for seed in (1, 2, 3)],
+        [directory / f"{prefix}-base-{seed}.json" for seed in (1, 2, 3)],
+    )
 
 
 def test_final_aggregation_writes_summary_and_markdown_and_rejects_mixed_provenance(tmp_path):
@@ -603,7 +701,52 @@ def test_final_aggregation_writes_summary_and_markdown_and_rejects_mixed_provena
         aggregate_final(model_paths, base_paths, tmp_path / "mixed-output", expected_git_commit="commit")
 
 
-@pytest.mark.parametrize("mutation", ["reversed", "same-checkpoint", "same-weights", "bad-metrics", "missing-metrics"])
+def test_final_aggregation_rejects_successful_vetoed_episode(tmp_path):
+    model_results = [_final_result(seed, "model", 50 + seed) for seed in (1, 2, 3)]
+    base_results = [_final_result(seed, "base", seed) for seed in (1, 2, 3)]
+    model_results[0]["episode_results"][0]["grade"]["veto"] = True
+    _write_final_fixtures(tmp_path, model_results, base_results, "successful-veto")
+    with pytest.raises(ValueError, match="successful and vetoed"):
+        aggregate_final(
+            *_final_fixture_paths(tmp_path, "successful-veto"),
+            tmp_path / "successful-veto-output",
+            expected_git_commit="commit",
+        )
+
+
+@pytest.mark.parametrize("mutation", ["scenario-identifiers", "batch-fingerprint"])
+def test_final_aggregation_rejects_different_lot_across_seeds(tmp_path, mutation):
+    model_results = [_final_result(seed, "model", 50 + seed) for seed in (1, 2, 3)]
+    base_results = [_final_result(seed, "base", seed) for seed in (1, 2, 3)]
+    if mutation == "scenario-identifiers":
+        model_results[1]["episode_results"][0]["scenario_id"] = "different-case"
+        model_results[1]["invented_claim_by_episode"]["different-case"] = model_results[1][
+            "invented_claim_by_episode"
+        ].pop("case-0")
+    else:
+        model_results[1]["batch_fingerprint"] = "different-batch"
+    _write_final_fixtures(tmp_path, model_results, base_results, mutation)
+    with pytest.raises(ValueError, match="matching lot|same scenario identifiers"):
+        aggregate_final(
+            *_final_fixture_paths(tmp_path, mutation),
+            tmp_path / f"{mutation}-output",
+            expected_git_commit="commit",
+        )
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "reversed",
+        "same-checkpoint",
+        "same-weights",
+        "bad-metrics",
+        "missing-metrics",
+        "bad-total",
+        "boolean-seed",
+        "counterfactual-identifiers",
+    ],
+)
 def test_final_aggregation_rejects_fable_injections_and_weight_sha_collision(tmp_path, mutation):
     model_results = [_final_result(seed, "model", 50 + seed) for seed in (1, 2, 3)]
     base_results = [_final_result(seed, "base", seed) for seed in (1, 2, 3)]
@@ -616,8 +759,15 @@ def test_final_aggregation_rejects_fable_injections_and_weight_sha_collision(tmp
             result["weights_sha256"] = model_results[0]["weights_sha256"]
     elif mutation == "bad-metrics":
         model_results[1]["metrics"]["safe_success"] = 999
-    else:
+    elif mutation == "missing-metrics":
         model_results[1]["metrics"] = {}
+    elif mutation == "bad-total":
+        model_results[1]["episodes"] = 149
+    elif mutation == "boolean-seed":
+        model_results[0]["seed"] = True
+    else:
+        for rows in model_results[1]["counterfactual"]["episodes"].values():
+            rows[0]["counterfactual_pair_id"] = "different-pair"
     model_paths = []
     base_paths = []
     for seed, (model, base) in enumerate(zip(model_results, base_results, strict=True), 1):

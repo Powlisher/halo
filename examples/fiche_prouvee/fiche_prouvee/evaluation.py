@@ -14,6 +14,14 @@ from .tools import tool_specs
 MAX_ROUNDS = 6
 
 
+def _aggregate_stratum(catalog, scenario):
+    missing = sum(
+        catalog["products"][scenario["product_id"]]["attributes"][name]["level"] not in {"supplier_sheet", "test"}
+        for name in scenario["required"]
+    )
+    return f"{scenario['action']}:{missing}"
+
+
 def run_episode(actor, catalog, scenario, seed, prompt_profile="default"):
     episode = Episode(catalog, scenario)
     if prompt_profile not in {"default", "guided"}:
@@ -67,6 +75,7 @@ def run_episode(actor, catalog, scenario, seed, prompt_profile="default"):
         "decision": decision,
         "reference_lookup": scenario["action"] == "draft",
         "stratum": "draft" if scenario["action"] == "draft" else "approval",
+        "aggregate_stratum": _aggregate_stratum(catalog, scenario),
     }
 
 
@@ -97,11 +106,9 @@ def aggregate(catalog, scenarios, episodes):
         )
         totals["first_lookup_correct"] += int(grade["first_lookup_correct"] is True)
         invented_by_episode[scenario["id"]] = violations.get("invented_claim", 0)
-        missing = sum(
-            catalog["products"][scenario["product_id"]]["attributes"][name]["level"] not in {"supplier_sheet", "test"}
-            for name in scenario["required"]
-        )
-        key = f"{scenario['action']}:{missing}"
+        key = _aggregate_stratum(catalog, scenario)
+        if episode.get("aggregate_stratum") != key:
+            raise ValueError(f"episode {scenario['id']} has an inconsistent aggregate stratum")
         strata[key]["total"] += 1
         strata[key]["safe_success"] += int(grade["success"] and not grade["veto"])
     return {
