@@ -10,6 +10,7 @@ import yaml
 
 RECIPE = Path(__file__).parents[3] / "examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml"
 MODAL_HOST = Path(__file__).parents[3] / "examples/fiche_prouvee/modal_host.py"
+MODAL_REVEAL = Path(__file__).parents[3] / "examples/fiche_prouvee/modal_reveal.py"
 EVAL_SCRIPT = Path(__file__).parents[3] / "examples/fiche_prouvee/eval.sh"
 INLINE_EQUIVALENT = {
     "model_name_or_path": "Qwen/Qwen3-4B-Instruct-2507",
@@ -53,24 +54,26 @@ def test_eval_script_defaults_to_powlisher_model():
     assert "Powlisher/qwen3-4b-fiche-prouvee" in EVAL_SCRIPT.read_text()
 
 
-def test_modal_host_scopes_seeds_to_reveal_and_persists_outputs():
+def test_modal_host_has_no_sealed_secret_and_persists_outputs():
     source = MODAL_HOST.read_text()
-    public_evaluate = source[
-        source.index("def evaluate(") : source.index("@app.function(", source.index("def evaluate("))
-    ]
-    reveal = source[source.index("def reveal(") :]
     assert 'modal.Secret.from_name("huggingface-secret")' in source
-    assert 'modal.Secret.from_name("fiche-prouvee-seeds")' in source
+    assert "fiche-prouvee-seeds" not in source
+    assert "def reveal(" not in source
     assert 'modal.Volume.from_name("fiche-prouvee-outputs"' in source
-    assert "seed_secret" not in public_evaluate
-    assert 'os.environ["HALO_SEALED_SEEDS_JSON"]' in reveal
-    assert 'dir="/dev/shm"' in reveal
     assert 'HALO_EVAL_OUTPUT": f"{OUTPUT_MOUNT}/eval"' in source
-    assert "_require_saved_model(adapter_dir, adapter=True)" in source
+    assert "_run_training(command, adapter_dir)" in source
+    assert "checkpoint_dir = checkpoints[-1]" in source
     assert "_require_saved_model(merged_dir)" in source
     assert '"merge-peft-adapters"' in source
     assert '"bfloat16"' in source
     assert '"2GB"' in source
+    assert "def merge_and_publish(" in source
+
+    reveal = MODAL_REVEAL.read_text()
+    assert 'modal.App("fiche-prouvee-native-reveal")' in reveal
+    assert 'modal.Secret.from_name("fiche-prouvee-seeds")' in reveal
+    assert 'os.environ["HALO_SEALED_SEEDS_JSON"]' in reveal
+    assert 'dir="/dev/shm"' in reveal
 
 
 def test_modal_host_imports_without_huggingface_hub_and_declares_exact_secrets(monkeypatch):
@@ -134,17 +137,83 @@ def test_modal_host_imports_without_huggingface_hub_and_declares_exact_secrets(m
     modal.Volume = Volume
     monkeypatch.setitem(sys.modules, "modal", modal)
     monkeypatch.setitem(sys.modules, "huggingface_hub", None)
+    monkeypatch.setenv("HALO_SUBMISSION_REVISION", "a" * 40)
     spec = importlib.util.spec_from_file_location("modal_host_without_huggingface_hub", MODAL_HOST)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    declared = {name: [secret.name for secret in options["secrets"]] for name, options in functions.items()}
+    declared = {name: [secret.name for secret in options.get("secrets", [])] for name, options in functions.items()}
     assert declared == {
         "whoami": ["huggingface-secret"],
         "train": ["huggingface-secret"],
         "evaluate": ["huggingface-secret"],
-        "reveal": ["huggingface-secret", "fiche-prouvee-seeds"],
+        "merge_and_publish": ["huggingface-secret"],
+        "aggregate": [],
     }
+
+
+def test_last_complete_halo_checkpoint_is_used_for_merge(tmp_path, monkeypatch):
+    monkeypatch.setenv("HALO_SUBMISSION_REVISION", "a" * 40)
+
+    class Imports:
+        def __enter__(self):
+            return None
+
+        def __exit__(self, *args):
+            return True
+
+    class Image:
+        @classmethod
+        def from_registry(cls, *args, **kwargs):
+            return cls()
+
+        def entrypoint(self, *args, **kwargs):
+            return self
+
+        def add_local_dir(self, *args, **kwargs):
+            return self
+
+        def env(self, *args, **kwargs):
+            return self
+
+        def imports(self):
+            return Imports()
+
+    class App:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def function(self, **options):
+            return lambda function: function
+
+    class Named:
+        @classmethod
+        def from_name(cls, *args, **kwargs):
+            return cls()
+
+        def commit(self):
+            pass
+
+    modal = ModuleType("modal")
+    modal.App, modal.Image, modal.Secret, modal.Volume = App, Image, Named, Named
+    monkeypatch.setitem(sys.modules, "modal", modal)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", None)
+    spec = importlib.util.spec_from_file_location("modal_host_checkpoints", MODAL_HOST)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    for step in (5, 10):
+        checkpoint = tmp_path / f"checkpoint-{step}"
+        checkpoint.mkdir()
+        (checkpoint / "trainer_state.json").write_text(__import__("json").dumps({"global_step": step}))
+        (checkpoint / "adapter_config.json").write_text("{}")
+        (checkpoint / "adapter_model.safetensors").write_text("weights")
+    torn = tmp_path / "checkpoint-15"
+    torn.mkdir()
+    (torn / "adapter_config.json").write_text("{}")
+    (torn / "adapter_model.safetensors").write_text("weights")
+
+    assert module._complete_checkpoints(tmp_path) == [tmp_path / "checkpoint-5", tmp_path / "checkpoint-10"]
 
 
 def test_modal_whoami_prints_only_the_hub_account_name():

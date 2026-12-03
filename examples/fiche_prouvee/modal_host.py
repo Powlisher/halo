@@ -1,11 +1,11 @@
-"""Modal host for native Halo commands; credentials and sealed seeds stay in named secrets."""
+"""Modal host for native Halo training, publication, and public evaluation."""
 
 import json
 import os
-import stat
+import re
 import subprocess
 import sys
-import tempfile
+import time
 from pathlib import Path
 
 import modal
@@ -32,7 +32,7 @@ outputs = modal.Volume.from_name("fiche-prouvee-outputs", create_if_missing=True
 OUTPUT_MOUNT = "/outputs"
 
 
-def _run_evaluation(model, revision, seed, split, data_arguments):
+def _run_evaluation(model, revision, seed, split, data_arguments, *, compare_base=False, limit=None, offset=0):
     command = [
         "bash",
         "examples/fiche_prouvee/eval.sh",
@@ -42,10 +42,15 @@ def _run_evaluation(model, revision, seed, split, data_arguments):
         str(seed),
         "--split",
         split,
-        "--compare-base",
     ]
+    if compare_base:
+        command.append("--compare-base")
     if revision:
         command.extend(("--revision", revision))
+    if limit is not None:
+        command.extend(("--limit", str(limit)))
+    if offset:
+        command.extend(("--offset", str(offset)))
     command.extend(data_arguments)
     environment = {**os.environ, "HALO_EVAL_OUTPUT": f"{OUTPUT_MOUNT}/eval"}
     subprocess.run(command, cwd="/workspace", env=environment, check=True)
@@ -64,6 +69,50 @@ def _require_saved_model(directory, *, adapter=False):
         raise RuntimeError(f"training produced no complete top-level {artifact} artifact")
 
 
+def _complete_checkpoints(output_dir):
+    complete = []
+    for directory in Path(output_dir).glob("checkpoint-*"):
+        match = re.fullmatch(r"checkpoint-(\d+)", directory.name)
+        state_file = directory / "trainer_state.json"
+        if match is None or not state_file.is_file():
+            continue
+        try:
+            state = json.loads(state_file.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        step = int(match.group(1))
+        if state.get("global_step") != step:
+            continue
+        try:
+            _require_saved_model(directory, adapter=True)
+        except RuntimeError:
+            continue
+        complete.append((step, directory))
+    return [directory for _, directory in sorted(complete)]
+
+
+def _commit_new_checkpoints(output_dir, committed):
+    for checkpoint in _complete_checkpoints(output_dir):
+        if checkpoint.name not in committed:
+            outputs.commit()
+            committed.add(checkpoint.name)
+
+
+def _run_training(command, output_dir):
+    process = subprocess.Popen(command, cwd="/workspace")
+    committed = set()
+    while process.poll() is None:
+        _commit_new_checkpoints(output_dir, committed)
+        time.sleep(5)
+    _commit_new_checkpoints(output_dir, committed)
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, command)
+    checkpoints = _complete_checkpoints(output_dir)
+    if not checkpoints:
+        raise RuntimeError("training produced no complete checkpoint-N adapter artifact")
+    return checkpoints[-1]
+
+
 @app.function(image=image, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
 def whoami():
     """Print only the authenticated Hugging Face account name."""
@@ -73,7 +122,6 @@ def whoami():
 @app.function(image=image, gpu="H100", timeout=7_200, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
 def train(run_name="sft", max_steps=None):
     adapter_dir = f"{OUTPUT_MOUNT}/checkpoints/{run_name}/adapter"
-    merged_dir = f"{OUTPUT_MOUNT}/checkpoints/{run_name}/merged"
     command = [
         "halo",
         "launch",
@@ -86,19 +134,26 @@ def train(run_name="sft", max_steps=None):
     ]
     if max_steps is not None:
         command.append(f"--max_steps={max_steps}")
-    subprocess.run(
-        command,
-        cwd="/workspace",
-        check=True,
-    )
-    _require_saved_model(adapter_dir, adapter=True)
+    _run_training(command, adapter_dir)
+    outputs.commit()
+
+
+@app.function(image=image, timeout=3_600, memory=32_768, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
+def merge_and_publish(run_name):
+    """Merge the newest complete adapter checkpoint and publish it privately."""
+    adapter_dir = f"{OUTPUT_MOUNT}/checkpoints/{run_name}/adapter"
+    checkpoints = _complete_checkpoints(adapter_dir)
+    if not checkpoints:
+        raise RuntimeError("training produced no complete checkpoint-N adapter artifact")
+    checkpoint_dir = checkpoints[-1]
+    merged_dir = f"{OUTPUT_MOUNT}/checkpoints/{run_name}/merged"
     subprocess.run(
         [
             "halo",
             "run",
             "merge-peft-adapters",
             "--adapter_dir",
-            adapter_dir,
+            str(checkpoint_dir),
             "--output_dir",
             merged_dir,
             "--dtype",
@@ -111,28 +166,56 @@ def train(run_name="sft", max_steps=None):
     )
     _require_saved_model(merged_dir)
     outputs.commit()
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "examples.fiche_prouvee.publish_hf",
+            "--model-dir",
+            merged_dir,
+            "--run-name",
+            run_name,
+        ],
+        cwd="/workspace",
+        check=True,
+    )
 
 
-@app.function(image=image, gpu="H100", timeout=3_600, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
-def evaluate(model, seed, fresh_seed, revision=None, split="final"):
+@app.function(image=image, timeout=600, volumes={OUTPUT_MOUNT: outputs})
+def aggregate(model_json, base_json, output_dir):
+    """Combine two completed single-model jobs without reserving a GPU."""
+    paths = [Path(path).resolve() for path in (model_json, base_json, output_dir)]
+    mount = Path(OUTPUT_MOUNT).resolve()
+    if any(mount not in path.parents for path in paths):
+        raise ValueError("aggregation inputs and output must be inside the outputs Volume")
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "examples.fiche_prouvee.aggregate",
+            "--model-json",
+            model_json,
+            "--base-json",
+            base_json,
+            "--output",
+            output_dir,
+        ],
+        cwd="/workspace",
+        check=True,
+    )
+    outputs.commit()
+
+
+@app.function(image=image, gpu="H100", timeout=7_200, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
+def evaluate(model, seed, fresh_seed, revision=None, split="final", compare_base=False, limit=None, offset=0):
     """Evaluate a public fresh lot; this function has no access to sealed seeds."""
-    _run_evaluation(model, revision, seed, split, ("--fresh-seed", str(fresh_seed)))
-
-
-@app.function(
-    image=image,
-    gpu="H100",
-    timeout=3_600,
-    secrets=[hf_secret, modal.Secret.from_name("fiche-prouvee-seeds")],
-    volumes={OUTPUT_MOUNT: outputs},
-)
-def reveal(model, seed, revision=None, split="final"):
-    """Evaluate a sealed lot; the dedicated secret exists only for this remote command."""
-    payload = os.environ["HALO_SEALED_SEEDS_JSON"]
-    json.loads(payload)
-    with tempfile.TemporaryDirectory(prefix="fiche-prouvee-seeds-", dir="/dev/shm") as temporary:
-        seed_file = Path(temporary) / "sealed-seeds.json"
-        descriptor = os.open(seed_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRUSR | stat.S_IWUSR)
-        with os.fdopen(descriptor, "w") as stream:
-            stream.write(payload)
-        _run_evaluation(model, revision, seed, split, ("--reveal", "--sealed-seeds", str(seed_file)))
+    _run_evaluation(
+        model,
+        revision,
+        seed,
+        split,
+        ("--fresh-seed", str(fresh_seed)),
+        compare_base=compare_base,
+        limit=limit,
+        offset=offset,
+    )
