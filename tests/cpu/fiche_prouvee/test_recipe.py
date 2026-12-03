@@ -163,7 +163,7 @@ def test_native_training_data_preparation_pins_revision_and_hash(tmp_path, monke
     monkeypatch.setattr(prepare_training_data, "EXPECTED_SHA256", hashlib.sha256(content).hexdigest())
 
     def download(**kwargs):
-        assert kwargs["revision"] == "80c3ce28"
+        assert kwargs["revision"] == "main"
         return source
 
     output = tmp_path / "prepared.jsonl"

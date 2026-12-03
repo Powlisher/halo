@@ -17,6 +17,7 @@ from examples.fiche_prouvee.fiche_prouvee.data import (
     generate_split,
     main,
 )
+from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
 
 ROOT = Path(__file__).parents[3]
 FIXTURES = Path(__file__).with_name("fixtures")
@@ -205,6 +206,25 @@ def test_sft_rows_are_halo_messages_and_tools_and_recipe_selects_them():
         assert len(row["tools"]) == 4
 
 
+def test_every_train_and_validation_tool_call_has_schema_key_order_and_required_arguments():
+    for split in ("train", "validation"):
+        catalog, scenarios = generate_split(split)
+        for scenario in scenarios:
+            row = _demonstration(catalog, scenario)
+            schemas = {spec["function"]["name"]: spec["function"]["parameters"] for spec in row["tools"]}
+            for message in row["messages"]:
+                for call in message.get("tool_calls", []):
+                    function = call["function"]
+                    schema = schemas[function["name"]]
+                    arguments = json.loads(function["arguments"])
+                    expected = [
+                        *schema["required"],
+                        *(key for key in schema["properties"] if key not in schema["required"]),
+                    ]
+                    assert set(schema["required"]) <= set(arguments)
+                    assert list(arguments) == expected
+
+
 def test_vendorized_qwen_template_and_hermes_frames_match():
     fixture = FIXTURES / "qwen3-4b-instruct-2507.tokenizer_config.json"
     provenance = json.loads((FIXTURES / "qwen3-4b-instruct-2507.tokenizer_config.provenance.json").read_text())
@@ -225,6 +245,15 @@ def test_vendorized_qwen_template_and_hermes_frames_match():
     ]
     assert len(frames) == expected
     assert all(set(json.loads(frame)) == {"name", "arguments"} for frame in frames)
+    schemas = {spec["function"]["name"]: spec["function"]["parameters"] for spec in tool_specs()}
+    for frame in frames:
+        payload = json.loads(frame)
+        schema = schemas[payload["name"]]
+        expected_keys = [
+            *schema["required"],
+            *(key for key in schema["properties"] if key not in schema["required"]),
+        ]
+        assert list(payload["arguments"]) == expected_keys
     assert rendered.count("<|im_start|>assistant\n") == sum(
         message["role"] == "assistant" for message in row["messages"]
     )

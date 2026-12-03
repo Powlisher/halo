@@ -35,8 +35,8 @@ hf_secret = modal.Secret.from_name("huggingface-secret")
 outputs = modal.Volume.from_name("fiche-prouvee-outputs", create_if_missing=True)
 OUTPUT_MOUNT = "/outputs"
 DATASET_REPO = "Powlisher/fiche-prouvee-sft"
-DATASET_REVISION = "80c3ce28"
-EXPECTED_DATASET_SHA256 = "94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12"
+DATASET_REVISION = "main"
+EXPECTED_DATASET_SHA256 = "f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae"
 TRAINING_DATASET_PATH = Path("/tmp/fiche-prouvee-train.sft.jsonl")
 COMMIT_ATTEMPTS = 3
 

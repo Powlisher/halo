@@ -6,8 +6,8 @@ from pathlib import Path
 from huggingface_hub import hf_hub_download
 
 DATASET_REPO = "Powlisher/fiche-prouvee-sft"
-DATASET_REVISION = "80c3ce28"
-EXPECTED_SHA256 = "94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12"
+DATASET_REVISION = "main"
+EXPECTED_SHA256 = "f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae"
 OUTPUT = Path("/tmp/fiche-prouvee-train.sft.jsonl")
 
 

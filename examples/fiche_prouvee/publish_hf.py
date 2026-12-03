@@ -12,7 +12,7 @@ from pathlib import Path
 
 from huggingface_hub import HfApi
 
-EXPECTED_DATASET_SHA256 = "94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12"
+EXPECTED_DATASET_SHA256 = "f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae"
 COMPETITION_NAME = "White Circle Halo Competition"
 DEFAULT_DATASET_REPO = "Powlisher/fiche-prouvee-sft"
 DEFAULT_MODEL_REPO = "Powlisher/qwen3-4b-fiche-prouvee"

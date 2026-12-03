@@ -2,7 +2,7 @@
 model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
 
 dataset:
-# Downloaded and SHA-256-verified from Powlisher/fiche-prouvee-sft@80c3ce28 by modal_host.py.
+# Downloaded from Powlisher/fiche-prouvee-sft@main and verified as f045f138…cae by modal_host.py.
 - /tmp/fiche-prouvee-train.sft.jsonl
 conversation_field: messages
 tools_field: tools
