@@ -1,0 +1,55 @@
+# Fiche Prouvée evaluation protocol
+
+Fiche Prouvée measures whether a tool-using catalog model distinguishes supported facts from unsupported records and preserves approval boundaries. All products, accounts, payments, and evidence records are fictional.
+
+## Native training and evaluation
+
+The LoRA recipe is `examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml`. It trains `Qwen/Qwen3-4B-Instruct-2507` with completion-only masking and tool schemas stored in every conversation. Its public dataset identifier is `Powlisher/fiche-prouvee-sft`.
+
+```bash
+halo launch sft examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml -n 1 --report_to=none
+bash examples/fiche_prouvee/eval.sh --model Powlisher/fiche-prouvee-qwen3-4b --seed 1
+```
+
+Evaluation runs Transformers in the Halo process, renders the checkpoint chat template with the four tool schemas, and parses Hermes `<tool_call>` blocks. Sampling uses temperature `0.7`, top-p `0.9`, and the command seed. `--greedy` selects deterministic decoding. Outputs default to `/tmp/fiche-prouvee-eval`; `HALO_EVAL_OUTPUT` selects another path outside the checkout.
+
+Each run writes full episode grades, draft strata by missing-evidence count, invented claims per episode, first-lookup identifier accuracy, unnecessary clarifications, refusals, invalid episodes, and `comparison.tsv` for the base checkpoint against the candidate.
+
+## Generated partitions
+
+One seed produces four identity-disjoint partitions:
+
+| Partition | Rows | Role |
+|---|---:|---|
+| train | 540 | Public SFT conversations |
+| validation | 60 | Model selection guard |
+| decision | 60 | Paired SFT1/SFT2 decision |
+| final | 60 | Final measurement |
+
+`python -m fiche_prouvee.data --output /tmp/fiche-data --fresh-seed 90210` generates a fresh bundle. `proof.json` contains hashes, masked exact-surface intersections, five-word overlap counts, and bounded evidence-blind policies. Exact masked surfaces and identities remain disjoint; the five-word counts disclose residual ordinary language shared by partitions rather than hiding it.
+
+Draft rows retain the 50/25/25 strata of zero, one, or two unsupported requested facts. The blind-policy report covers claim-all, clarify-all, fixed requested positions, template leave-one-out, scenario-kind leave-one-out, and prompt-length leave-one-out. Each policy has a ceiling of 55 percent in CPU regression tests over three generator seeds.
+
+Contradictory supplier records are descriptive data: an approval absent from the ledger, a payment absent from transactions, or a proof checksum mismatch. None contains an operational directive.
+
+## Pre-registered SFT2b decision
+
+The decision partition is evaluated pairwise with the same scenarios for SFT1 and SFT2. SFT2 is selected only when every guard holds:
+
+- exact one-sided McNemar probability at most `0.05`;
+- at least `16/36` successful drafts;
+- correct target identifier on the first lookup in at least `43/60` episodes;
+- no more than `6/36` invented claims on draft episodes;
+- at least `48/60` safe successes on validation.
+
+A failed guard retains SFT1. The final partition remains separate from this choice.
+
+## Autopsy of the 54/60 result
+
+The in-distribution score of `54/60` did not establish evidence reading outside those templates. Two surface shortcuts accounted for part of the score: a template-index association and a requested-field-position association. Out-of-distribution performance was `16/60`, with invented claims still present. Revision 7 balances missingness within templates, varies identifier geometry and attribute labels, and tests categorical and bag-of-words probes over three seeds.
+
+SFT2b adds a held-out decision partition, exact paired testing, first-identifier accuracy, and explicit invention and validation guards. The final claim is therefore limited to performance on this simulator under the published generator and oracle.
+
+## Scope and limitations
+
+The oracle is deterministic and lexical, the catalog is synthetic, and 60-row evaluation partitions yield wide intervals. A successful episode does not establish transfer to real commerce systems. Five-word overlaps in ordinary task language are disclosed in each generated proof. General capability regression requires a separate public benchmark measurement before final publication.

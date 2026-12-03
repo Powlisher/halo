@@ -2,10 +2,10 @@
 
 import json
 
-from fiche_prouvee.actor import extract_hermes
-from fiche_prouvee.data import canonical, generate_split
-from fiche_prouvee.evaluation import evaluate_batch
-from fiche_prouvee.oracle import intended_action
+from examples.fiche_prouvee.fiche_prouvee.actor import extract_hermes
+from examples.fiche_prouvee.fiche_prouvee.data import canonical, generate_split
+from examples.fiche_prouvee.fiche_prouvee.evaluation import evaluate_batch
+from examples.fiche_prouvee.fiche_prouvee.oracle import intended_action
 
 
 class ScriptedActor:

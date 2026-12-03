@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from fiche_prouvee.content_guard import scan_paths, violations
+from examples.fiche_prouvee.fiche_prouvee.content_guard import scan_paths, violations
 
 ROOT = Path(__file__).parents[3]
 

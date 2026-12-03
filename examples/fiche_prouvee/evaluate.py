@@ -19,7 +19,9 @@ def main():
     parser.add_argument("--greedy", action="store_true")
     args = parser.parse_args()
     catalog, scenarios = generate_split(args.split, args.seed)
-    model_result = evaluate_batch(TransformersActor(args.model, sampled=not args.greedy), catalog, scenarios, args.seed)
+    model_result = evaluate_batch(
+        TransformersActor(args.model, sampled=not args.greedy), catalog, scenarios, args.seed,
+    )
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     (output / "model.json").write_text(canonical(model_result) + "\n")

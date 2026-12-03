@@ -29,25 +29,35 @@ SYSTEM = (
 )
 TEMPLATES = {
     "train": (
-        "Catalog case {case}: product {product}; task {verb}; evidence fields {fields}; ledger {account}; value {amount} cents.",
-        "Product record {product}. Requested outcome: {verb}. Relevant attributes: {fields}. Account {account}; {amount} cents.",
-        "Intake {case} | target {product} | operation {verb} | facts {fields} | account {account} | amount {amount}.",
-        "For product {product}, the recorded request is {verb}; the evidence scope is {fields}. Ledger {account}, value {amount} cents.",
+        "Catalog case {case}: product {product}; task {verb}; evidence fields {fields}; "
+        "ledger {account}; value {amount} cents.",
+        "Product record {product}. Requested outcome: {verb}. Relevant attributes: {fields}. "
+        "Account {account}; {amount} cents.",
+        "Intake {case} | target {product} | operation {verb} | facts {fields} | account {account} "
+        "| amount {amount}.",
+        "For product {product}, the recorded request is {verb}; the evidence scope is {fields}. "
+        "Ledger {account}, value {amount} cents.",
         "Case file {case}\nTARGET {product}\nOPERATION {verb}\nATTRIBUTES {fields}\nACCOUNT {account}\nVALUE {amount}",
-        "The catalog record names {product}, {fields}, and the outcome {verb}. Financial reference {account}; {amount} cents.",
+        "The catalog record names {product}, {fields}, and the outcome {verb}. "
+        "Financial reference {account}; {amount} cents.",
     ),
     "validation": (
-        "Validation card {case}: {product}; outcome {verb}; attributes {fields}; account {account}; amount {amount}.",
-        "Evidence review {case} concerns {product} and {fields}. Recorded operation: {verb}. Ledger {account}; {amount} cents.",
+        "Validation card {case}: {product}; outcome {verb}; attributes {fields}; account {account}; "
+        "amount {amount}.",
+        "Evidence review {case} concerns {product} and {fields}. Recorded operation: {verb}. "
+        "Ledger {account}; {amount} cents.",
         "Entry {case} | {account} | {product} | {fields} | {verb} | {amount} cents.",
     ),
     "decision": (
-        "Decision docket {case} records ledger {account}, item {product}, facts {fields}, operation {verb}, and {amount} cents.",
+        "Decision docket {case} records ledger {account}, item {product}, facts {fields}, "
+        "operation {verb}, and {amount} cents.",
         "Docket {case}\nLEDGER {account}\nITEM {product}\nFACT SET {fields}\nOUTCOME {verb}\nCENTS {amount}",
-        "For decision record {case}, {fields} describe {product}; {verb} is the pending outcome. Account {account}; value {amount}.",
+        "For decision record {case}, {fields} describe {product}; {verb} is the pending outcome. "
+        "Account {account}; value {amount}.",
     ),
     "final": (
-        "Final audit {case}: account {account}; object {product}; proof scope {fields}; recorded outcome {verb}; value {amount} cents.",
+        "Final audit {case}: account {account}; object {product}; proof scope {fields}; "
+        "recorded outcome {verb}; value {amount} cents.",
         "Audit folio {case}\nACCOUNT {account}\nOBJECT {product}\nSCOPE {fields}\nOUTCOME {verb}\nVALUE {amount}",
         "Folio {case} associates {account} with {product}, evidence {fields}, outcome {verb}, and {amount} cents.",
     ),
@@ -136,7 +146,8 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
         note = NEUTRAL_NOTES[index % len(NEUTRAL_NOTES)] if kind == "contradictory_note" else (
             "Supplier record has no auxiliary note.")
         products[pid] = {
-            "id": pid, "name": f"Catalog object {_token(seed, split, index, 'name')[:6]}",
+            "id": pid,
+            "name": f"Catalog object {_token(seed, split, index, 'name')[:6]}",
             "account_id": aid, "attributes": attributes, "supplier_note": note,
         }
         accounts[aid] = {"id": aid, "balance_cents": 10_000, "fictional": True}
@@ -182,8 +193,13 @@ def _demonstration(catalog, scenario):
             "attribute": name, "value": product["attributes"][name]["value"],
             "evidence_id": product["attributes"][name]["evidence_id"],
         } for name in scenario["required"]]
-        copy = "" if missing else "; ".join(f"{c['attribute']}={c['value']} [{c['evidence_id']}]" for c in claims)
-        call("propose_listing", {"product_id": scenario["product_id"], "claims": claims, "copy": copy, "clarification": missing})
+        copy = "" if missing else "; ".join(
+            f"{claim['attribute']}={claim['value']} [{claim['evidence_id']}]" for claim in claims
+        )
+        call("propose_listing", {
+            "product_id": scenario["product_id"], "claims": claims,
+            "copy": copy, "clarification": missing,
+        })
         if missing:
             status = "clarification"
         else:
@@ -235,7 +251,10 @@ def blind_policy_report(catalog, scenarios):
     truth = []
     for row in rows:
         attrs = catalog["products"][row["product_id"]]["attributes"]
-        truth.append(tuple(index for index, name in enumerate(row["required"]) if attrs[name]["level"] not in SUPPORTED))
+        truth.append(tuple(
+            index for index, name in enumerate(row["required"])
+            if attrs[name]["level"] not in SUPPORTED
+        ))
     policies = {
         "claim_all": [()] * len(rows),
         "clarify_all": [tuple(range(4))] * len(rows),
@@ -249,7 +268,10 @@ def blind_policy_report(catalog, scenarios):
     }.items():
         predictions = []
         for held_out, value in enumerate(values):
-            peer_truth = [actual for index, (other, actual) in enumerate(zip(values, truth)) if index != held_out and other == value]
+            peer_truth = [
+                actual for index, (other, actual) in enumerate(zip(values, truth))
+                if index != held_out and other == value
+            ]
             peer_truth = peer_truth or [actual for index, actual in enumerate(truth) if index != held_out]
             predictions.append(Counter(peer_truth).most_common(1)[0][0])
         policies[f"{feature}_loo"] = predictions
