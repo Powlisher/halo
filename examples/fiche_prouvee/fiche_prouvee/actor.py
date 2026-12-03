@@ -6,13 +6,18 @@ import re
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-TOOL_CALL = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.DOTALL)
+TOOL_CALL = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.DOTALL)
 
 
 def extract_hermes(text):
+    frames = TOOL_CALL.findall(text)
+    if text.count("<tool_call>") != len(frames) or text.count("</tool_call>") != len(frames):
+        raise ValueError("Hermes tool call has an unmatched frame")
     calls = []
-    for match in TOOL_CALL.finditer(text):
-        payload = json.loads(match.group(1))
+    for frame in frames:
+        payload = json.loads(frame)
+        if not isinstance(payload, dict):
+            raise ValueError("Hermes tool call requires an object payload")
         name = payload.get("name")
         arguments = payload.get("arguments")
         if not isinstance(name, str) or not isinstance(arguments, dict):

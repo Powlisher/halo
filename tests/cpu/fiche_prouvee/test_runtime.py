@@ -43,6 +43,10 @@ def test_hermes_extractor_accepts_object_arguments_and_rejects_strings():
         pass
     else:
         raise AssertionError("string arguments were accepted")
+    with pytest.raises(json.JSONDecodeError):
+        extract_hermes('<tool_call>{"name":</tool_call>')
+    with pytest.raises(ValueError, match="unmatched frame"):
+        extract_hermes('<tool_call>{"name":"lookup_product","arguments":{}}')
 
 
 def test_scripted_actor_drives_tool_loop_and_complete_metrics():
