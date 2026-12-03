@@ -101,6 +101,14 @@ def _model_allowlist(model_dir):
     return allowed
 
 
+def _ensure_model_card(model_dir):
+    card = model_dir / "README.md"
+    text = card.read_text() if card.exists() else "# Fiche Prouvée\n"
+    if COMPETITION_NAME not in text:
+        text = text.rstrip() + f"\n\nFine-tuned for the {COMPETITION_NAME}.\n"
+        card.write_text(text)
+
+
 def write_bundle(*args, **kwargs):
     """Load the generator only when publication runs; ``--help`` needs no pydantic chain."""
     from .fiche_prouvee.data import write_bundle as generate_bundle  # noqa: PLC0415
@@ -155,6 +163,8 @@ def publish(
             raise ValueError("generated dataset SHA-256 does not match the pre-registered value")
         (dataset_dir / "README.md").write_text(_dataset_card(actual_sha256))
 
+        if model_path is not None:
+            _ensure_model_card(model_path)
         allowlist = _model_allowlist(model_path) if model_path is not None else None
         if model_path is None:
             _create_and_require_private(api, dataset_repo, "dataset", token)

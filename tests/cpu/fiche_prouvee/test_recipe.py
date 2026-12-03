@@ -9,6 +9,8 @@ from types import ModuleType
 import pytest
 import yaml
 
+from examples.fiche_prouvee import prepare_training_data
+
 RECIPE = Path(__file__).parents[3] / "examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml"
 MODAL_HOST = Path(__file__).parents[3] / "examples/fiche_prouvee/modal_host.py"
 MODAL_REVEAL = Path(__file__).parents[3] / "examples/fiche_prouvee/modal_reveal.py"
@@ -148,9 +150,25 @@ def test_modal_host_imports_without_huggingface_hub_and_declares_exact_secrets(m
         "whoami": ["huggingface-secret"],
         "train": ["huggingface-secret"],
         "evaluate": ["huggingface-secret"],
+        "evaluate_full": ["huggingface-secret"],
         "merge_and_publish": ["huggingface-secret"],
         "aggregate": [],
     }
+
+
+def test_native_training_data_preparation_pins_revision_and_hash(tmp_path, monkeypatch):
+    content = b"pinned\n"
+    source = tmp_path / "downloaded.jsonl"
+    source.write_bytes(content)
+    monkeypatch.setattr(prepare_training_data, "EXPECTED_SHA256", hashlib.sha256(content).hexdigest())
+
+    def download(**kwargs):
+        assert kwargs["revision"] == "80c3ce28"
+        return source
+
+    output = tmp_path / "prepared.jsonl"
+    prepare_training_data.prepare(download=download, output=output)
+    assert output.read_bytes() == content
 
 
 def test_last_complete_halo_checkpoint_is_used_for_merge(tmp_path, monkeypatch):

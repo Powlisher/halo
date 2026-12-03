@@ -154,6 +154,7 @@ def test_default_model_repository_is_powlisher(tmp_path, generated_sha):
         token="offline-token",
     )
     assert result["model_repo"] == "Powlisher/qwen3-4b-fiche-prouvee"
+    assert publish_hf.COMPETITION_NAME in (model / "README.md").read_text()
 
 
 def test_existing_public_or_unknown_visibility_is_refused_before_upload(generated_sha):

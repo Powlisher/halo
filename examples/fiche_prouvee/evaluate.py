@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -44,16 +45,30 @@ class MeasuredActor:
         return text
 
 
-def _runtime(actor, started, episodes, *, partial):
-    elapsed = time.monotonic() - started
+def _runtime(actor, started, episodes, *, load_seconds, partial):
+    episode_seconds = time.monotonic() - started
     return {
-        "elapsed_seconds": elapsed,
+        "elapsed_seconds": load_seconds + episode_seconds,
+        "load_seconds": load_seconds,
+        "episode_seconds": episode_seconds,
         "episodes": episodes,
         "generations": actor.generations,
         "tokens_generated": actor.tokens_generated,
-        "seconds_per_episode": elapsed / episodes if episodes else None,
+        "seconds_per_episode": episode_seconds / episodes if episodes else None,
         "partial": partial,
     }
+
+
+def _write_json(path, value):
+    """Atomically replace one JSON artifact so polling never sees a torn file."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, prefix=f".{path.name}.", delete=False) as stream:
+        temporary = Path(stream.name)
+        stream.write(canonical(value) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    temporary.replace(path)
 
 
 def _write_progress(output, result, runtime, phase):
@@ -62,9 +77,10 @@ def _write_progress(output, result, runtime, phase):
     if isinstance(partial.get("episodes"), list):
         partial["episode_results"] = partial.pop("episodes")
     partial.update(runtime)
-    (output / "model.json").write_text(canonical(partial) + "\n")
-    (output / "progress.json").write_text(
-        canonical({**runtime, "phase": phase, "updated_at": datetime.datetime.now(datetime.UTC).isoformat()}) + "\n"
+    _write_json(output / "model.json", partial)
+    _write_json(
+        output / "progress.json",
+        {**runtime, "phase": phase, "updated_at": datetime.datetime.now(datetime.UTC).isoformat()},
     )
 
 
@@ -83,7 +99,8 @@ def _load_data(args):
         bundles = {
             "train": generate_split("train"),
             "validation": generate_split("validation"),
-            args.split: (catalog, scenarios),
+            "decision": generate_split("decision", split_seeds["decision"]),
+            "final": generate_split("final", split_seeds["final"]),
         }
         source["disjunction"] = disjunction_proof(bundles)
         if any(values["exact_overlap"] or values["near_duplicate_count"] for values in source["disjunction"].values()):
@@ -237,22 +254,29 @@ def main():
         data_source["offset"] = args.offset
         if args.limit is not None:
             data_source["limit"] = args.limit
-    model_provenance = _model_provenance(args.model, args.revision)
     output = _output_path(
         args.output,
         args.split,
         args.seed,
         args.model,
         args.run_id,
-        model_provenance["weights_sha256"],
     )
+    output.mkdir(parents=True, exist_ok=False)
+    empty_actor = MeasuredActor(None)
+    _write_progress(
+        output,
+        {"data_source": data_source, "model": args.model, "seed": args.seed, "split": args.split},
+        _runtime(empty_actor, time.monotonic(), 0, load_seconds=0.0, partial=True),
+        "loading",
+    )
+    load_started = time.monotonic()
+    model_provenance = _model_provenance(args.model, args.revision)
     base_provenance = None
-    if args.compare_base:
-        base_provenance = _model_provenance(args.base_model, args.base_revision)
-    started = time.monotonic()
     model_actor = MeasuredActor(
         TransformersActor(args.model, sampled=not args.greedy, revision=model_provenance["hub_revision"])
     )
+    load_seconds = time.monotonic() - load_started
+    started = time.monotonic()
     trace = _trace(
         args.model,
         args.base_model,
@@ -269,7 +293,7 @@ def main():
         _write_progress(
             output,
             partial_result,
-            _runtime(model_actor, started, len(result["episodes"]), partial=True),
+            _runtime(model_actor, started, len(result["episodes"]), load_seconds=load_seconds, partial=True),
             "main",
         )
 
@@ -287,7 +311,7 @@ def main():
             _write_progress(
                 output,
                 partial_result,
-                _runtime(model_actor, started, completed, partial=True),
+                _runtime(model_actor, started, completed, load_seconds=load_seconds, partial=True),
                 "counterfactual",
             )
 
@@ -299,14 +323,16 @@ def main():
         episode_count += 3 * model_result["counterfactual"]["count"]
     model_output = {**model_result, "episode_results": model_result["episodes"]}
     model_output.pop("episodes")
-    model_output.update(_runtime(model_actor, started, episode_count, partial=False))
-    output.mkdir(parents=True, exist_ok=True)
-    (output / "model.json").write_text(canonical(model_output) + "\n")
+    model_output.update(_runtime(model_actor, started, episode_count, load_seconds=load_seconds, partial=False))
+    _write_json(output / "model.json", model_output)
     if args.compare_base:
-        base_started = time.monotonic()
+        base_load_started = time.monotonic()
+        base_provenance = _model_provenance(args.base_model, args.base_revision)
         base_actor = MeasuredActor(
             TransformersActor(args.base_model, sampled=not args.greedy, revision=base_provenance["hub_revision"])
         )
+        base_load_seconds = time.monotonic() - base_load_started
+        base_started = time.monotonic()
         base_result = evaluate_batch(base_actor, catalog, scenarios, args.seed)
         base_result["data_source"] = data_source
         base_result.update(
@@ -330,8 +356,10 @@ def main():
             base_episodes += 3 * base_result["counterfactual"]["count"]
         base_output = {**base_result, "episode_results": base_result["episodes"]}
         base_output.pop("episodes")
-        base_output.update(_runtime(base_actor, base_started, base_episodes, partial=False))
-        (output / "base.json").write_text(canonical(base_output) + "\n")
+        base_output.update(
+            _runtime(base_actor, base_started, base_episodes, load_seconds=base_load_seconds, partial=False)
+        )
+        _write_json(output / "base.json", base_output)
         (output / "comparison.tsv").write_text(comparison_table(base_result, model_result))
         comparison = final_comparison(base_result, model_result)
         comparison.update(
@@ -347,8 +375,23 @@ def main():
         )
         comparison["base_hub_revision"] = base_provenance["hub_revision"]
         comparison["base_weights_sha256"] = base_provenance["weights_sha256"]
-        (output / "comparison.json").write_text(canonical(comparison) + "\n")
-    sys.stdout.write(json.dumps(model_result["metrics"], sort_keys=True) + "\n")
+        _write_json(output / "comparison.json", comparison)
+    summary = {
+        "metrics": model_result["metrics"],
+        **{
+            key: model_output[key]
+            for key in (
+                "elapsed_seconds",
+                "load_seconds",
+                "seconds_per_episode",
+                "episodes",
+                "generations",
+                "tokens_generated",
+            )
+        },
+        "json_path": str(output / "model.json"),
+    }
+    sys.stdout.write(json.dumps(summary, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":
