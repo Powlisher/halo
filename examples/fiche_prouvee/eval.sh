@@ -12,6 +12,8 @@ done
 cd "$root"
 # Official sealed replay:
 #   --split decision|final --reveal --seed <inference-seed>
+# Published sealed replay:
+#   --split decision|final --published-seeds <path> --seed <inference-seed>
 # Public jury replay on a newly generated lot:
 #   --split decision|final --fresh-seed <public-data-seed> --seed <inference-seed>
 python -m examples.fiche_prouvee.evaluate --output "$output" "${model_arguments[@]}" "$@"

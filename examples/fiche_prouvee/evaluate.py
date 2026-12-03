@@ -14,6 +14,7 @@ from huggingface_hub import HfApi, snapshot_download
 
 from .fiche_prouvee.actor import TransformersActor
 from .fiche_prouvee.data import (
+    _published_seeds,
     _sealed_seeds,
     canonical,
     counterfactual_pairs,
@@ -89,9 +90,16 @@ def _write_progress(output, result, runtime, phase):
 def _load_data(args):
     if bool(args.catalog) != bool(args.scenarios):
         raise ValueError("--catalog and --scenarios must be supplied together")
-    modes = int(bool(args.catalog)) + int(args.reveal) + int(args.fresh_seed is not None)
+    modes = (
+        int(bool(args.catalog))
+        + int(args.reveal)
+        + int(args.fresh_seed is not None)
+        + int(bool(args.published_seeds))
+    )
     if modes != 1:
-        raise ValueError("choose exactly one data source: --reveal, --fresh-seed, or --catalog/--scenarios")
+        raise ValueError(
+            "choose exactly one data source: --reveal, --published-seeds, --fresh-seed, or --catalog/--scenarios"
+        )
     if args.reveal:
         if args.split not in {"decision", "final"}:
             raise ValueError("--reveal only supports the sealed decision and final splits")
@@ -112,6 +120,12 @@ def _load_data(args):
             del hidden_fingerprints
         if any(values["exact_overlap"] or values["near_duplicate_count"] for values in source["disjunction"].values()):
             raise ValueError("sealed split overlaps a development split")
+    elif args.published_seeds:
+        if args.split not in {"decision", "final"}:
+            raise ValueError("--published-seeds only supports the sealed decision and final splits")
+        split_seeds = _published_seeds(args.published_seeds, args.commitments)
+        catalog, scenarios = generate_split(args.split, split_seeds[args.split])
+        source = {"mode": "published", "split": args.split}
     elif args.fresh_seed is not None:
         catalog, scenarios = generate_split(args.split, args.fresh_seed)
         source = {"mode": "fresh", "split": args.split, "public_seed": args.fresh_seed}
@@ -210,6 +224,10 @@ def main():
     parser.add_argument("--catalog", help="Local catalog JSON fallback; requires --scenarios")
     parser.add_argument("--scenarios", help="Local scenario JSONL fallback; requires --catalog")
     parser.add_argument("--reveal", action="store_true", help="Verify and replay the sealed split")
+    parser.add_argument(
+        "--published-seeds",
+        help="Verify published salted seeds and reconstruct the sealed split",
+    )
     parser.add_argument("--fresh-seed", type=int, help="Generate a distinct public jury replay lot")
     parser.add_argument("--sealed-seeds", default="~/.halo-budget/sealed-seeds.json")
     parser.add_argument(

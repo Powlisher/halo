@@ -199,6 +199,7 @@ def test_evaluation_reveal_verifies_commitment_before_generation(tmp_path, monke
         catalog=None,
         scenarios=None,
         reveal=True,
+        published_seeds=None,
         fresh_seed=None,
         split="decision",
         sealed_seeds=secret,
@@ -242,6 +243,7 @@ def test_fresh_seed_replay_is_explicitly_distinct_from_sealed_replay():
         catalog=None,
         scenarios=None,
         reveal=False,
+        published_seeds=None,
         fresh_seed=303,
         split="final",
         sealed_seeds=None,
@@ -255,6 +257,45 @@ def test_fresh_seed_replay_is_explicitly_distinct_from_sealed_replay():
         "public_seed": 303,
     }
     assert {"catalog_sha256", "scenarios_sha256", "generator_sha256", "protocol_sha256"} <= source.keys()
+
+
+def test_evaluation_reconstructs_published_split_without_private_file_mode(tmp_path):
+    secrets = {
+        "decision": {"seed": 101, "salt": "11" * 32},
+        "final": {"seed": 202, "salt": "22" * 32},
+    }
+    published = tmp_path / "published-seeds.json"
+    published.write_text(json.dumps(secrets))
+    published.chmod(0o644)
+    commitments = tmp_path / "commitments.json"
+    commitments.write_text(
+        json.dumps(
+            {
+                "commitments": {
+                    name: hashlib.sha256(
+                        bytes.fromhex(value["salt"])
+                        + f"fiche-prouvee-final:{value['seed']}".encode()
+                    ).hexdigest()
+                    for name, value in secrets.items()
+                }
+            }
+        )
+    )
+    args = SimpleNamespace(
+        catalog=None,
+        scenarios=None,
+        reveal=False,
+        published_seeds=published,
+        fresh_seed=None,
+        split="final",
+        sealed_seeds=None,
+        commitments=commitments,
+    )
+    catalog, scenarios, source = _load_data(args)
+    assert len(catalog["products"]) == len(scenarios) == 60
+    assert source["mode"] == "published"
+    assert source["split"] == "final"
+    assert source["commitments_sha256"] == hashlib.sha256(commitments.read_bytes()).hexdigest()
 
 
 def test_guided_profile_uses_one_train_example_disjoint_from_every_evaluation_split():

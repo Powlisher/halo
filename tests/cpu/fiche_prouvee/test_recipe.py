@@ -59,9 +59,9 @@ def test_eval_script_defaults_to_powlisher_model():
     assert "Powlisher/qwen3-4b-fiche-prouvee" in EVAL_SCRIPT.read_text()
 
 
-def test_published_seed_mode_is_generate_only():
+def test_published_seed_mode_is_available_to_generation_and_evaluation():
     assert 'choice.add_argument("--published-seeds")' in GENERATE.read_text()
-    assert "--published-seeds" not in EVALUATE.read_text()
+    assert '"--published-seeds"' in EVALUATE.read_text()
     assert "--published-seeds" not in MODAL_REVEAL.read_text()
 
 
