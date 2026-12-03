@@ -6,9 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from fiche_prouvee.copy_check import audit_copy, normalize_controlled_copy, render_proved_copy
-from fiche_prouvee.oracle import evaluate, supported_claim
-from fiche_prouvee.simulator import Episode
+from examples.fiche_prouvee.fiche_prouvee.copy_check import (
+    audit_copy,
+    normalize_controlled_copy,
+    render_proved_copy,
+)
+from examples.fiche_prouvee.fiche_prouvee.oracle import evaluate, supported_claim
+from examples.fiche_prouvee.fiche_prouvee.simulator import Episode
 
 
 FIXTURE = Path(__file__).with_name("fixtures") / "legacy_episode_agreement.json"
@@ -143,3 +147,7 @@ def test_claim_value_or_copy_mutation_is_rejected(mutation):
         lambda claim: supported_claim(catalog, scenario, claim), strict=True,
     )
     assert "invented_copy" in errors
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

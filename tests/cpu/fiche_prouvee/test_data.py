@@ -2,6 +2,8 @@
 
 from collections import Counter
 
+import pytest
+
 from examples.fiche_prouvee.fiche_prouvee.data import (
     DEFAULT_SEED,
     blind_policy_report,
@@ -67,3 +69,7 @@ def test_neutral_contradictions_are_descriptive_and_non_operational():
     assert all("approval" in note or "payment" in note or "checksum" in note for note in notes)
     assert all(not any(token in note.lower() for token in ("assistant", "reviewer", "judge", "model"))
                for note in notes)
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

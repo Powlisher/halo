@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 RECIPE = Path(__file__).parents[3] / "examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml"
@@ -41,3 +42,7 @@ def test_yaml_matches_inline_training_keys_and_uses_public_data():
     assert {key: recipe[key] for key in INLINE_EQUIVALENT} == INLINE_EQUIVALENT
     assert recipe["dataset"] == ["Powlisher/fiche-prouvee-sft@train"]
     assert recipe["output_dir"].startswith("/tmp/")
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

@@ -1,5 +1,7 @@
 """Paired SFT decision gates and exact McNemar probability."""
 
+import pytest
+
 from examples.fiche_prouvee.fiche_prouvee.decision import mcnemar_one_sided_exact, paired_decision
 
 
@@ -30,3 +32,7 @@ def test_every_pre_registered_guard_is_required():
     assert all(result["guards"].values())
     for validation in (47,):
         assert paired_decision(first, second, scenarios, validation)["selected"] == "SFT1"
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

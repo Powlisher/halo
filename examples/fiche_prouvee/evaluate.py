@@ -4,9 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
-from fiche_prouvee.actor import TransformersActor
-from fiche_prouvee.data import canonical, generate_split
-from fiche_prouvee.evaluation import comparison_table, evaluate_batch
+from .fiche_prouvee.data import canonical, generate_split
+from .fiche_prouvee.evaluation import comparison_table, evaluate_batch
 
 
 def main():
@@ -18,6 +17,8 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--greedy", action="store_true")
     args = parser.parse_args()
+    from .fiche_prouvee.actor import TransformersActor
+
     catalog, scenarios = generate_split(args.split, args.seed)
     model_result = evaluate_batch(
         TransformersActor(args.model, sampled=not args.greedy), catalog, scenarios, args.seed,
