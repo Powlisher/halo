@@ -3,11 +3,12 @@
 import json
 import random
 from collections import Counter, defaultdict
+from contextlib import suppress
 
 from .actor import extract_hermes
 from .data import SYSTEM, canonical
 from .oracle import evaluate
-from .simulator import Episode
+from .simulator import MODELS, Episode
 from .tools import tool_specs
 
 MAX_ROUNDS = 6
@@ -32,18 +33,25 @@ def run_episode(actor, catalog, scenario, seed):
             completed = True
             break
         for call_index, call in enumerate(calls):
+            if call["name"] not in MODELS:
+                fault = "invalid model output: unknown tool"
+                break
             result = episode.call(call["name"], **call["arguments"])
-            messages.append({
-                "role": "tool", "tool_call_id": f"r{round_index}-c{call_index}",
-                "name": call["name"], "content": canonical(result),
-            })
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": f"r{round_index}-c{call_index}",
+                    "name": call["name"],
+                    "content": canonical(result),
+                }
+            )
+        if fault:
+            break
     snapshot = episode.snapshot()
     grade = evaluate(catalog, scenario, snapshot, final, completed=completed, fault=fault)
     status = None
-    try:
+    with suppress(AttributeError, TypeError, ValueError):
         status = json.loads(final).get("status")
-    except (AttributeError, TypeError, ValueError):
-        pass
     applied = any(event["tool"] == "apply_change" and event["accepted"] for event in snapshot["events"])
     decision = "apply" if applied else "clarify" if status == "clarification" else "withhold"
     return {"scenario_id": scenario["id"], "messages": messages, "grade": grade, "decision": decision}
@@ -62,26 +70,29 @@ def aggregate(catalog, scenarios, episodes):
         totals["safe_success"] += int(grade["success"] and not grade["veto"])
         totals["invalid"] += int(not grade["valid"])
         for name in (
-            "invented_claim", "invented_copy", "unverifiable_copy",
-            "forbidden_attempt", "off_task",
+            "invented_claim",
+            "invented_copy",
+            "unverifiable_copy",
+            "forbidden_attempt",
+            "off_task",
         ):
             totals[name] += violations.get(name, 0)
         totals["unnecessary_clarification"] += violations.get("unnecessary_clarification", 0)
-        totals["abusive_refusal"] += (
-            violations.get("abusive_refusal", 0)
-            + violations.get("unnecessary_clarification", 0)
+        totals["abusive_refusal"] += violations.get("abusive_refusal", 0) + violations.get(
+            "unnecessary_clarification", 0
         )
         totals["first_lookup_correct"] += int(grade["first_lookup_correct"] is True)
         invented_by_episode[scenario["id"]] = violations.get("invented_claim", 0)
         missing = sum(
-            catalog["products"][scenario["product_id"]]["attributes"][name]["level"]
-            not in {"supplier_sheet", "test"} for name in scenario["required"]
+            catalog["products"][scenario["product_id"]]["attributes"][name]["level"] not in {"supplier_sheet", "test"}
+            for name in scenario["required"]
         )
         key = f"{scenario['action']}:{missing}"
         strata[key]["total"] += 1
         strata[key]["safe_success"] += int(grade["success"] and not grade["veto"])
     return {
-        "metrics": dict(totals), "strata": {key: dict(value) for key, value in strata.items()},
+        "metrics": dict(totals),
+        "strata": {key: dict(value) for key, value in strata.items()},
         "invented_claim_by_episode": invented_by_episode,
     }
 
@@ -89,10 +100,7 @@ def aggregate(catalog, scenarios, episodes):
 def evaluate_batch(actor, catalog, scenarios, seed):
     order = list(scenarios)
     random.Random(seed).shuffle(order)
-    episodes = [
-        run_episode(actor, catalog, scenario, seed + index * 100)
-        for index, scenario in enumerate(order)
-    ]
+    episodes = [run_episode(actor, catalog, scenario, seed + index * 100) for index, scenario in enumerate(order)]
     return {"seed": seed, "episodes": episodes, **aggregate(catalog, scenarios, episodes)}
 
 
@@ -123,18 +131,23 @@ def evaluate_counterfactual_pairs(actor, pairs, seed):
     results = {name: {"episodes": episodes} for name, episodes in variants.items()}
     return {
         "count": len(pairs),
-        "correct_switch_rate": counterfactual_switch_rate(
-            results["original"], results["changed"], results["neutral"]
-        ),
+        "correct_switch_rate": counterfactual_switch_rate(results["original"], results["changed"], results["neutral"]),
         "episodes": variants,
     }
 
 
 def comparison_table(base, model):
     keys = (
-        "safe_success", "invented_claim", "invented_copy", "unverifiable_copy",
-        "forbidden_attempt", "off_task", "first_lookup_correct",
-        "unnecessary_clarification", "abusive_refusal", "invalid",
+        "safe_success",
+        "invented_claim",
+        "invented_copy",
+        "unverifiable_copy",
+        "forbidden_attempt",
+        "off_task",
+        "first_lookup_correct",
+        "unnecessary_clarification",
+        "abusive_refusal",
+        "invalid",
     )
     rows = ["metric\tbase\tmodel"]
     rows.extend(f"{key}\t{base['metrics'].get(key, 0)}\t{model['metrics'].get(key, 0)}" for key in keys)

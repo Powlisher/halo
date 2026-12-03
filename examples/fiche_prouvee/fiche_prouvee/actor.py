@@ -25,7 +25,9 @@ class TransformersActor:
     def __init__(self, model_id, sampled=True, temperature=0.7, top_p=0.9):
         self.tokenizer = AutoTokenizer.from_pretrained(model_id)
         self.model = AutoModelForCausalLM.from_pretrained(
-            model_id, torch_dtype="auto", device_map="auto",
+            model_id,
+            torch_dtype="auto",
+            device_map="auto",
         )
         self.sampled = sampled
         self.temperature = temperature
@@ -33,15 +35,19 @@ class TransformersActor:
 
     def generate(self, messages, tools, seed):
         rendered = self.tokenizer.apply_chat_template(
-            messages, tools=tools, add_generation_prompt=True, tokenize=False,
+            messages,
+            tools=tools,
+            add_generation_prompt=True,
+            tokenize=False,
         )
         inputs = self.tokenizer(rendered, return_tensors="pt").to(self.model.device)
         torch.manual_seed(seed)
         kwargs = {
-            "max_new_tokens": 512, "do_sample": self.sampled,
+            "max_new_tokens": 512,
+            "do_sample": self.sampled,
             "pad_token_id": self.tokenizer.eos_token_id,
         }
         if self.sampled:
             kwargs.update(temperature=self.temperature, top_p=self.top_p)
         output = self.model.generate(**inputs, **kwargs)
-        return self.tokenizer.decode(output[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+        return self.tokenizer.decode(output[0, inputs["input_ids"].shape[1] :], skip_special_tokens=True)

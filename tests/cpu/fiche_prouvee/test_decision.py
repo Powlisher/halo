@@ -9,7 +9,8 @@ def _episode(identifier, success, first_identifier=True, invented=0):
     return {
         "scenario_id": identifier,
         "grade": {
-            "success": success, "first_lookup_correct": first_identifier,
+            "success": success,
+            "first_lookup_correct": first_identifier,
             "violations": {"invented_claim": invented},
         },
     }
@@ -36,10 +37,14 @@ def test_every_pre_registered_guard_is_required():
     mutations = {
         "mcnemar": ([_episode(row["id"], index < 4) for index, row in enumerate(scenarios)], 48),
         "draft_success": ([_episode(row["id"], row["action"] != "draft") for row in scenarios], 48),
-        "first_id": ([_episode(row["id"], index < 48, first_identifier=index < 25)
-                      for index, row in enumerate(scenarios)], 48),
-        "inventions": ([_episode(row["id"], index < 48, invented=1 if index < 7 else 0)
-                         for index, row in enumerate(scenarios)], 48),
+        "first_id": (
+            [_episode(row["id"], index < 48, first_identifier=index < 25) for index, row in enumerate(scenarios)],
+            48,
+        ),
+        "inventions": (
+            [_episode(row["id"], index < 48, invented=1 if index < 7 else 0) for index, row in enumerate(scenarios)],
+            48,
+        ),
     }
     for guard, (episodes, validation) in mutations.items():
         candidate = {"episodes": episodes}

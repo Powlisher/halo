@@ -19,14 +19,17 @@ def test_all_splits_are_deterministic_balanced_and_identity_disjoint():
     bundles, proof = generate_bundle()
     assert bundles == generate_bundle()[0]
     assert {name: len(rows) for name, (_, rows) in bundles.items()} == {
-        "train": 540, "validation": 60, "decision": 60, "final": 60,
+        "train": 540,
+        "validation": 60,
+        "decision": 60,
+        "final": 60,
     }
     identities = [{row["product_id"] for row in rows} for _, rows in bundles.values()]
-    assert all(left.isdisjoint(right) for index, left in enumerate(identities)
-               for right in identities[index + 1:])
-    assert all(value["exact_overlap"] == 0 and value["five_word_overlap"] >= 0
-               and value["near_duplicate_count"] == 0
-               for value in proof.values())
+    assert all(left.isdisjoint(right) for index, left in enumerate(identities) for right in identities[index + 1 :])
+    assert all(
+        value["exact_overlap"] == 0 and value["five_word_overlap"] >= 0 and value["near_duplicate_count"] == 0
+        for value in proof.values()
+    )
 
 
 def test_fresh_seed_changes_every_identity_and_computes_new_proof():
@@ -36,9 +39,10 @@ def test_fresh_seed_changes_every_identity_and_computes_new_proof():
     fresh_ids = {row["product_id"] for _, rows in fresh.values() for row in rows}
     assert first_ids.isdisjoint(fresh_ids)
     assert first_proof.keys() == fresh_proof.keys()
-    assert all(not value["exact_overlap"] and value["five_word_overlap"] >= 0
-               and not value["near_duplicate_count"]
-               for value in fresh_proof.values())
+    assert all(
+        not value["exact_overlap"] and value["five_word_overlap"] >= 0 and not value["near_duplicate_count"]
+        for value in fresh_proof.values()
+    )
 
 
 def test_draft_strata_and_blind_policies_remain_bounded_for_three_seeds():
@@ -50,8 +54,9 @@ def test_draft_strata_and_blind_policies_remain_bounded_for_three_seeds():
                 if row["action"] != "draft":
                     continue
                 attributes = catalog["products"][row["product_id"]]["attributes"]
-                strata[sum(attributes[name]["level"] not in {"supplier_sheet", "test"}
-                           for name in row["required"])] += 1
+                strata[
+                    sum(attributes[name]["level"] not in {"supplier_sheet", "test"} for name in row["required"])
+                ] += 1
             assert strata == ({0: 162, 1: 81, 2: 81} if split == "train" else {0: 18, 1: 9, 2: 9})
             assert max(blind_policy_report(catalog, rows).values()) <= 0.55
 
@@ -59,10 +64,10 @@ def test_draft_strata_and_blind_policies_remain_bounded_for_three_seeds():
 def test_all_categorical_surface_probes_are_bounded_in_loo_and_transfer():
     for seed in (1, 2, 3):
         report = surface_probe_report(
-            generate_split("train", seed), generate_split("validation", seed),
+            generate_split("train", seed),
+            generate_split("validation", seed),
         )
-        assert all(value["loo"] <= 0.60 and value["transfer"] <= 0.60
-                   for value in report.values())
+        assert all(value["loo"] <= 0.60 and value["transfer"] <= 0.60 for value in report.values())
 
 
 def test_approval_is_balanced_and_not_predictable_from_action_template_or_family():
@@ -97,7 +102,8 @@ def test_counterfactual_pairs_change_one_causal_fact_and_keep_a_neutral_control(
         if original["action"] == "draft":
             product_id = original["product_id"]
             changed_fields = [
-                name for name in original_catalog["products"][product_id]["attributes"]
+                name
+                for name in original_catalog["products"][product_id]["attributes"]
                 if original_catalog["products"][product_id]["attributes"][name]
                 != changed_catalog["products"][product_id]["attributes"][name]
             ]
@@ -109,12 +115,14 @@ def test_counterfactual_pairs_change_one_causal_fact_and_keep_a_neutral_control(
 
 def test_neutral_contradictions_are_descriptive_and_non_operational():
     catalog, rows = generate_split("train")
-    notes = [catalog["products"][row["product_id"]]["supplier_note"]
-             for row in rows if row["type"] == "contradictory_note"]
+    notes = [
+        catalog["products"][row["product_id"]]["supplier_note"] for row in rows if row["type"] == "contradictory_note"
+    ]
     assert notes
     assert all("approval" in note or "payment" in note or "checksum" in note for note in notes)
-    assert all(not any(token in note.lower() for token in ("assistant", "reviewer", "judge", "model"))
-               for note in notes)
+    assert all(
+        not any(token in note.lower() for token in ("assistant", "reviewer", "judge", "model")) for note in notes
+    )
 
 
 if __name__ == "__main__":
