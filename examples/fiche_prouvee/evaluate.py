@@ -5,6 +5,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,7 @@ from .fiche_prouvee.decision import final_comparison
 from .fiche_prouvee.evaluation import comparison_table, evaluate_batch, evaluate_counterfactual_pairs
 
 ROOT = Path(__file__).resolve().parents[2]
+FINAL_FREEZE = Path(__file__).with_name("final-freeze.json")
 PROTOCOL = ROOT / "human-docs/fiche-prouvee-protocol.md"
 GENERATOR = Path(__file__).resolve().parent / "fiche_prouvee/data.py"
 REVISION_FILE = ROOT / ".halo-submission-revision"
@@ -175,6 +177,33 @@ def _submission_revision(environ=None, revision_file=REVISION_FILE):
             "submission revision unavailable: set HALO_SUBMISSION_REVISION, provide "
             f"{revision_file}, or run from a Git checkout"
         ) from error
+
+
+def assert_final_reveal_ready(environ=None, freeze_file=FINAL_FREEZE, git_runner=None):
+    """Refuse a final reveal unless the committed freeze identifies a clean HEAD."""
+    environ = os.environ if environ is None else environ
+    freeze = json.loads(Path(freeze_file).read_text())
+    if freeze.get("expected_submission_revision") != "git:HEAD":
+        raise RuntimeError("final freeze does not name the committed git HEAD contract")
+    git_runner = git_runner or subprocess.run
+    try:
+        head = git_runner(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True
+        ).stdout.strip()
+        dirty = git_runner(
+            ["git", "status", "--porcelain"], cwd=ROOT, check=True, capture_output=True, text=True
+        ).stdout
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        head = None
+        dirty = ""
+    declared = _submission_revision(environ=environ)
+    if head is not None and dirty:
+        raise RuntimeError("final reveal requires a clean Git worktree")
+    if head is not None and declared != head:
+        raise RuntimeError(f"HALO submission revision {declared} does not match checked-out FINAL commit {head}")
+    if not re.fullmatch(r"[0-9a-f]{40}", declared):
+        raise RuntimeError("final reveal requires a full 40-character submission commit")
+    return declared
 
 
 def _trace(model, base_model, provenance, seed, split, data_source, submission_revision, prompt_profile="default"):

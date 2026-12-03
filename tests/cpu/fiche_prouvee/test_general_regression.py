@@ -2,6 +2,7 @@ import hashlib
 import random
 from types import SimpleNamespace
 
+import pytest
 import torch
 
 from examples.fiche_prouvee import mmlu_eval
@@ -75,3 +76,7 @@ def test_paired_non_inferiority_statistics_use_the_registered_margin():
     assert result["mcnemar_two_sided_p"] == 1
     assert result["non_inferiority_margin"] == 0.03
     assert result["non_inferior"] is True
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
