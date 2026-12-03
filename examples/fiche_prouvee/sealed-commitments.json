@@ -1,0 +1,8 @@
+{
+  "algorithm": "sha256",
+  "commitments": {
+    "decision": "f702b5e66a4fb77ddd4fe02213dcc5595f8e9aad1407e297ed27966d68c038e3",
+    "final": "512a15c73a46df815535895d33a149c80a8015df67006385035306d5e8c1ee92"
+  },
+  "domain": "fiche-prouvee-final:"
+}
