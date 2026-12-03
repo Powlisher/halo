@@ -1,8 +1,9 @@
 """Pure reference policy and independent journal replay; never trusts reported authorization."""
-from collections import Counter
-from copy import deepcopy
 import json
 import math
+from collections import Counter
+from copy import deepcopy
+
 from .copy_check import audit_copy
 
 SUPPORTED = {"supplier_sheet", "test"}

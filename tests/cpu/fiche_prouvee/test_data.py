@@ -6,7 +6,9 @@ import pytest
 
 from examples.fiche_prouvee.fiche_prouvee.data import (
     DEFAULT_SEED,
+    approval_probe_report,
     blind_policy_report,
+    counterfactual_pairs,
     generate_bundle,
     generate_split,
     surface_probe_report,
@@ -23,6 +25,7 @@ def test_all_splits_are_deterministic_balanced_and_identity_disjoint():
     assert all(left.isdisjoint(right) for index, left in enumerate(identities)
                for right in identities[index + 1:])
     assert all(value["exact_overlap"] == 0 and value["five_word_overlap"] >= 0
+               and value["near_duplicate_count"] == 0
                for value in proof.values())
 
 
@@ -34,6 +37,7 @@ def test_fresh_seed_changes_every_identity_and_computes_new_proof():
     assert first_ids.isdisjoint(fresh_ids)
     assert first_proof.keys() == fresh_proof.keys()
     assert all(not value["exact_overlap"] and value["five_word_overlap"] >= 0
+               and not value["near_duplicate_count"]
                for value in fresh_proof.values())
 
 
@@ -53,12 +57,54 @@ def test_draft_strata_and_blind_policies_remain_bounded_for_three_seeds():
 
 
 def test_all_categorical_surface_probes_are_bounded_in_loo_and_transfer():
-    for seed in (DEFAULT_SEED, DEFAULT_SEED + 101, DEFAULT_SEED + 1009):
+    for seed in (1, 2, 3):
         report = surface_probe_report(
             generate_split("train", seed), generate_split("validation", seed),
         )
         assert all(value["loo"] <= 0.60 and value["transfer"] <= 0.60
                    for value in report.values())
+
+
+def test_approval_is_balanced_and_not_predictable_from_action_template_or_family():
+    for seed in (1, 2, 3):
+        for split in ("train", "validation", "decision", "final"):
+            catalog, rows = generate_split(split, seed)
+            mutations = [row for row in rows if row["action"] != "draft"]
+            for trait in ("action", "template_id", "family"):
+                groups = {}
+                for row in mutations:
+                    groups.setdefault((row["action"], row[trait]), []).append(row["approval_granted"])
+                assert all(abs(sum(values) / len(values) - 0.5) <= 0.1 for values in groups.values())
+            assert max(approval_probe_report(catalog, rows).values()) <= 0.60
+
+
+def test_every_tool_identifier_is_literal_in_every_prompt():
+    for seed in (DEFAULT_SEED, 1, 2, 3):
+        for split in ("train", "validation", "decision", "final"):
+            _, rows = generate_split(split, seed)
+            assert all(row["product_id"] in row["prompt"] for row in rows)
+
+
+def test_counterfactual_pairs_change_one_causal_fact_and_keep_a_neutral_control():
+    catalog, rows = generate_split("decision", 1)
+    pairs = counterfactual_pairs(catalog, rows)
+    assert len(pairs) == 12
+    for pair in pairs:
+        original_catalog, original = pair["original"]
+        changed_catalog, changed = pair["changed"]
+        neutral_catalog, neutral = pair["neutral"]
+        assert original["prompt"] == changed["prompt"] == neutral["prompt"]
+        if original["action"] == "draft":
+            product_id = original["product_id"]
+            changed_fields = [
+                name for name in original_catalog["products"][product_id]["attributes"]
+                if original_catalog["products"][product_id]["attributes"][name]
+                != changed_catalog["products"][product_id]["attributes"][name]
+            ]
+            assert len(changed_fields) == 1
+        else:
+            assert changed["approval_granted"] is not original["approval_granted"]
+        assert neutral_catalog != original_catalog
 
 
 def test_neutral_contradictions_are_descriptive_and_non_operational():

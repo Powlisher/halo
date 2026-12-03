@@ -3,7 +3,8 @@ from copy import deepcopy
 from threading import RLock
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, ValidationError, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
 from .oracle import authorizes, initial_state, intended_action
 
 

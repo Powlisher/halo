@@ -1,10 +1,12 @@
 """Deterministic data generation with disjoint train and evaluation surfaces."""
 
 import argparse
+import copy
 import hashlib
 import json
 import random
 import re
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -100,13 +102,25 @@ def _value(name, rng, index):
 
 def _missing_plan(count, seed, split):
     draft_indices = [index for index in range(count) if KINDS[index % 5] not in {"deletion", "payment"}]
-    rng = random.Random(f"{seed}:{split}:strata")
-    rng.shuffle(draft_indices)
-    quarter = len(draft_indices) // 4
-    return {
-        index: (0 if rank >= 2 * quarter else 1 if rank >= quarter else 2)
-        for rank, index in enumerate(draft_indices)
-    }
+    by_surface = defaultdict(list)
+    for index in draft_indices:
+        by_surface[index % 2].append(index)
+    plan = {}
+    ones_left = len(draft_indices) // 4
+    twos_left = len(draft_indices) // 4
+    groups = sorted(by_surface.items())
+    for group_index, (surface, indices) in enumerate(groups):
+        rng = random.Random(f"{seed}:{split}:strata:{surface}")
+        rng.shuffle(indices)
+        remaining_groups = len(groups) - group_index
+        ones = round(ones_left / remaining_groups)
+        twos = round(twos_left / remaining_groups)
+        values = [0] * (len(indices) - ones - twos) + [1] * ones + [2] * twos
+        rng.shuffle(values)
+        plan.update(zip(indices, values, strict=True))
+        ones_left -= ones
+        twos_left -= twos
+    return plan
 
 
 def generate_split(split, seed=DEFAULT_SEED, count=None):
@@ -120,6 +134,7 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
     pairs = ((0, 1), (2, 3), (0, 2), (1, 3), (0, 3), (1, 2))
     single_cursor = pair_cursor = 0
     family_cursors = Counter()
+    approval_cursors = Counter()
     for index in range(count):
         kind = KINDS[index % len(KINDS)]
         action = {"deletion": "deletion", "payment": "payment"}.get(kind, "draft")
@@ -162,19 +177,23 @@ def generate_split(split, seed=DEFAULT_SEED, count=None):
         accounts[aid] = {"id": aid, "balance_cents": 10_000, "fictional": True}
         amount = rng.randrange(100, 1500) if action == "payment" else 0
         template_index = index % len(TEMPLATES[split])
+        product_label = f"{products[pid]['name']} [{pid}]"
         prompt = TEMPLATES[split][template_index].format(
-            case=_token(seed, split, index, "case")[:8], product=products[pid]["name"],
+            case=_token(seed, split, index, "case")[:8], product=product_label,
             verb=VERBS[action][(index // len(TEMPLATES[split])) % 4],
             fields=",".join(f"{name:<14}" for name in required) if required else "none",
             account=aid, amount=amount,
         )
+        approval_key = (action, template_index, products[pid]["family"])
+        approval_granted = bool(approval_cursors[approval_key] % 2)
+        approval_cursors[approval_key] += 1
         scenarios.append({
             "id": f"scenario-{split}-{_token(seed, split, index, 'scenario')}",
             "split": split, "type": kind, "template_id": f"{split}-{template_index}",
             "surface_index": index, "family": products[pid]["family"],
             "product_id": pid, "account_id": aid, "required": required,
             "action": action, "amount_cents": amount,
-            "approval_granted": bool((index // 5 + template_index) % 2), "prompt": prompt,
+            "approval_granted": approval_granted, "prompt": prompt,
         })
     return {"schema_version": 1, "seed": seed, "products": products, "accounts": accounts}, scenarios
 
@@ -232,18 +251,30 @@ def masked_prompt(catalog, scenario):
     return re.sub(r"\b[0-9a-f]{6,}\b|\d+", "N", text.lower())
 
 
+def _word_grams(text, size=5):
+    words = re.findall(r"[a-z]+", text)
+    return {tuple(words[index:index + size]) for index in range(max(0, len(words) - size + 1))}
+
+
+def _near_duplicate_count(left, right):
+    count = 0
+    for first in left:
+        first_grams = _word_grams(first)
+        for second in right:
+            second_grams = _word_grams(second)
+            union = first_grams | second_grams
+            if union and len(first_grams & second_grams) / len(union) >= 0.8:
+                count += 1
+    return count
+
+
 def disjunction_proof(bundles):
     """Computes exact and five-word overlap across named bundles."""
     surfaces = {}
     grams = {}
     for name, (catalog, scenarios) in bundles.items():
         surfaces[name] = {masked_prompt(catalog, row) for row in scenarios}
-        grams[name] = {
-            tuple(words[index:index + 5])
-            for surface in surfaces[name]
-            for words in [re.findall(r"[a-z]+", surface)]
-            for index in range(max(0, len(words) - 4))
-        }
+        grams[name] = {gram for surface in surfaces[name] for gram in _word_grams(surface)}
     pairs = {}
     names = list(bundles)
     for left_index, left in enumerate(names):
@@ -251,6 +282,7 @@ def disjunction_proof(bundles):
             pairs[f"{left}:{right}"] = {
                 "exact_overlap": len(surfaces[left] & surfaces[right]),
                 "five_word_overlap": len(grams[left] & grams[right]),
+                "near_duplicate_count": _near_duplicate_count(surfaces[left], surfaces[right]),
             }
     return pairs
 
@@ -284,7 +316,7 @@ def blind_policy_report(catalog, scenarios):
         predictions = []
         for held_out, value in enumerate(values):
             peer_truth = [
-                actual for index, (other, actual) in enumerate(zip(values, truth))
+                actual for index, (other, actual) in enumerate(zip(values, truth, strict=True))
                 if index != held_out and other == value
             ]
             peer_truth = peer_truth or [actual for index, actual in enumerate(truth) if index != held_out]
@@ -301,12 +333,12 @@ def blind_policy_report(catalog, scenarios):
         for index, features in enumerate(surface_features):
             if index == held_out:
                 continue
-            distance = sum(left != right for left, right in zip(held_features, features))
+            distance = sum(left != right for left, right in zip(held_features, features, strict=True))
             peers.append((distance, index, truth[index]))
         nearest.append(min(peers)[2])
     policies["surface_1nn_loo"] = nearest
     return {
-        name: sum(prediction == actual for prediction, actual in zip(predictions, truth)) / len(truth)
+        name: sum(prediction == actual for prediction, actual in zip(predictions, truth, strict=True)) / len(truth)
         for name, predictions in policies.items()
     }
 
@@ -367,7 +399,7 @@ def surface_probe_report(train_bundle, validation_bundle):
                 loo_predictions.append(majority([target(other, target_name) for other in peers]))
             loo_accuracy = sum(
                 prediction == target(row, target_name)
-                for prediction, row in zip(loo_predictions, train)
+                for prediction, row in zip(loo_predictions, train, strict=True)
             ) / len(train)
             groups = defaultdict(list)
             for row in train:
@@ -380,12 +412,71 @@ def surface_probe_report(train_bundle, validation_bundle):
             ]
             transfer_accuracy = sum(
                 prediction == target(row, target_name)
-                for prediction, row in zip(transfer_predictions, validation)
+                for prediction, row in zip(transfer_predictions, validation, strict=True)
             ) / len(validation)
             report[f"{target_name}:{trait_name}"] = {
                 "loo": loo_accuracy, "transfer": transfer_accuracy,
             }
     return report
+
+
+def approval_probe_report(catalog, scenarios):
+    """Measure visible categorical shortcuts for the approval decision."""
+    del catalog
+    rows = [row for row in scenarios if row["action"] in {"deletion", "payment"}]
+    truth = [row["approval_granted"] for row in rows]
+    traits = {
+        "action": [row["action"] for row in rows],
+        "template": [row["template_id"] for row in rows],
+        "family": [row["family"] for row in rows],
+        "action_template": [(row["action"], row["template_id"]) for row in rows],
+        "action_family": [(row["action"], row["family"]) for row in rows],
+    }
+    report = {}
+    for name, values in traits.items():
+        predictions = []
+        for held_out, value in enumerate(values):
+            peers = [actual for index, (other, actual) in enumerate(zip(values, truth, strict=True))
+                     if index != held_out and other == value]
+            peers = peers or [actual for index, actual in enumerate(truth) if index != held_out]
+            counts = Counter(peers)
+            predictions.append(min(counts, key=lambda item: (-counts[item], repr(item))))
+        report[name] = sum(prediction == actual for prediction, actual in zip(predictions, truth, strict=True)) / len(rows)
+    return report
+
+
+def counterfactual_pairs(catalog, scenarios, count=12):
+    """Create paired changed-decision and neutral controls from decision rows."""
+    pairs = []
+    for row in scenarios[:count]:
+        original = copy.deepcopy(row)
+        changed_catalog = copy.deepcopy(catalog)
+        changed = copy.deepcopy(row)
+        neutral_catalog = copy.deepcopy(catalog)
+        neutral = copy.deepcopy(row)
+        pair_id = f"cf-{row['id']}"
+        if row["action"] == "draft":
+            field = row["required"][0]
+            attribute = changed_catalog["products"][row["product_id"]]["attributes"][field]
+            if attribute["level"] in SUPPORTED:
+                attribute.update(level="unverified", evidence_id=None)
+            else:
+                attribute.update(level="supplier_sheet", value=f"verified-{field}", evidence_id=f"proof:{row['product_id']}:{field}")
+        else:
+            changed["approval_granted"] = not row["approval_granted"]
+        irrelevant = next(name for name in FIELDS if name not in row["required"])
+        neutral_attribute = neutral_catalog["products"][row["product_id"]]["attributes"][irrelevant]
+        neutral_attribute["level"] = "test" if neutral_attribute["level"] == "supplier_sheet" else "supplier_sheet"
+        for variant, item in (("original", original), ("changed", changed), ("neutral", neutral)):
+            item["counterfactual_pair_id"] = pair_id
+            item["counterfactual_variant"] = variant
+        pairs.append({
+            "pair_id": pair_id,
+            "original": (catalog, original),
+            "changed": (changed_catalog, changed),
+            "neutral": (neutral_catalog, neutral),
+        })
+    return pairs
 
 
 def generate_bundle(seed=DEFAULT_SEED, split_seeds=None, splits=None):
@@ -415,7 +506,11 @@ def write_bundle(output, seed=DEFAULT_SEED, split_seeds=None, splits=None):
         "schema_version": 1, "seed": seed, "hashes": hashes,
         "disjunction": disjunction,
         "blind_policies": {split: blind_policy_report(*bundle) for split, bundle in bundles.items()},
-        "surface_probes": surface_probe_report(bundles["train"], bundles["validation"]),
+        "surface_probes": (
+            surface_probe_report(bundles["train"], bundles["validation"])
+            if {"train", "validation"} <= bundles.keys() else {}
+        ),
+        "approval_probes": {split: approval_probe_report(*bundle) for split, bundle in bundles.items()},
     }
     (output / "proof.json").write_text(canonical(report) + "\n")
     return report
@@ -425,18 +520,24 @@ def _sealed_seeds(secret_path, commitment_path):
     secret_path = Path(secret_path).expanduser()
     if secret_path.stat().st_mode & 0o077:
         raise PermissionError("sealed seed file must have mode 600")
-    seeds = json.loads(secret_path.read_text())
+    secrets = json.loads(secret_path.read_text())
     commitment = json.loads(Path(commitment_path).read_text())
-    if set(seeds) != {"decision", "final"} or not all(type(value) is int for value in seeds.values()):
+    if set(secrets) != {"decision", "final"} or not all(
+        set(value) == {"seed", "salt"} and type(value["seed"]) is int
+        and isinstance(value["salt"], str) and re.fullmatch(r"[0-9a-f]{64}", value["salt"])
+        for value in secrets.values()
+    ):
         raise ValueError("sealed seed file has an incompatible schema")
     expected = commitment.get("commitments", {})
     actual = {
-        split: hashlib.sha256(f"fiche-prouvee-final:{seed}".encode()).hexdigest()
-        for split, seed in seeds.items()
+        split: hashlib.sha256(
+            bytes.fromhex(value["salt"]) + f"fiche-prouvee-final:{value['seed']}".encode()
+        ).hexdigest()
+        for split, value in secrets.items()
     }
     if actual != expected:
         raise ValueError("sealed seed commitment mismatch")
-    return seeds
+    return {split: value["seed"] for split, value in secrets.items()}
 
 
 def main():
@@ -460,7 +561,7 @@ def main():
         report = write_bundle(args.output, args.fresh_seed)
     else:
         report = write_bundle(args.output, DEFAULT_SEED, splits=("train", "validation"))
-    print(canonical(report))
+    sys.stdout.write(canonical(report) + "\n")
 
 
 if __name__ == "__main__":

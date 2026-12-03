@@ -36,10 +36,10 @@ class TransformersActor:
             messages, tools=tools, add_generation_prompt=True, tokenize=False,
         )
         inputs = self.tokenizer(rendered, return_tensors="pt").to(self.model.device)
-        generator = torch.Generator(device=self.model.device).manual_seed(seed)
+        torch.manual_seed(seed)
         kwargs = {
             "max_new_tokens": 512, "do_sample": self.sampled,
-            "pad_token_id": self.tokenizer.eos_token_id, "generator": generator,
+            "pad_token_id": self.tokenizer.eos_token_id,
         }
         if self.sampled:
             kwargs.update(temperature=self.temperature, top_p=self.top_p)
