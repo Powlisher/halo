@@ -207,7 +207,7 @@ def test_fresh_seed_replay_is_explicitly_distinct_from_sealed_replay():
 
 
 def test_guided_profile_uses_one_train_example_disjoint_from_every_evaluation_split():
-    train_catalog, train_scenarios = generate_split("train", count=1)
+    train_catalog, train_scenarios = generate_split("train")
     example = _demonstration(train_catalog, train_scenarios[0])
     prompt = guided_system_prompt()
     assert prompt.count("Here is one complete worked example") == 1

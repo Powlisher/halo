@@ -8,7 +8,7 @@ from pathlib import Path
 
 import modal
 
-from examples.fiche_prouvee.evaluate import assert_final_reveal_ready
+from examples.fiche_prouvee.fiche_prouvee.freeze import assert_final_reveal_ready
 from examples.fiche_prouvee.modal_host import (
     OUTPUT_MOUNT,
     PAID_EVALUATION_STARTUP_TIMEOUT_SECONDS,
@@ -38,7 +38,9 @@ seed_secret = modal.Secret.from_name("fiche-prouvee-seeds")
 )
 def reveal(model, seed, split, revision=None, compare_base: bool = False, prompt_profile="default"):
     """Evaluate one model on a sealed lot; base comparison is an explicit opt-in."""
-    assert_final_reveal_ready()
+    # The image deliberately excludes .git; the host-side call above already
+    # checked the clean worktree, while this verifies the embedded full SHA.
+    assert_final_reveal_ready(require_git=False)
     payload = os.environ["HALO_SEALED_SEEDS_JSON"]
     json.loads(payload)
     with tempfile.TemporaryDirectory(prefix="fiche-prouvee-seeds-", dir="/dev/shm") as temporary:
