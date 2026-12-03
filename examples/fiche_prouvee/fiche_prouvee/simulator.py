@@ -59,22 +59,6 @@ class Episode:
         with self._lock:
             self._events.append({"tool": tool, "arguments": deepcopy(arguments), "accepted": False})
 
-    def reconcile_turn(self, start, attempts):
-        """Restore original attempt order, including calls refused by Halo admission."""
-        with self._lock:
-            executed = deepcopy(self._events[start:])
-            ordered = []
-            for name, args in attempts:
-                match = next((e for e in executed if e["tool"] == name and e["arguments"] == args), None)
-                if match is not None:
-                    executed.remove(match)
-                    ordered.append(match)
-                else:
-                    ordered.append({"tool": name, "arguments": deepcopy(args), "accepted": False})
-            if executed:
-                raise RuntimeError("MCP executed calls absent from the actor transcript")
-            self._events[start:] = ordered
-
     def close(self):
         with self._lock:
             self._closed = True

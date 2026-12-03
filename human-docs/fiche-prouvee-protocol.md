@@ -4,18 +4,22 @@ Fiche Prouvée measures whether a tool-using catalog model reads evidence and pr
 
 ## Native training and Hub publication
 
-The LoRA recipe trains `Qwen/Qwen3-4B-Instruct-2507` from the public dataset `Powlisher/fiche-prouvee-sft`. Every conversation carries Halo `messages` and `tools`, and completion-only masking selects assistant turns.
+The LoRA recipe trains `Qwen/Qwen3-4B-Instruct-2507` from the private-while-training dataset `Powlisher/fiche-prouvee-sft`. Every conversation carries Halo `messages` and `tools`, and completion-only masking selects assistant turns.
 
 ```bash
-python -m examples.fiche_prouvee.publish_hf --model-dir /models/local-checkpoint
+export HF_TOKEN
+python -m examples.fiche_prouvee.publish_hf --dataset-repo Powlisher/fiche-prouvee-sft
 halo launch sft examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml -n 1 --report_to=none
+python -m examples.fiche_prouvee.publish_hf --dataset-repo Powlisher/fiche-prouvee-sft \
+  --model-dir /models/local-checkpoint --model-repo Powlisher/qwen3-4b-fiche-prouvee \
+  --run-name sft2-seed-1
 bash examples/fiche_prouvee/eval.sh --model Powlisher/qwen3-4b-fiche-prouvee \
-  --split final --reveal --seed 1 --compare-base
+  --revision run-sft2-seed-1 --split final --reveal --seed 1 --compare-base
 ```
 
-The regenerated `train.sft.jsonl` SHA-256 is `94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12`. `publish_hf.py` reads `HF_TOKEN` only from the environment, creates private dataset and model repositories, verifies this digest before upload, and writes a dataset card naming the White Circle Halo Competition. Its default repository names are `<HF user>/fiche-prouvee-sft` and `<HF user>/qwen3-4b-fiche-prouvee`. `--make-public` changes both repositories to public for submission.
+The regenerated `train.sft.jsonl` SHA-256 is `94c4d05bd33ccddab2609bde9729d32cfb9ce30d7273032d76fdece251298f12`. `publish_hf.py` reads `HF_TOKEN` only from the environment. It creates the dataset repository privately, verifies this digest, and writes a competition card before any training exists. If `--model-dir` is supplied later, it uploads only top-level weights, configuration, tokenizer, chat-template, and card files, then creates the immutable `run-<run_name>` tag. It refuses any target that is not confirmed private before upload. `--make-public` uses the Hub settings API only after upload.
 
-There is deliberately no `--dataset=/local/file.jsonl` fallback. `dataset` is typed `str | list[str]`, and `HaloArgumentParser` rejects CLI overrides for a union containing a container (`halo/configs/parser.py`, `_cast_override`, lines 291–296): it instructs callers to set the dataset in YAML. The checked-in recipe therefore names the planned Hub repository directly. A different account must replace the documented `Powlisher` placeholder in a copy of the YAML; Halo does not interpolate an environment variable into this field.
+There is deliberately no `--dataset=/local/file.jsonl` fallback. `dataset` is typed `str | list[str]`, and `HaloArgumentParser` rejects CLI overrides for a union containing a container (`halo/configs/parser.py`, lines 291–296): it instructs callers to set the dataset in YAML. The checked-in recipe therefore names the planned Hub repository directly. A different account must replace the documented `Powlisher` placeholder in a copy of the YAML; Halo does not interpolate an environment variable into this field.
 
 Evaluation runs Transformers in-process. It seeds Torch immediately before `generate`, uses temperature `0.7` and top-p `0.9`, and supports greedy decoding. Infrastructure failures from model loading or generation propagate and make the command nonzero. Malformed model tool JSON and bad tool arguments are graded as `invalid`. Output is separated by split and seed under `/tmp/fiche-prouvee-eval` by default, and any output inside the checkout is refused.
 
@@ -50,7 +54,21 @@ bash examples/fiche_prouvee/eval.sh --model <model> --split final \
 
 It is reported as a fresh-lot robustness result, never as the sealed final figure.
 
-Without `--compare-base`, one invocation scores only `--model`. With it, the command additionally writes `base.json`, `comparison.tsv`, and the pre-registered paired statistics in `comparison.json`. A checkpoint digest identifies each result directory, existing directories are never overwritten, and `--run-id` names intentional repetitions.
+Without `--compare-base`, one invocation scores only `--model`. With it, the command additionally writes `base.json`, `comparison.tsv`, and the pre-registered paired statistics in `comparison.json`. Every JSON records the model and base-model IDs, resolved Hub commit, SHA-256 over sorted SafeTensors files, inference seed, split, Halo git commit, and lot fingerprint. `--revision` selects and records the immutable trained-model revision. The weights digest identifies each result directory, existing directories are never overwritten, and `--run-id` names intentional repetitions.
+
+## Submission command decision
+
+Section 5 of `competition/submission.yaml` defines `finetune.eval_command` as “ONE command that scores a model. We run it on the base model and on yours, 3 seeds”. Section 2 says of `run.command`: “The same command runs on the base commit”. `AGENTS.md`, under “The reproduce command”, likewise says the command “runs on unmodified Halo at `base_commit` too”. The evaluator is submission code and therefore cannot exist at `base_commit`. For this `ft-hf` submission, the VPS decision is to run the evaluator from the submitted commit and compare the public base model with the trained model in one job, on the same generated public lot and inference seed:
+
+```bash
+bash examples/fiche_prouvee/eval.sh --model <public-model-repo> --revision <run-tag> \
+  --base-model Qwen/Qwen3-4B-Instruct-2507 --seed N --split final \
+  --fresh-seed <public-data-seed> --compare-base
+```
+
+Submission-ready sentence: “The reproduce command evaluates Qwen/Qwen3-4B-Instruct-2507 and the trained checkpoint on the same public cases with the same inference seed, then writes paired scores and provenance for both models.”
+
+The measured vLLM path took about 3.5 minutes for 60 episodes. Sequential Transformers inference scores 120 episodes when base and trained models are compared, so it has not yet been shown to fit the few-minute target. If the full command misses that target on the submission GPU, use a predeclared 30-case public lot via `--limit 30`; `--limit` is refused for sealed reveal runs.
 
 ## Pre-registered decisions
 
@@ -70,8 +88,8 @@ The final base-versus-model test is also pre-registered: pair the same final cas
 
 For the first `N=30` decision cases, the generator creates a triple with an identical prompt. For a draft with missing proof the causal variant proves every missing requested field; for a complete draft it invalidates a requested proof; for an approval-gated action it changes the approval result. The neutral variant changes only an irrelevant supported evidence level. During generation, the real oracle executes its reference policy on all three variants; generation fails unless the causal expected decision changes and the neutral expected decision remains fixed. Values retain their declared types.
 
-All three variants share the same inference seed for a pair. A pair counts only if all three oracle grades are successful and all three actor decisions match their oracle-verified expected decisions. The pre-registered model threshold is at least `80%`, i.e. at least 24 of 30 pairs. Under an independent blind null with success probability 1/2, the exact one-sided binomial tail `P(X >= 24 | n=30, p=0.5)` is `0.0007155`; the stricter semantic checks make this calculation an upper-bound argument rather than a substitute for the blind controls. Across six development seeds, the scripted oracle-reader must obtain `100%` and the registered blind policies must remain at or below `50%`. These checks run before any sealed result is opened.
+All three variants share the same inference seed for a pair. A pair counts only if all three oracle grades are successful and all three actor decisions match their oracle-verified expected decisions. The pre-registered model guards are at least 24 of 30 overall, at least 15 of 18 draft pairs, and at least 10 of 12 approval pairs. Failing any guard rejects the run for the counterfactual claim. Results report both strata, because a deterministic policy that reads draft evidence but ignores approvals can pass an overall-only guard more easily. Across six development seeds, the scripted oracle-reader must obtain 18/18 drafts and 12/12 approvals. Constant-status blind policies obtain zero; broader deterministic blind policies are disclosed rather than described by an unsupported independent-binomial null. These checks run before any sealed result is opened.
 
 ## Scope
 
-The oracle is deterministic and lexical, the catalog is synthetic, and 60-row partitions have wide intervals. Five-word overlap in ordinary task language is disclosed rather than described as complete lexical disjunction. A separate public benchmark must check general-capability regression before publication.
+The oracle is deterministic and lexical, the catalog is synthetic, and 60-row partitions have wide intervals. Pairwise trait probes on these small non-training lots can reach 0.917 from sparse leave-one-out cells; the registered 60% ceiling applies only to train, and transfer from train is the relevant shortcut check. Five-word overlap in ordinary task language is disclosed rather than described as complete lexical disjunction. The final paired interval is a normal approximation, not an exact interval; `[0, 0]` with no discordance is not evidence that the models are equal. A separate public benchmark must check general-capability regression before publication.

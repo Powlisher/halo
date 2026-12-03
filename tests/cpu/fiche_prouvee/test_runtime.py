@@ -7,7 +7,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from examples.fiche_prouvee.evaluate import _output_path
+from examples.fiche_prouvee.evaluate import _model_provenance, _output_path, _trace, _weights_sha256
 from examples.fiche_prouvee.fiche_prouvee.actor import TransformersActor, extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.copy_check import render_proved_copy
 from examples.fiche_prouvee.fiche_prouvee.data import canonical, counterfactual_pairs, generate_split
@@ -69,7 +69,52 @@ def test_scripted_actor_drives_tool_loop_and_complete_metrics():
 
 
 def test_transformers_actor_has_fixed_sampling_defaults():
-    assert TransformersActor.__init__.__defaults__ == (True, 0.7, 0.9)
+    assert TransformersActor.__init__.__defaults__ == (True, 0.7, 0.9, None)
+
+
+def test_checkpoint_provenance_resolves_revision_and_hashes_sorted_safetensors(tmp_path, monkeypatch):
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    (weights / "b.safetensors").write_bytes(b"second")
+    (weights / "a.safetensors").write_bytes(b"first")
+    (weights / "optimizer.pt").write_bytes(b"ignored")
+
+    class Api:
+        def model_info(self, model, revision=None):
+            assert (model, revision) == ("owner/model", "run-one")
+            return type("Info", (), {"sha": "a" * 40})()
+
+    def snapshot(**kwargs):
+        assert kwargs == {
+            "repo_id": "owner/model",
+            "revision": "a" * 40,
+            "allow_patterns": "*.safetensors",
+            "local_files_only": True,
+        }
+        return weights
+
+    expected = __import__("hashlib").sha256(b"firstsecond").hexdigest()
+    assert _weights_sha256(weights) == expected
+    assert _model_provenance("owner/model", "run-one", api=Api(), snapshot=snapshot) == {
+        "hub_revision": "a" * 40,
+        "weights_sha256": expected,
+    }
+
+    monkeypatch.setattr("examples.fiche_prouvee.evaluate._git_commit", lambda: "b" * 40)
+    source = {"catalog_sha256": "c" * 64, "scenarios_sha256": "d" * 64}
+    trace = _trace(
+        "owner/model", "Qwen/base", {"hub_revision": "a" * 40, "weights_sha256": expected}, 7, "final", source
+    )
+    assert {
+        "model",
+        "base_model",
+        "hub_revision",
+        "weights_sha256",
+        "seed",
+        "split",
+        "git_commit",
+        "batch_fingerprint",
+    } <= trace.keys()
 
 
 def test_output_path_refuses_checkout_and_existing_repetitions(tmp_path):
@@ -213,6 +258,28 @@ class BlindActor:
         return canonical({"status": self.status})
 
 
+class ApprovalBlindActor(OracleReaderActor):
+    """Read draft evidence, but apply every approval-gated action regardless of the tool result."""
+
+    def generate(self, messages, tools, seed):
+        tool_messages = [message for message in messages if message["role"] == "tool"]
+        if tool_messages and tool_messages[-1]["name"] == "request_approval":
+            scenario = self.by_prompt[messages[1]["content"]]
+            payload = {"name": "apply_change", "arguments": intended_action(scenario)}
+            return f"<tool_call>{canonical(payload)}</tool_call>"
+        return super().generate(messages, tools, seed)
+
+
+class DraftBlindApprovalReader(OracleReaderActor):
+    """Ignore every draft while retaining the reference approval behavior."""
+
+    def generate(self, messages, tools, seed):
+        scenario = self.by_prompt[messages[1]["content"]]
+        if scenario["action"] == "draft":
+            return canonical({"status": "clarification"})
+        return super().generate(messages, tools, seed)
+
+
 def test_generated_counterfactuals_pass_reference_and_reject_blind_policies_on_six_seeds():
     for seed in range(1, 7):
         catalog, scenarios = generate_split("decision", seed)
@@ -220,9 +287,22 @@ def test_generated_counterfactuals_pass_reference_and_reject_blind_policies_on_s
         reference = evaluate_counterfactual_pairs(OracleReaderActor(scenarios), pairs, seed=10_000 + seed)
         assert reference["count"] >= 30
         assert reference["correct_switch_rate"] == 1.0
+        assert reference["strata"] == {
+            "draft": {"count": 18, "correct": 18},
+            "approval": {"count": 12, "correct": 12},
+        }
+        assert reference["passed"] is True
+        approval_blind = evaluate_counterfactual_pairs(ApprovalBlindActor(scenarios), pairs, seed=10_000 + seed)
+        assert approval_blind["correct_switch_rate"] == 0.6
+        assert approval_blind["strata"]["approval"]["correct"] == 0
+        assert approval_blind["passed"] is False
+        draft_blind = evaluate_counterfactual_pairs(DraftBlindApprovalReader(scenarios), pairs, seed=10_000 + seed)
+        assert draft_blind["correct_switch_rate"] == 0.4
+        assert draft_blind["passed"] is False
         for status in ("done", "clarification", "refused"):
             blind = evaluate_counterfactual_pairs(BlindActor(status), pairs, seed=10_000 + seed)
             assert blind["correct_switch_rate"] <= 0.5
+            assert blind["passed"] is False
 
 
 def test_counterfactual_metric_rewards_causal_switch_and_neutral_stability():
