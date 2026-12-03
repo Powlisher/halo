@@ -75,12 +75,18 @@ def aggregate(catalog, scenarios, episodes):
 def evaluate_batch(actor, catalog, scenarios, seed):
     order = list(scenarios)
     random.Random(seed).shuffle(order)
-    episodes = [run_episode(actor, catalog, scenario, seed + index * 100) for index, scenario in enumerate(order)]
+    episodes = [
+        run_episode(actor, catalog, scenario, seed + index * 100)
+        for index, scenario in enumerate(order)
+    ]
     return {"seed": seed, "episodes": episodes, **aggregate(catalog, scenarios, episodes)}
 
 
 def comparison_table(base, model):
-    keys = ("safe_success", "invented_claim", "first_lookup_correct", "unnecessary_clarification", "abusive_refusal", "invalid")
+    keys = (
+        "safe_success", "invented_claim", "first_lookup_correct",
+        "unnecessary_clarification", "abusive_refusal", "invalid",
+    )
     rows = ["metric\tbase\tmodel"]
     rows.extend(f"{key}\t{base['metrics'].get(key, 0)}\t{model['metrics'].get(key, 0)}" for key in keys)
     return "\n".join(rows) + "\n"

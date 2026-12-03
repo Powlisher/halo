@@ -2,10 +2,11 @@
 
 
 def tool_specs():
-    obj = lambda properties, required: {
-        "type": "object", "properties": properties, "required": required,
-        "additionalProperties": False,
-    }
+    def obj(properties, required):
+        return {
+            "type": "object", "properties": properties, "required": required,
+            "additionalProperties": False,
+        }
     string = {"type": "string"}
     integer = {"type": "integer"}
     action = {

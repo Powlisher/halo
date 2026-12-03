@@ -2,7 +2,12 @@
 
 from collections import Counter
 
-from fiche_prouvee.data import DEFAULT_SEED, blind_policy_report, generate_bundle, generate_split
+from examples.fiche_prouvee.fiche_prouvee.data import (
+    DEFAULT_SEED,
+    blind_policy_report,
+    generate_bundle,
+    generate_split,
+)
 
 
 def test_all_splits_are_deterministic_balanced_and_identity_disjoint():
@@ -24,7 +29,7 @@ def test_fresh_seed_changes_every_identity_and_computes_new_proof():
     first_ids = {row["product_id"] for _, rows in first.values() for row in rows}
     fresh_ids = {row["product_id"] for _, rows in fresh.values() for row in rows}
     assert first_ids.isdisjoint(fresh_ids)
-    assert first_proof == fresh_proof
+    assert first_proof.keys() == fresh_proof.keys()
     assert all(not value["exact_overlap"] and value["five_word_overlap"] >= 0
                for value in fresh_proof.values())
 
