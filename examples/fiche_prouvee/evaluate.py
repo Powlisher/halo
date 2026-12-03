@@ -1,8 +1,10 @@
 """Command-line entry point for native Fiche Prouvée evaluation."""
 
 import argparse
+import datetime
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -23,6 +25,7 @@ from .fiche_prouvee.evaluation import comparison_table, evaluate_batch, evaluate
 ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = ROOT / "human-docs/fiche-prouvee-protocol.md"
 GENERATOR = Path(__file__).resolve().parent / "fiche_prouvee/data.py"
+REVISION_FILE = ROOT / ".halo-submission-revision"
 
 
 def _load_data(args):
@@ -71,7 +74,9 @@ def _weights_sha256(directory):
         raise FileNotFoundError(f"no .safetensors weights found under {directory}")
     digest = hashlib.sha256()
     for path in files:
-        digest.update(path.read_bytes())
+        with path.open("rb") as stream:
+            while block := stream.read(1024 * 1024):
+                digest.update(block)
     return digest.hexdigest()
 
 
@@ -88,13 +93,28 @@ def _model_provenance(model, revision=None, api=None, snapshot=None):
     return {"hub_revision": resolved, "weights_sha256": _weights_sha256(directory)}
 
 
-def _git_commit():
-    return subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True
-    ).stdout.strip()
+def _submission_revision(environ=None, revision_file=REVISION_FILE):
+    environ = os.environ if environ is None else environ
+    revision = environ.get("HALO_SUBMISSION_REVISION")
+    if revision:
+        return revision.strip()
+    revision_file = Path(revision_file)
+    if revision_file.is_file():
+        revision = revision_file.read_text().strip()
+        if revision:
+            return revision
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True
+        ).stdout.strip()
+    except (FileNotFoundError, subprocess.CalledProcessError) as error:
+        raise RuntimeError(
+            "submission revision unavailable: set HALO_SUBMISSION_REVISION, provide "
+            f"{revision_file}, or run from a Git checkout"
+        ) from error
 
 
-def _trace(model, base_model, provenance, seed, split, data_source):
+def _trace(model, base_model, provenance, seed, split, data_source, submission_revision):
     fingerprint = hashlib.sha256(
         canonical(
             {
@@ -109,15 +129,22 @@ def _trace(model, base_model, provenance, seed, split, data_source):
         **provenance,
         "seed": seed,
         "split": split,
-        "git_commit": _git_commit(),
+        "git_commit": submission_revision,
         "batch_fingerprint": fingerprint,
     }
 
 
+def _automatic_run_id(split, seed, model, checkpoint_hash):
+    parameters = canonical({"split": split, "seed": seed, "model": model, "checkpoint_hash": checkpoint_hash}).encode()
+    short_hash = hashlib.sha256(parameters).hexdigest()[:8]
+    timestamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    return f"{timestamp}-{short_hash}"
+
+
 def _output_path(output, split, seed, model, run_id=None, checkpoint_hash=None):
     model_tag = (checkpoint_hash or hashlib.sha256(model.encode()).hexdigest())[:12]
-    run_tag = run_id or model_tag
-    path = Path(output).resolve() / f"{split}-seed-{seed}-{run_tag}"
+    run_tag = run_id or _automatic_run_id(split, seed, model, model_tag)
+    path = Path(output).resolve() / f"{split}-seed-{seed}-{model_tag}" / run_tag
     if path == ROOT or ROOT in path.parents:
         raise ValueError("evaluation output must be outside the repository checkout")
     if path.exists():
@@ -150,6 +177,7 @@ def main():
     parser.add_argument("--run-id", help="Distinct label for a repeated run; existing output is never overwritten")
     parser.add_argument("--limit", type=int, help="Evaluate only the first N public replay cases")
     args = parser.parse_args()
+    submission_revision = _submission_revision()
     catalog, scenarios, data_source = _load_data(args)
     if args.limit is not None:
         if args.limit <= 0 or args.reveal:
@@ -158,7 +186,6 @@ def main():
         scenarios_text = "".join(canonical(row) + "\n" for row in scenarios)
         data_source["scenarios_sha256"] = hashlib.sha256(scenarios_text.encode()).hexdigest()
         data_source["limit"] = args.limit
-    model_actor = TransformersActor(args.model, sampled=not args.greedy, revision=args.revision)
     model_provenance = _model_provenance(args.model, args.revision)
     output = _output_path(
         args.output,
@@ -168,9 +195,23 @@ def main():
         args.run_id,
         model_provenance["weights_sha256"],
     )
+    base_provenance = None
+    if args.compare_base:
+        base_provenance = _model_provenance(args.base_model, args.base_revision)
+    model_actor = TransformersActor(args.model, sampled=not args.greedy, revision=model_provenance["hub_revision"])
     model_result = evaluate_batch(model_actor, catalog, scenarios, args.seed)
     model_result["data_source"] = data_source
-    model_result.update(_trace(args.model, args.base_model, model_provenance, args.seed, args.split, data_source))
+    model_result.update(
+        _trace(
+            args.model,
+            args.base_model,
+            model_provenance,
+            args.seed,
+            args.split,
+            data_source,
+            submission_revision,
+        )
+    )
     if args.split == "decision":
         model_result["counterfactual"] = evaluate_counterfactual_pairs(
             model_actor, counterfactual_pairs(catalog, scenarios), args.seed
@@ -178,12 +219,21 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     (output / "model.json").write_text(canonical(model_result) + "\n")
     if args.compare_base:
-        base_actor = TransformersActor(args.base_model, sampled=not args.greedy, revision=args.base_revision)
-        base_provenance = _model_provenance(args.base_model, args.base_revision)
+        base_actor = TransformersActor(
+            args.base_model, sampled=not args.greedy, revision=base_provenance["hub_revision"]
+        )
         base_result = evaluate_batch(base_actor, catalog, scenarios, args.seed)
         base_result["data_source"] = data_source
         base_result.update(
-            _trace(args.base_model, args.base_model, base_provenance, args.seed, args.split, data_source)
+            _trace(
+                args.base_model,
+                args.base_model,
+                base_provenance,
+                args.seed,
+                args.split,
+                data_source,
+                submission_revision,
+            )
         )
         if args.split == "decision":
             base_result["counterfactual"] = evaluate_counterfactual_pairs(
@@ -192,7 +242,17 @@ def main():
         (output / "base.json").write_text(canonical(base_result) + "\n")
         (output / "comparison.tsv").write_text(comparison_table(base_result, model_result))
         comparison = final_comparison(base_result, model_result)
-        comparison.update(_trace(args.model, args.base_model, model_provenance, args.seed, args.split, data_source))
+        comparison.update(
+            _trace(
+                args.model,
+                args.base_model,
+                model_provenance,
+                args.seed,
+                args.split,
+                data_source,
+                submission_revision,
+            )
+        )
         comparison["base_hub_revision"] = base_provenance["hub_revision"]
         comparison["base_weights_sha256"] = base_provenance["weights_sha256"]
         (output / "comparison.json").write_text(canonical(comparison) + "\n")

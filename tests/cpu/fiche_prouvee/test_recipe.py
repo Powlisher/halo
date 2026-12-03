@@ -66,7 +66,11 @@ def test_modal_host_scopes_seeds_to_reveal_and_persists_outputs():
     assert 'os.environ["HALO_SEALED_SEEDS_JSON"]' in reveal
     assert 'dir="/dev/shm"' in reveal
     assert 'HALO_EVAL_OUTPUT": f"{OUTPUT_MOUNT}/eval"' in source
-    assert "_require_saved_model(output_dir)" in source
+    assert "_require_saved_model(adapter_dir, adapter=True)" in source
+    assert "_require_saved_model(merged_dir)" in source
+    assert '"merge-peft-adapters"' in source
+    assert '"bfloat16"' in source
+    assert '"2GB"' in source
 
 
 def test_modal_host_imports_without_huggingface_hub_and_declares_exact_secrets(monkeypatch):
@@ -88,6 +92,9 @@ def test_modal_host_imports_without_huggingface_hub_and_declares_exact_secrets(m
             return self
 
         def add_local_dir(self, *args, **kwargs):
+            return self
+
+        def env(self, *args, **kwargs):
             return self
 
         def imports(self):
