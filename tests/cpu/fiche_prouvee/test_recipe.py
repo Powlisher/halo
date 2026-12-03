@@ -153,6 +153,7 @@ def test_modal_host_imports_without_huggingface_hub_and_declares_exact_secrets(m
         "evaluate_full": ["huggingface-secret"],
         "merge_and_publish": ["huggingface-secret"],
         "aggregate": [],
+        "general_regression": [],
     }
 
 

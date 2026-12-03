@@ -41,6 +41,7 @@ TRAINING_DATASET_PATH = Path("/tmp/fiche-prouvee-train.sft.jsonl")
 COMMIT_ATTEMPTS = 3
 PAID_EVALUATION_TIMEOUT_SECONDS = int(2.50 / 4.29 * 3_600)
 PAID_EVALUATION_STARTUP_TIMEOUT_SECONDS = 60
+GENERAL_REGRESSION_TIMEOUT_SECONDS = 775
 
 
 def _commit_outputs(context, *, attempts=COMMIT_ATTEMPTS, delay=1):
@@ -87,6 +88,7 @@ def _run_evaluation(
     offset=0,
     smoke=False,
     counterfactual_limit=None,
+    prompt_profile="default",
 ):
     command = [
         "bash",
@@ -110,6 +112,8 @@ def _run_evaluation(
         command.append("--smoke")
     if counterfactual_limit is not None:
         command.extend(("--counterfactual-limit", str(counterfactual_limit)))
+    if prompt_profile != "default":
+        command.extend(("--prompt-profile", prompt_profile))
     command.extend(data_arguments)
     environment = {**os.environ, "HALO_EVAL_OUTPUT": f"{OUTPUT_MOUNT}/eval"}
     process = subprocess.Popen(command, cwd="/workspace", env=environment)
@@ -338,6 +342,43 @@ def aggregate(model_json, base_json, output_dir):
     outputs.commit()
 
 
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=GENERAL_REGRESSION_TIMEOUT_SECONDS,
+    startup_timeout=60,
+    scaledown_window=2,
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def general_regression(model, model_revision, base_model, base_revision, output_path):
+    """Run the pinned 500-row public MMLU comparison without a Hub token."""
+    output = Path(output_path).resolve()
+    mount = Path(OUTPUT_MOUNT).resolve()
+    if mount not in output.parents:
+        raise ValueError("general-regression output must be inside the outputs Volume")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "examples.fiche_prouvee.mmlu_eval",
+            "--model",
+            model,
+            "--model-revision",
+            model_revision,
+            "--base-model",
+            base_model,
+            "--base-revision",
+            base_revision,
+            "--output",
+            str(output),
+        ],
+        cwd="/workspace",
+        check=True,
+    )
+    _commit_outputs("general regression")
+
+
 @app.function(image=image, gpu="H100", timeout=600, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
 def evaluate(
     model,
@@ -350,6 +391,7 @@ def evaluate(
     offset=0,
     smoke: bool = False,
     counterfactual_limit=None,
+    prompt_profile="default",
 ):
     """Evaluate a public fresh lot; this function has no access to sealed seeds."""
     _run_evaluation(
@@ -363,6 +405,7 @@ def evaluate(
         offset=offset,
         smoke=smoke,
         counterfactual_limit=counterfactual_limit,
+        prompt_profile=prompt_profile,
     )
 
 
@@ -386,11 +429,12 @@ def evaluate_full(
     limit=None,
     offset=0,
     counterfactual_limit=None,
+    prompt_profile="default",
 ):
     """Run a full public lot within the hard USD-derived server timeout."""
     seconds_per_episode = float(seconds_per_episode)
     episodes = int(limit) if limit is not None else 60
-    if split == "decision":
+    if split in {"decision", "final"}:
         pairs = 30 if counterfactual_limit is None else int(counterfactual_limit)
         episodes += 3 * pairs
     projected = episodes * seconds_per_episode
@@ -406,4 +450,5 @@ def evaluate_full(
         limit=limit,
         offset=offset,
         counterfactual_limit=counterfactual_limit,
+        prompt_profile=prompt_profile,
     )

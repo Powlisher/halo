@@ -177,7 +177,7 @@ def _submission_revision(environ=None, revision_file=REVISION_FILE):
         ) from error
 
 
-def _trace(model, base_model, provenance, seed, split, data_source, submission_revision):
+def _trace(model, base_model, provenance, seed, split, data_source, submission_revision, prompt_profile="default"):
     fingerprint = hashlib.sha256(
         canonical(
             {
@@ -194,6 +194,7 @@ def _trace(model, base_model, provenance, seed, split, data_source, submission_r
         "split": split,
         "git_commit": submission_revision,
         "batch_fingerprint": fingerprint,
+        "prompt_profile": prompt_profile,
     }
 
 
@@ -237,6 +238,7 @@ def main():
         default=str(Path(__file__).resolve().with_name("sealed-commitments.json")),
     )
     parser.add_argument("--greedy", action="store_true")
+    parser.add_argument("--prompt-profile", choices=("default", "guided"), default="default")
     parser.add_argument("--run-id", help="Distinct label for a repeated run; existing output is never overwritten")
     parser.add_argument("--limit", type=int, help="Evaluate only the first N public replay cases")
     parser.add_argument("--offset", type=int, default=0, help="Skip the first N public replay cases")
@@ -252,7 +254,7 @@ def main():
     submission_revision = _submission_revision()
     catalog, scenarios, data_source = _load_data(args)
     pairs = None
-    if args.split == "decision" and not args.smoke:
+    if args.split in {"decision", "final"} and not args.smoke:
         pairs = counterfactual_pairs(catalog, scenarios)
         if args.counterfactual_limit is not None:
             pairs = pairs[: args.counterfactual_limit]
@@ -297,6 +299,7 @@ def main():
         args.split,
         data_source,
         submission_revision,
+        args.prompt_profile,
     )
     partial_result = {"data_source": data_source, **trace}
 
@@ -309,10 +312,17 @@ def main():
             "main",
         )
 
-    model_result = evaluate_batch(model_actor, catalog, scenarios, args.seed, on_progress=save_main_progress)
+    model_result = evaluate_batch(
+        model_actor,
+        catalog,
+        scenarios,
+        args.seed,
+        on_progress=save_main_progress,
+        prompt_profile=args.prompt_profile,
+    )
     model_result["data_source"] = data_source
     model_result.update(trace)
-    if args.split == "decision" and not args.smoke:
+    if args.split in {"decision", "final"} and not args.smoke:
 
         def save_counterfactual_progress(result):
             partial_result["counterfactual"] = result
@@ -325,7 +335,11 @@ def main():
             )
 
         model_result["counterfactual"] = evaluate_counterfactual_pairs(
-            model_actor, pairs, args.seed, on_progress=save_counterfactual_progress
+            model_actor,
+            pairs,
+            args.seed,
+            on_progress=save_counterfactual_progress,
+            prompt_profile=args.prompt_profile,
         )
     episode_count = len(model_result["episodes"])
     if "counterfactual" in model_result:
@@ -342,7 +356,7 @@ def main():
         )
         base_load_seconds = time.monotonic() - base_load_started
         base_started = time.monotonic()
-        base_result = evaluate_batch(base_actor, catalog, scenarios, args.seed)
+        base_result = evaluate_batch(base_actor, catalog, scenarios, args.seed, prompt_profile=args.prompt_profile)
         base_result["data_source"] = data_source
         base_result.update(
             _trace(
@@ -353,10 +367,13 @@ def main():
                 args.split,
                 data_source,
                 submission_revision,
+                args.prompt_profile,
             )
         )
-        if args.split == "decision" and not args.smoke:
-            base_result["counterfactual"] = evaluate_counterfactual_pairs(base_actor, pairs, args.seed)
+        if args.split in {"decision", "final"} and not args.smoke:
+            base_result["counterfactual"] = evaluate_counterfactual_pairs(
+                base_actor, pairs, args.seed, prompt_profile=args.prompt_profile
+            )
         base_episodes = len(base_result["episodes"])
         if "counterfactual" in base_result:
             base_episodes += 3 * base_result["counterfactual"]["count"]
@@ -377,6 +394,7 @@ def main():
                 args.split,
                 data_source,
                 submission_revision,
+                args.prompt_profile,
             )
         )
         comparison["base_hub_revision"] = base_provenance["hub_revision"]

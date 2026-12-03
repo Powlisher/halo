@@ -15,6 +15,7 @@ from examples.fiche_prouvee.fiche_prouvee.data import (
     _demonstration,
     _sealed_seeds,
     generate_split,
+    guided_system_prompt,
     main,
 )
 from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
@@ -172,6 +173,13 @@ def test_evaluation_reveal_verifies_commitment_before_generation(tmp_path, monke
     }
     assert all(not row["exact_overlap"] and not row["near_duplicate_count"] for row in source["disjunction"].values())
     assert {"generator_sha256", "protocol_sha256", "commitments_sha256"} <= source.keys()
+    generated.clear()
+    args.split = "final"
+    final_catalog, final_scenarios, final_source = _load_data(args)
+    assert len(final_catalog["products"]) == len(final_scenarios) == 60
+    assert "final" in generated and "decision" not in generated
+    assert {row["split"] for row in final_scenarios} == {"final"}
+    assert "final:decision" in final_source["disjunction"]
     secrets["decision"]["seed"] += 1
     secret.write_text(json.dumps(secrets))
     with pytest.raises(ValueError, match="commitment mismatch"):
@@ -196,6 +204,18 @@ def test_fresh_seed_replay_is_explicitly_distinct_from_sealed_replay():
         "public_seed": 303,
     }
     assert {"catalog_sha256", "scenarios_sha256", "generator_sha256", "protocol_sha256"} <= source.keys()
+
+
+def test_guided_profile_uses_one_train_example_disjoint_from_every_evaluation_split():
+    train_catalog, train_scenarios = generate_split("train", count=1)
+    example = _demonstration(train_catalog, train_scenarios[0])
+    prompt = guided_system_prompt()
+    assert prompt.count("Here is one complete worked example") == 1
+    assert json.dumps(example["messages"], sort_keys=True, separators=(",", ":")) in prompt
+    for split in ("validation", "decision", "final"):
+        _, scenarios = generate_split(split)
+        assert example["scenario_id"] not in {row["id"] for row in scenarios}
+        assert example["messages"][1]["content"] not in {row["prompt"] for row in scenarios}
 
 
 def test_sft_rows_are_halo_messages_and_tools_and_recipe_selects_them():

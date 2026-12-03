@@ -31,7 +31,7 @@ seed_secret = modal.Secret.from_name("fiche-prouvee-seeds")
     secrets=[hf_secret, seed_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )
-def reveal(model, seed, split, revision=None, compare_base: bool = False):
+def reveal(model, seed, split, revision=None, compare_base: bool = False, prompt_profile="default"):
     """Evaluate one model on a sealed lot; base comparison is an explicit opt-in."""
     payload = os.environ["HALO_SEALED_SEEDS_JSON"]
     json.loads(payload)
@@ -47,4 +47,5 @@ def reveal(model, seed, split, revision=None, compare_base: bool = False):
             split,
             ("--reveal", "--sealed-seeds", str(seed_file)),
             compare_base=compare_base,
+            prompt_profile=prompt_profile,
         )

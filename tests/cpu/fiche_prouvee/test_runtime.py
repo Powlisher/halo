@@ -10,6 +10,7 @@ torch = pytest.importorskip("torch")
 
 from examples.fiche_prouvee import evaluate
 from examples.fiche_prouvee.aggregate import aggregate as aggregate_files
+from examples.fiche_prouvee.aggregate import aggregate_final
 from examples.fiche_prouvee.diagnose import CATEGORIES, classify_episode, diagnose
 from examples.fiche_prouvee.evaluate import (
     _model_provenance,
@@ -235,8 +236,9 @@ def test_interrupted_evaluation_leaves_partial_json_and_progress(tmp_path, monke
         def __init__(self, *args, **kwargs):
             del args, kwargs
 
-    def interrupt(actor, catalog, scenarios, seed, on_progress):
+    def interrupt(actor, catalog, scenarios, seed, on_progress, prompt_profile):
         del actor, catalog, scenarios
+        assert prompt_profile == "default"
         on_progress({"seed": seed, "episodes": [{"scenario_id": "one"}], "metrics": {"total": 1}})
         raise KeyboardInterrupt
 
@@ -493,6 +495,74 @@ def test_aggregate_reads_completed_persisted_schema_and_rejects_partial(tmp_path
     model.write_text(json.dumps(partial))
     with pytest.raises(ValueError, match="partial"):
         aggregate_files(model, base, tmp_path / "second")
+
+
+def _final_result(seed, model, successes):
+    originals = [
+        {
+            "scenario_id": f"case-{index}",
+            "grade": {"success": index < successes},
+        }
+        for index in range(60)
+    ]
+    variants = {}
+    for variant in ("original", "changed", "neutral"):
+        variants[variant] = [
+            {
+                "counterfactual_pair_id": f"pair-{index}",
+                "counterfactual_variant": variant,
+                "expected_decision": "apply" if variant == "changed" else "withhold",
+                "decision": "apply" if variant == "changed" else "withhold",
+                "stratum": "draft" if index < 18 else "approval",
+            }
+            for index in range(30)
+        ]
+    return {
+        "model": model,
+        "hub_revision": f"{model}-revision",
+        "weights_sha256": f"{model}-weights",
+        "seed": seed,
+        "split": "final",
+        "batch_fingerprint": "batch",
+        "git_commit": "commit",
+        "prompt_profile": "default",
+        "partial": False,
+        "episode_results": originals,
+        "metrics": {"safe_success": successes},
+        "strata": {"draft:0": {"total": 36, "safe_success": successes}},
+        "counterfactual": {"count": 30, "episodes": variants},
+        "data_source": {
+            "mode": "sealed",
+            "generator_sha256": "generator",
+            "protocol_sha256": "protocol",
+            "commitments_sha256": "commitments",
+            "catalog_sha256": "catalog",
+            "scenarios_sha256": "scenarios",
+        },
+    }
+
+
+def test_final_aggregation_writes_summary_and_markdown_and_rejects_mixed_provenance(tmp_path):
+    model_paths = []
+    base_paths = []
+    for seed in (1, 2, 3):
+        model_path = tmp_path / f"model-{seed}.json"
+        base_path = tmp_path / f"base-{seed}.json"
+        model_path.write_text(json.dumps(_final_result(seed, "model", 50 + seed)))
+        base_path.write_text(json.dumps(_final_result(seed, "base", seed)))
+        model_paths.append(model_path)
+        base_paths.append(base_path)
+    output = tmp_path / "final-output"
+    summary = aggregate_final(model_paths, base_paths, output)
+    assert set(summary["seeds"]) == {"1", "2", "3"}
+    assert summary["aggregate"]["model"]["safe_success"]["mean"] == 52
+    assert (output / "final_summary.json").is_file()
+    assert "| Seed |" in (output / "final_table.md").read_text()
+    changed = json.loads(model_paths[2].read_text())
+    changed["git_commit"] = "other"
+    model_paths[2].write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="provenance"):
+        aggregate_final(model_paths, base_paths, tmp_path / "mixed-output")
 
 
 def test_diagnostic_classifies_model_failures_with_short_excerpts(tmp_path):
