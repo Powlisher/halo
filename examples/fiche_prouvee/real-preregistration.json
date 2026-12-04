@@ -4,7 +4,7 @@
     "constrained_base": "base model with the same guided system prompt as guided_base, generated through XGrammar compiled against the true tokenizer vocabulary and exact strict Pydantic argument schemas; calls use native Qwen tool framing and name-before-arguments order, while terminal status is bare JSON; no candidate, rule, adapter output, episode value, or label is provided",
     "constrained_module_sha256": "4ec8cdbeadf4e71250621720498f189347efbc9372e58a6aa945066932b3ddc3",
     "constraint_dependency": "xgrammar==0.2.9; compatible with locked torch>=2.11,<2.12 and transformers>=5.24.1,<5.25",
-    "fairness_test": "production compiler with the true pinned Qwen tokenizer accepts token by token every successful base-guided output from the P2D development pilot and every deterministic-rule assistant turn on the 20 development pages, and rejects an out-of-schema output",
+    "fairness_test": "production compiler with the true pinned Qwen tokenizer accepts token by token all 1674 assistant turns regenerated from the 540 public deterministic SFT conversations in native framing, every deterministic-rule assistant turn on the 20 development pages, and every successful base-guided output from the P2D development pilot; it rejects out-of-schema outputs with arguments before name and with a bare JSON tool call",
     "guided_base": "base model with the frozen development-only guided system prompt and no rule, adapter output, or label",
     "guided_prompt_sha256": "e25e18e19ca33884e0073260410a94ff5aab8f7b6a513ff45ab97fedf4adcec2",
     "principal": "constrained_base", "rule": "deterministic evidence reader"
