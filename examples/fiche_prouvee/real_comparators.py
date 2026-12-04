@@ -40,12 +40,17 @@ def public_schema(tools):
         name = tool["function"]["name"]
         if name not in MODELS:
             raise ValueError(f"tool has no effective argument model: {name}")
+        arguments = _inline_schema(MODELS[name].model_json_schema(by_alias=True))
+        public_properties = tool["function"]["parameters"]["properties"]
+        arguments["properties"] = {
+            key: arguments["properties"][key] for key in public_properties
+        }
         calls.append(
             {
                 "type": "object",
                 "properties": {
                     "name": {"const": name},
-                    "arguments": _inline_schema(MODELS[name].model_json_schema(by_alias=True)),
+                    "arguments": arguments,
                 },
                 "required": ["name", "arguments"],
                 "additionalProperties": False,
@@ -55,10 +60,22 @@ def public_schema(tools):
 
 
 def build_compiled_grammar(tokenizer, tools):
-    """Compile the production grammar against the complete tokenizer vocabulary."""
+    """Compile native-framed calls and bare terminal JSON against the full vocabulary."""
     tokenizer_info = xgr.TokenizerInfo.from_huggingface(tokenizer, vocab_size=len(tokenizer))
     compiler = xgr.GrammarCompiler(tokenizer_info, max_threads=8)
-    return compiler.compile_json_schema(public_schema(tools), any_whitespace=True, strict_mode=True, any_order=True)
+    schemas = public_schema(tools)["anyOf"]
+    terminal = xgr.Grammar.from_json_schema(
+        schemas[0], any_whitespace=True, strict_mode=True, any_order=False
+    )
+    framed_calls = [
+        xgr.Grammar.concat(
+            xgr.Grammar.from_regex(r"<tool_call>\n"),
+            xgr.Grammar.from_json_schema(schema, any_whitespace=True, strict_mode=True, any_order=False),
+            xgr.Grammar.from_regex(r"\n</tool_call>"),
+        )
+        for schema in schemas[1:]
+    ]
+    return compiler.compile_grammar(xgr.Grammar.union(terminal, *framed_calls))
 
 
 class SchemaTokenLogitsProcessor(LogitsProcessor):
@@ -110,8 +127,6 @@ def validate_public_output(text):
 
 def accepts_public_output(text, tokenizer, tools, compiled_grammar=None):
     """Return whether production grammar accepts a complete public output."""
-    if text.startswith("<tool_call>") and text.endswith("</tool_call>"):
-        text = text[len("<tool_call>") : -len("</tool_call>")]
     grammar = compiled_grammar or build_compiled_grammar(tokenizer, tools)
     matcher = xgr.GrammarMatcher(grammar, terminate_without_stop_token=True)
     for token_id in tokenizer.encode(text, add_special_tokens=False):
@@ -120,7 +135,7 @@ def accepts_public_output(text, tokenizer, tools, compiled_grammar=None):
     if not matcher.is_terminated():
         return False
     try:
-        return validate_public_output(_public_text(json.loads(text)))
+        return validate_public_output(text)
     except (TypeError, ValueError):
         return False
 
@@ -154,8 +169,4 @@ class TransformersConstrainedActor:
         generated = output[0, prompt_length:]
         self.last_generation_tokens = len(generated)
         text = self.tokenizer.decode(generated, skip_special_tokens=True, clean_up_tokenization_spaces=False)
-        try:
-            payload = json.loads(text)
-        except json.JSONDecodeError:
-            return text
-        return _public_text(payload)
+        return text

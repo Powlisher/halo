@@ -12,7 +12,8 @@ from .real_copy_check import render_real_copy, run_real_episode
 
 
 def _tool(name, arguments):
-    return f"<tool_call>{canonical({'name': name, 'arguments': arguments})}</tool_call>"
+    payload = json.dumps({"name": name, "arguments": arguments}, separators=(",", ":"), ensure_ascii=False)
+    return f"<tool_call>\n{payload}\n</tool_call>"
 
 
 class RuleActor:
