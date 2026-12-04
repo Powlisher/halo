@@ -291,5 +291,40 @@ def test_hf_submission_api_has_no_name_and_uses_unique_bucket_directory(monkeypa
     assert "python3 -m nltk.downloader punkt" in command
 
 
+def test_hf_submission_reuses_resume_run_directory(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(hf_jobs_host, "upload_archive", lambda api, content: "archive-revision")
+    monkeypatch.setattr(hf_jobs_host, "HfApi", lambda token: object())
+    monkeypatch.setattr(
+        hf_jobs_host,
+        "run_job",
+        lambda **kwargs: captured.update(kwargs) or SimpleNamespace(id="job", url="url"),
+    )
+    resume_run_id = "127ad954be55-012345abcdef"
+    _, run_id = hf_jobs_host.submit_job("a" * 40, b"archive", "secret", resume_run_id)
+    assert run_id == resume_run_id
+    assert f"--output-dir /outputs/general-guard/{resume_run_id}" in captured["command"][2]
+
+
+@pytest.mark.parametrize(
+    "run_id",
+    ["", "127ad954be55", "127AD954BE55-012345ABCDEF", "127ad954be55-012345abcdeg", "../0123456789ab"],
+)
+def test_hf_submission_refuses_invalid_resume_run_id_before_upload(monkeypatch, run_id):
+    monkeypatch.setattr(
+        hf_jobs_host,
+        "upload_archive",
+        lambda *args, **kwargs: pytest.fail("invalid run ID reached archive upload"),
+    )
+    with pytest.raises(ValueError, match="resume_run_id must match"):
+        hf_jobs_host.submit_job("a" * 40, b"archive", "secret", run_id)
+
+
+def test_modal_hf_submission_forwards_resume_run_id():
+    source = Path("examples/fiche_prouvee/modal_host.py").read_text()
+    assert "def submit_hf_general_guard(resume_run_id=None):" in source
+    assert "submit_job(revision, content, token, resume_run_id)" in source
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
