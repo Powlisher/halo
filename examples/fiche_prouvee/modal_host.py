@@ -466,7 +466,7 @@ def general_guard(output_path="/outputs/general-guard.json"):
 
 
 @app.function(image=image, timeout=900, secrets=[hf_secret])
-def submit_hf_general_guard():
+def submit_hf_general_guard(resume_run_id=None):
     """Preflight on Modal CPU, then archive and submit the bounded HF H200 job."""
     subprocess.run(
         [
@@ -496,7 +496,7 @@ def submit_hf_general_guard():
     token = os.environ.get("HF_TOKEN")
     if not token:
         raise RuntimeError("huggingface-secret must expose HF_TOKEN")
-    job, run_id = submit_job(revision, content, token)
+    job, run_id = submit_job(revision, content, token, resume_run_id)
     return {"job_id": job.id, "url": job.url, "run_id": run_id, "preflight": preflight}
 
 

@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import io
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -17,6 +18,7 @@ ARCHIVE_REPO = "Powlisher/halo-general-guard-source"
 ARCHIVE_NAME = "general-guard-source.tar.gz"
 IMAGE = "public.ecr.aws/whitecircle/halo:hopper-1.3.0"
 TIMEOUT = "90m"
+RUN_ID_PATTERN = re.compile(r"[0-9a-f]{12}-[0-9a-f]{12}")
 SOURCE_PATHS = (
     Path("examples/fiche_prouvee"),
     Path("examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml"),
@@ -76,11 +78,13 @@ def upload_archive(api, content):
     return api.repo_info(ARCHIVE_REPO, repo_type="dataset").sha
 
 
-def submit_job(revision, content, token):
+def submit_job(revision, content, token, resume_run_id=None):
     """Upload the archive and submit the bounded H200 job."""
+    if resume_run_id is not None and RUN_ID_PATTERN.fullmatch(resume_run_id) is None:
+        raise ValueError("resume_run_id must match 12 lowercase hex characters, a hyphen, and 12 lowercase hex characters")
+    run_id = resume_run_id or f"{revision[:12]}-{uuid.uuid4().hex[:12]}"
     digest = hashlib.sha256(content).hexdigest()
     archive_revision = upload_archive(HfApi(token=token), content)
-    run_id = f"{revision[:12]}-{uuid.uuid4().hex[:12]}"
     output_dir = f"/outputs/general-guard/{run_id}"
     command = f"""
 set -euo pipefail
@@ -109,6 +113,7 @@ python3 -m examples.fiche_prouvee.general_guard --output-dir {output_dir}
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--resume-run-id")
     args = parser.parse_args()
     revision = repository_revision()
     content = build_archive(revision)
@@ -119,7 +124,7 @@ def main():
     token = os.environ.get("HF_TOKEN") or get_token()
     if not token:
         raise RuntimeError("HF_TOKEN is required to upload the private source archive and submit the job")
-    job, run_id = submit_job(revision, content, token)
+    job, run_id = submit_job(revision, content, token, args.resume_run_id)
     sys.stdout.write(f"Submitted HF Job: {job.id} ({job.url}); run_id={run_id}\n")
 
 
