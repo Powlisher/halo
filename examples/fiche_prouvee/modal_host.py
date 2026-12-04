@@ -42,9 +42,10 @@ TRAINING_DATASET_PATH = Path("/tmp/fiche-prouvee-train.sft.jsonl")
 COMMIT_ATTEMPTS = 3
 PAID_EVALUATION_TIMEOUT_SECONDS = int(2.50 / 4.29 * 3_600)
 PAID_EVALUATION_STARTUP_TIMEOUT_SECONDS = 60
-GENERAL_REGRESSION_TIMEOUT_SECONDS = 775
+GENERAL_REGRESSION_TIMEOUT_SECONDS = 1_200
 IFEVAL_REGRESSION_TIMEOUT_SECONDS = 825
 GENERAL_GUARD_TIMEOUT_SECONDS = 6_500
+RUN_ID_PATTERN = re.compile(r"[0-9a-f]{12}-[0-9a-f]{12}")
 
 
 def _commit_outputs(context, *, attempts=COMMIT_ATTEMPTS, delay=1):
@@ -446,12 +447,16 @@ def general_guard(
     model_revision="1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d",
     reuse_g1_base=None,
     mmlu_result=None,
+    fresh_only=False,
+    resume_run_id=None,
 ):
     """Run G1 within a 6,500 GPU-second, approximately $7.75 H100 ceiling."""
     output = Path(output_path).resolve()
     mount = Path(OUTPUT_MOUNT).resolve()
     if mount not in output.parents:
         raise ValueError("general-guard output must be inside the outputs Volume")
+    if resume_run_id is not None and RUN_ID_PATTERN.fullmatch(resume_run_id) is None:
+        raise ValueError("resume_run_id must match 12 lowercase hex characters, a hyphen, and 12 lowercase hex characters")
     output.parent.mkdir(parents=True, exist_ok=True)
     try:
         subprocess.run(
@@ -468,7 +473,7 @@ def general_guard(
             check=True,
         )
         subprocess.run([sys.executable, "-m", "nltk.downloader", "punkt"], cwd="/workspace", check=True)
-        run_id = f"{_host_revision()[:12]}-{uuid.uuid4().hex[:12]}"
+        run_id = resume_run_id or f"{_host_revision()[:12]}-{uuid.uuid4().hex[:12]}"
         run_dir = output.parent / "general-guard" / run_id
         environment = {**os.environ, "PYTHONPATH": "/workspace/examples"}
         command = [sys.executable, "-m", "fiche_prouvee.general_guard",
@@ -479,6 +484,8 @@ def general_guard(
             "--model-revision",
             model_revision,
         ]
+        if fresh_only:
+            command.append("--fresh-only")
         if reuse_g1_base:
             source = Path(reuse_g1_base).resolve()
             if mount not in source.parents:

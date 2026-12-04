@@ -29,6 +29,7 @@ BFCL_DATASET = "gorilla-llm/Berkeley-Function-Calling-Leaderboard"
 BFCL_REVISION = "61fc0608cfd831fcfbbaa676ebdfef0ed963eeda"
 INDICES = Path(__file__).with_name("general_guard_indices.json")
 FRESH_BFCL_INDICES = Path(__file__).with_name("natif11_fresh_bfcl_indices.json")
+FRESH_BFCL_INDICES_SHA256 = "4db6e5faeb71690ae86ba4b76886c854cad6ff66402cd7e457d5077f70179cd9"
 PREFLIGHT_CASES = Path(__file__).with_name("general_guard_preflight.json")
 NUMBER_PATTERN = re.compile(r"[-+]?(?:\d[\d,]*\.?\d*|\.\d+)")
 BATCH_SIZE = 32
@@ -264,6 +265,8 @@ def load_tasks(dataset_loader=None):
 
 def load_fresh_bfcl_tasks():
     """Load the committed complement of the G1 irrelevance sample."""
+    if file_sha256(FRESH_BFCL_INDICES) != FRESH_BFCL_INDICES_SHA256:
+        raise ValueError("fresh BFCL manifest differs from its committed SHA-256")
     specification = json.loads(FRESH_BFCL_INDICES.read_text())
     rows = _load_jsonl(BFCL_DATASET, BFCL_REVISION, "BFCL_v3_irrelevance.json")
     if len(rows) != specification["population"] or len(specification["indices"]) != specification["count"]:
@@ -300,6 +303,22 @@ def _load_task_generations(path, task, rows):
     return [record["response"] for record in records]
 
 
+def _load_task_generation_prefix(path, task, rows):
+    """Load a valid persisted prefix, or return an empty prefix."""
+    try:
+        records = [json.loads(line) for line in path.read_text().splitlines()]
+    except (OSError, json.JSONDecodeError):
+        return []
+    if (
+        len(records) > len(rows)
+        or [record.get("index") for record in records] != list(range(len(records)))
+        or any(record.get("task") != task for record in records)
+        or any(not isinstance(record.get("response"), str) for record in records)
+    ):
+        return []
+    return [record["response"] for record in records]
+
+
 def generate_tasks(model_id, revision, tasks, output_dir, label):
     """Generate and durably append every response to per-task JSONL."""
     outputs = {}
@@ -309,6 +328,7 @@ def generate_tasks(model_id, revision, tasks, output_dir, label):
         try:
             outputs[task] = _load_task_generations(path, task, rows)
         except (OSError, ValueError, json.JSONDecodeError):
+            outputs[task] = _load_task_generation_prefix(path, task, rows)
             pending[task] = rows
     if not pending:
         return outputs
@@ -324,9 +344,10 @@ def generate_tasks(model_id, revision, tasks, output_dir, label):
     model.eval()
     for task, rows in pending.items():
         path = output_dir / f"generations-{label}-{task}.jsonl"
-        outputs[task] = []
-        with path.open("w") as handle:
-            for offset in range(0, len(rows), BATCH_SIZE):
+        completed = len(outputs[task])
+        mode = "a" if completed else "w"
+        with path.open(mode) as handle:
+            for offset in range(completed, len(rows), BATCH_SIZE):
                 batch = rows[offset : offset + BATCH_SIZE]
                 rendered = []
                 for row in batch:
@@ -510,7 +531,13 @@ def _tokenizer_evidence(tasks, model_id=MODEL, model_revision=MODEL_REVISION):
             "model_config_sha256": hashlib.sha256(config.to_json_string().encode()).hexdigest(),
             "sample_prompts_sha256": hashlib.sha256(json.dumps(prompts, ensure_ascii=False).encode()).hexdigest(),
         }
-    for key in ("chat_template_sha256", "vocab_size", "generation_config_sha256", "sample_prompts_sha256"):
+    for key in (
+        "chat_template_sha256",
+        "vocab_size",
+        "generation_config_sha256",
+        "model_config_sha256",
+        "sample_prompts_sha256",
+    ):
         if evidence["model"][key] != evidence["base"][key]:
             raise RuntimeError(f"base/model generation parity failed for {key}")
     return evidence
@@ -533,6 +560,30 @@ def _score_fresh_irrelevance(tasks, model_outputs, base_outputs, preflight):
     result = paired_result(model_correct, base_correct)
     result.update({"scorer_fidelity": fidelity, "fallback_reason": fallback_reason})
     return result
+
+
+def _fresh_result(tasks, model_outputs, base_outputs, preflight, evidence, model_id, model_revision):
+    result = _score_fresh_irrelevance(tasks, model_outputs, base_outputs, preflight)
+    return {
+        "created_at": datetime.now(UTC).isoformat(),
+        "code_revision": os.environ.get("HALO_SUBMISSION_REVISION"),
+        "platform": os.environ.get("HALO_G1_PLATFORM", "local-rescore"),
+        "models": {
+            "model": {"id": model_id, "revision": model_revision},
+            "base": {"id": BASE_MODEL, "revision": BASE_REVISION},
+        },
+        "dataset": {"id": BFCL_DATASET, "revision": BFCL_REVISION, "category": "irrelevance"},
+        "indices_sha256": file_sha256(FRESH_BFCL_INDICES),
+        "packages": package_versions(),
+        "preflight": preflight,
+        "generation_parity": evidence,
+        "decoding": {
+            "do_sample": False,
+            "batch_size": BATCH_SIZE,
+            "max_new_tokens": {"bfcl_irrelevance": MAX_NEW_TOKENS["bfcl_irrelevance"]},
+        },
+        "fresh_bfcl_irrelevance": {"result": result, "non_inferior": result["paired_difference"] >= -0.02},
+    }
 
 
 def _result(
@@ -602,6 +653,7 @@ def main():
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--model-revision", default=MODEL_REVISION)
     parser.add_argument("--mmlu-result", type=Path)
+    parser.add_argument("--fresh-only", action="store_true")
     args = parser.parse_args()
     output_dir = args.rescore or args.output_dir
     if output_dir is None or bool(args.rescore) == bool(args.output_dir):
@@ -612,6 +664,39 @@ def main():
     write_result(status_path, {"status": "running", "stage": stage})
     try:
         preflight = run_preflight()
+        if args.fresh_only:
+            stage = "load_fresh_bfcl_irrelevance"
+            write_result(status_path, {"status": "running", "stage": stage, "preflight": preflight})
+            fresh_tasks = load_fresh_bfcl_tasks()
+            evidence_path = output_dir / "generation-parity-fresh.json"
+            stage = "generation_parity"
+            if args.rescore:
+                evidence = json.loads(evidence_path.read_text())
+                fresh_model = load_generations(output_dir, "model-fresh", fresh_tasks)
+                fresh_base = load_generations(output_dir, "base-fresh", fresh_tasks)
+            else:
+                evidence = _tokenizer_evidence(fresh_tasks, args.model, args.model_revision)
+                write_result(evidence_path, evidence)
+                stage = "generate_model_fresh"
+                fresh_model = generate_tasks(args.model, args.model_revision, fresh_tasks, output_dir, "model-fresh")
+                stage = "generate_base_fresh"
+                fresh_base = generate_tasks(BASE_MODEL, BASE_REVISION, fresh_tasks, output_dir, "base-fresh")
+            stage = "score_fresh_bfcl_irrelevance"
+            write_result(status_path, {"status": "running", "stage": stage, "preflight": preflight})
+            write_result(
+                output_dir / "fresh-bfcl-irrelevance.json",
+                _fresh_result(
+                    fresh_tasks,
+                    fresh_model,
+                    fresh_base,
+                    preflight,
+                    evidence,
+                    args.model,
+                    args.model_revision,
+                ),
+            )
+            write_result(status_path, {"status": "completed", "stage": stage})
+            return
         mmlu_result = load_mmlu_result(args.mmlu_result, args.model, args.model_revision)
         stage = "load_tasks"
         write_result(status_path, {"status": "running", "stage": stage, "preflight": preflight})
@@ -626,12 +711,12 @@ def main():
             stage = "generation_parity"
             evidence = _tokenizer_evidence(tasks, args.model, args.model_revision)
             write_result(evidence_path, evidence)
-            stage = "generate_model"
-            model_outputs = generate_tasks(args.model, args.model_revision, tasks, output_dir, "model")
             if args.reuse_g1_base:
                 stage = "reuse_g1_base"
                 base_outputs = load_reused_g1_base(args.reuse_g1_base, tasks, evidence)
-            else:
+            stage = "generate_model"
+            model_outputs = generate_tasks(args.model, args.model_revision, tasks, output_dir, "model")
+            if not args.reuse_g1_base:
                 stage = "generate_base"
                 base_outputs = generate_tasks(BASE_MODEL, BASE_REVISION, tasks, output_dir, "base")
         stage = "scoring"
