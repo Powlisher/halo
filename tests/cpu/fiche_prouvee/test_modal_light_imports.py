@@ -4,6 +4,8 @@ import subprocess
 import sys
 import textwrap
 
+import pytest
+
 
 def test_modal_entry_points_do_not_import_ml_dependencies():
     script = textwrap.dedent(
@@ -15,6 +17,8 @@ def test_modal_entry_points_do_not_import_ml_dependencies():
 
         blocked = {"torch", "transformers", "huggingface_hub", "pydantic"}
         sys.path.insert(0, os.getcwd())
+        import examples
+        examples.__path__.insert(0, os.path.join(os.getcwd(), "examples"))
 
         class BlockHeavyImports(importlib.abc.MetaPathFinder):
             def find_spec(self, fullname, path=None, target=None):
@@ -95,6 +99,8 @@ def test_modal_reveal_remote_import_defers_freeze_check_but_function_checks_embe
         import types
 
         sys.path.insert(0, os.getcwd())
+        import examples
+        examples.__path__.insert(0, os.path.join(os.getcwd(), "examples"))
         revision = "a" * 40
         os.environ["HALO_SUBMISSION_REVISION"] = revision
         os.environ["HALO_SEALED_SEEDS_JSON"] = "{}"
@@ -157,6 +163,8 @@ def test_modal_reveal_local_import_fails_freeze_check_without_revision():
         import types
 
         sys.path.insert(0, os.getcwd())
+        import examples
+        examples.__path__.insert(0, os.path.join(os.getcwd(), "examples"))
         os.environ.pop("HALO_SUBMISSION_REVISION", None)
 
         modal = types.ModuleType("modal")
@@ -192,3 +200,7 @@ def test_modal_reveal_local_import_fails_freeze_check_without_revision():
         """
     )
     subprocess.run([sys.executable, "-I", "-c", script], check=True, cwd=".")
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

@@ -2,11 +2,23 @@ import hashlib
 import json
 import random
 import sys
+import tarfile
+from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from examples.fiche_prouvee import general_guard, hf_jobs_host
+
+
+def test_hf_archive_alone_gets_an_examples_package_init():
+    assert not Path("examples/__init__.py").exists()
+    content = hf_jobs_host.build_archive("a" * 40)
+    with tarfile.open(fileobj=BytesIO(content), mode="r:gz") as archive:
+        member = archive.getmember("examples/__init__.py")
+        assert archive.extractfile(member).read() == hf_jobs_host.ARCHIVE_EXAMPLES_INIT
+        assert "examples/fiche_prouvee/__init__.py" not in archive.getnames()
 
 
 def test_committed_general_guard_samples_are_deterministic():
@@ -199,3 +211,7 @@ def test_hf_submission_api_has_no_name_and_uses_unique_bucket_directory(monkeypa
     assert f"/outputs/general-guard/{run_id}" in command
     assert "'lm-eval[ifeval]==0.4.9.2'" in command
     assert "python3 -m nltk.downloader punkt" in command
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

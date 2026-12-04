@@ -18,10 +18,10 @@ ARCHIVE_NAME = "general-guard-source.tar.gz"
 IMAGE = "public.ecr.aws/whitecircle/halo:hopper-1.3.0"
 TIMEOUT = "90m"
 SOURCE_PATHS = (
-    Path("examples/__init__.py"),
     Path("examples/fiche_prouvee"),
     Path("examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml"),
 )
+ARCHIVE_EXAMPLES_INIT = b'"""HF Jobs archive examples import package."""\n'
 
 
 def repository_revision():
@@ -48,6 +48,10 @@ def build_archive(revision):
         info.size = len(marker)
         info.mtime = 0
         archive.addfile(info, io.BytesIO(marker))
+        info = tarfile.TarInfo("examples/__init__.py")
+        info.size = len(ARCHIVE_EXAMPLES_INIT)
+        info.mtime = 0
+        archive.addfile(info, io.BytesIO(ARCHIVE_EXAMPLES_INIT))
         for source in SOURCE_PATHS:
             paths = sorted(source.rglob("*")) if source.is_dir() else [source]
             for path in paths:

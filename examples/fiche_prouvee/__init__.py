@@ -1,1 +1,0 @@
-"""Fiche prouvee runnable examples."""

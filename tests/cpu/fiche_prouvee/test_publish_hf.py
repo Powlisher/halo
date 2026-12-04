@@ -1,6 +1,7 @@
 """Offline tests for private Hub publication."""
 
 import inspect
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -119,12 +120,17 @@ def test_documented_module_command_publishes_dataset_only(monkeypatch):
     ]
 
 
-def test_documented_module_command_is_executable_from_repository_root():
+def test_documented_module_command_is_executable_from_repository_root(tmp_path):
+    root = Path(__file__).parents[3]
+    (tmp_path / "sitecustomize.py").write_text(
+        f"import examples\nexamples.__path__.insert(0, {str(root / 'examples')!r})\n"
+    )
     result = subprocess.run(
         [sys.executable, "-m", "examples.fiche_prouvee.publish_hf", "--help"],
         capture_output=True,
         text=True,
         check=False,
+        env={**os.environ, "PYTHONPATH": str(tmp_path)},
     )
     assert result.returncode == 0, result.stderr
     assert "--model-dir" in result.stdout

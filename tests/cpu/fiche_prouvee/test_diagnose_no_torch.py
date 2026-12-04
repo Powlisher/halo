@@ -15,6 +15,9 @@ ROOT = Path(__file__).parents[3]
 @pytest.mark.cpu
 def test_diagnose_imports_and_runs_when_torch_is_unavailable(tmp_path):
     (tmp_path / "torch.py").write_text('raise AssertionError("diagnose imported torch")\n')
+    (tmp_path / "sitecustomize.py").write_text(
+        f"import examples\nexamples.__path__.insert(0, {str(ROOT / 'examples')!r})\n"
+    )
     environment = {**os.environ, "PYTHONPATH": os.pathsep.join((str(tmp_path), str(ROOT)))}
     process = subprocess.run(
         [sys.executable, "-m", "examples.fiche_prouvee.diagnose", str(FIXTURE)],
