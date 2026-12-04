@@ -321,3 +321,32 @@ HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host
 WC_RUN_ID="${REVISION:0:12}-000000000002"
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
 ```
+
+### P2D synthetic-freeze correction (2026-12-04 10:43:18 UTC, before the replacement round)
+
+This correction supersedes the P2D implementation detail that placed the draft instructions in the shared synthetic system prompt and changed shared actor accounting. The complete synthetic evaluator under `examples/fiche_prouvee/fiche_prouvee/`, plus `evaluate.py` and `generate.py`, remains byte-identical to revision `876b5671`. Regenerating the public 540-row training bundle still yields SHA-256 `f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae`. Published training data, sealed lots, seeds, results, and `run.command` are therefore unchanged.
+
+The explicit draft instructions are appended only to the real-page user prompt built by `real_adapter.py`, identically for all four arms. The prompt says to claim only named attributes, record a nonempty proposal, save it with `apply_change(action="draft")` using the displayed product, account, and amount, then finish `done`; when named evidence is missing it says to submit empty claims and copy, not apply, and finish `clarification`.
+
+Generated-token repair is also real-only. `real_copy_check.py` wraps one real episode, sums the existing per-call `last_generation_tokens` values, and publishes the episode total back to `real_remote.py`. The frozen synthetic `TransformersActor`, episode loop, and `MeasuredActor` retain their original per-call accounting contract.
+
+### P2D development-floor amendment (2026-12-04 10:30:49 UTC, before the replacement round)
+
+This amendment is explicitly limited to the prompt and real-page adapter after inspecting the P2C development pilot. The pilot showed a floor effect: all three model arms scored 0/20 originals while the rule scored 20/20. Comparators, checkpoints, decoding, thresholds, statistics, sampling, and the future Quicknet round `34580212` are unchanged. No test-lot output has been observed.
+
+The grader requires a successful draft to be persisted with `apply_change(action="draft")`, but the P2C real task said only “prepare a catalog draft.” The common system prompt now states the complete observable contract: claim only task-named attributes, record a nonempty proposal, apply it with the task product, account, and amount, then finish `done`; missing requested evidence finishes `clarification` without applying. Real task surfaces now use the synthetic validation template, including case, named product and neutral identifier, outcome, padded attribute list, account, and amount. The JSON-copy contract remains appended unchanged.
+
+The synthetic catalog exposes eight attributes and makes unsupported evidence occur only on requested fields. P2C exposed eleven real mapping fields on every lookup, often with irrelevant `absent` values. The real adapter now exposes only structured fields backed by the public source; requested fields are still selected only from that set. The removal intervention alone inserts an `absent` requested field. The neutral intervention changes an unrequested supported proof level, or an unverified note when no unrequested field exists. Thus the catalog shape follows the synthetic exposure rule while the structured public page remains the only source of values.
+
+Generated-token accounting now resets at episode start and adds every model turn instead of retaining only the final turn. The same correction applies to unconstrained and constrained Transformers actors. A CPU test runs all 20 development pages under original, removal, and neutral conditions with a literal actor that reads only the prompt, public tool schemas, and tool responses; all 60 must reach `success`. A complete original episode with the pinned public Qwen tokenizer must exceed 100 generated tokens and contain nonempty copy, and a separate four-turn test pins the token sum.
+
+On the Mac, launch the new pilot first and White Circle calibration only after it completes:
+
+```bash
+REVISION=$(git rev-parse HEAD)
+PILOT_RUN_ID="${REVISION:0:12}-000000000001"
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_dev_pilot --resume-run-id "$PILOT_RUN_ID"
+
+WC_RUN_ID="${REVISION:0:12}-000000000002"
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
+```
