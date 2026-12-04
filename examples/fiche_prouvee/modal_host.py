@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 import modal
@@ -442,19 +443,56 @@ def general_guard(output_path="/outputs/general-guard.json"):
             "-m",
             "pip",
             "install",
-            "lm-eval==0.4.9.2",
-            "langdetect==1.0.9",
+            "lm-eval[ifeval]==0.4.9.2",
             "bfcl-eval==2025.12.5",
+            "soundfile==0.13.1",
         ],
         cwd="/workspace",
         check=True,
     )
+    subprocess.run([sys.executable, "-m", "nltk.downloader", "punkt"], cwd="/workspace", check=True)
+    run_id = f"{_host_revision()[:12]}-{uuid.uuid4().hex[:12]}"
+    run_dir = output.parent / "general-guard" / run_id
     subprocess.run(
-        [sys.executable, "-m", "examples.fiche_prouvee.general_guard", "--output", str(output)],
+        [sys.executable, "-m", "examples.fiche_prouvee.general_guard", "--output-dir", str(run_dir)],
         cwd="/workspace",
         check=True,
     )
     _commit_outputs("general guard")
+
+
+@app.function(image=image, timeout=900, secrets=[hf_secret])
+def submit_hf_general_guard():
+    """Preflight on Modal CPU, then archive and submit the bounded HF H200 job."""
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "lm-eval[ifeval]==0.4.9.2",
+            "bfcl-eval==2025.12.5",
+            "soundfile==0.13.1",
+        ],
+        check=True,
+    )
+    from examples.fiche_prouvee.general_guard import run_preflight  # noqa: PLC0415
+    from examples.fiche_prouvee.hf_jobs_host import build_archive, submit_job  # noqa: PLC0415
+
+    subprocess.run([sys.executable, "-m", "nltk.downloader", "punkt"], check=True)
+    preflight = run_preflight()
+    revision = _host_revision()
+    previous = Path.cwd()
+    try:
+        os.chdir("/workspace")
+        content = build_archive(revision)
+    finally:
+        os.chdir(previous)
+    token = os.environ.get("HF_TOKEN")
+    if not token:
+        raise RuntimeError("huggingface-secret must expose HF_TOKEN")
+    job, run_id = submit_job(revision, content, token)
+    return {"job_id": job.id, "url": job.url, "run_id": run_id, "preflight": preflight}
 
 
 @app.function(image=image, gpu="H100", timeout=600, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
