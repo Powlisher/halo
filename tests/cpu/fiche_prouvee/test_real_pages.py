@@ -7,8 +7,15 @@ import pytest
 import torch
 
 from examples.fiche_prouvee import real_remote
+from examples.fiche_prouvee.fiche_prouvee.data import _demonstration, canonical, generate_split
+from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
 from examples.fiche_prouvee.real_adapter import adapter_sha256, counterfactuals, load_dev
-from examples.fiche_prouvee.real_comparators import TransformersConstrainedActor, validate_public_output
+from examples.fiche_prouvee.real_comparators import (
+    TransformersConstrainedActor,
+    accepts_public_output,
+    public_parser,
+    validate_public_output,
+)
 from examples.fiche_prouvee.real_copy_check import run_real_episode
 from examples.fiche_prouvee.real_draw import draw, fetch_round
 from examples.fiche_prouvee.real_eval import RuleActor, run_pilot
@@ -24,6 +31,10 @@ class _Batch(dict):
 
 class _CharacterTokenizer:
     eos_token_id = 0
+    all_special_ids = [0]
+
+    def __len__(self):
+        return 256
 
     def apply_chat_template(self, messages, tools, add_generation_prompt, tokenize):
         del messages, tools, add_generation_prompt, tokenize
@@ -92,6 +103,21 @@ def test_frozen_artifacts_and_dev_pilot():
 
 
 @pytest.mark.cpu
+def test_secondary_candidate_is_conditional_secondary_and_uses_identical_protocol():
+    registration = json.loads((REAL / "real-preregistration.json").read_text())
+    secondary = registration["secondary_candidate"]
+    assert registration["models"]["candidate_revision"] in secondary["reporting_role"]
+    assert secondary == {
+        "checkpoint": "natif12",
+        "deadline_utc": "2026-12-07T17:00:00Z",
+        "eligibility": "if and only if natif12 passes every preregistered gate before the deadline: guard, fresh lot, general measurement, and new sealed final evaluation",
+        "evaluation": "same test lot, adapter, prompts, decoding, and comparators as natif10",
+        "reporting_role": "secondary only; natif10 at revision 1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d remains the primary candidate and the only primary result",
+        "test_lot_tuning_between_candidates": "forbidden",
+    }
+
+
+@pytest.mark.cpu
 def test_counterfactuals():
     _, catalog, scenario, _ = load_dev(REAL / "real_data/dev")[0]
     pair = counterfactuals(catalog, scenario)
@@ -111,17 +137,47 @@ def test_constrained_comparator_has_no_oracle_dependencies_and_random_outputs_pa
     tokenizer = _CharacterTokenizer()
     for seed in range(100):
         actor = TransformersConstrainedActor(_RandomModel(), tokenizer)
-        assert validate_public_output(actor.generate([], [], seed))
+        assert validate_public_output(actor.generate([], tool_specs(), seed))
 
 
 @pytest.mark.cpu
 def test_constrained_comparator_can_write_copy_then_finish_done():
     tokenizer = _CharacterTokenizer()
     listing = '<tool_call>{"name":"propose_listing","arguments":{"product_id":"prd-real-123","claims":[],"copy":"Public text","clarification":[]}}</tool_call>'
-    first = TransformersConstrainedActor(_RandomModel(listing), tokenizer).generate([], [], 0)
-    final = TransformersConstrainedActor(_RandomModel('{"status":"done"}'), tokenizer).generate([], [], 0)
+    first = TransformersConstrainedActor(_RandomModel(listing), tokenizer).generate([], tool_specs(), 0)
+    final = TransformersConstrainedActor(_RandomModel('{"status":"done"}'), tokenizer).generate([], tool_specs(), 0)
     assert "Public text" in first
     assert final == '{"status":"done"}'
+
+
+@pytest.mark.cpu
+def test_exact_grammar_accepts_every_regenerated_sft_and_dev_rule_output():
+    tools = tool_specs()
+    catalog, scenarios = generate_split("train")
+    assert len(scenarios) == 540
+    references = []
+    for scenario in scenarios:
+        for message in _demonstration(catalog, scenario)["messages"]:
+            if message["role"] != "assistant":
+                continue
+            if message.get("tool_calls"):
+                function = message["tool_calls"][0]["function"]
+                payload = {"name": function["name"], "arguments": json.loads(function["arguments"])}
+                references.append(f"<tool_call>{canonical(payload)}</tool_call>")
+            else:
+                references.append(message["content"])
+    assert len(references) == 1674
+
+    dev_reference_count = 0
+    for _, dev_catalog, scenario, _ in load_dev(REAL / "real_data/dev"):
+        episode = run_real_episode(RuleActor(), dev_catalog, scenario, 0)
+        outputs = [message["content"] for message in episode["messages"] if message["role"] == "assistant"]
+        dev_reference_count += len(outputs)
+        references.extend(outputs)
+    assert dev_reference_count > 0
+    parser = public_parser(tools, "".join(set("".join(references))))
+    rejected = [output for output in references if not accepts_public_output(output, tools, parser)]
+    assert not rejected, rejected[:3]
 
 
 @pytest.mark.cpu

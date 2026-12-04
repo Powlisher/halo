@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 app = modal.App("fiche-prouvee-native-host")
 image = modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.0").entrypoint([])
+if hasattr(image, "pip_install"):
+    image = image.pip_install("lm-format-enforcer==0.11.3")
 image = image.add_local_dir(".", "/workspace", copy=True, ignore=[".env", ".git", "**/__pycache__"])
 
 
