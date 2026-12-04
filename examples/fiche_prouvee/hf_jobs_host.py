@@ -1,0 +1,111 @@
+"""Package and submit the frozen G1 evaluator to Hugging Face Jobs."""
+
+import argparse
+import gzip
+import hashlib
+import io
+import os
+import subprocess
+import sys
+import tarfile
+from pathlib import Path
+
+from huggingface_hub import CommitOperationAdd, HfApi, Volume, get_token, run_job
+
+ARCHIVE_REPO = "Powlisher/halo-general-guard-source"
+ARCHIVE_NAME = "general-guard-source.tar.gz"
+IMAGE = "public.ecr.aws/whitecircle/halo:hopper-1.3.0"
+TIMEOUT = "90m"
+SOURCE_PATHS = (
+    Path("examples/fiche_prouvee"),
+    Path("examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml"),
+)
+
+
+def repository_revision():
+    """Return the clean full HEAD required for the source archive."""
+    revision = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    status = subprocess.run(["git", "status", "--porcelain"], check=True, capture_output=True, text=True).stdout
+    if status:
+        raise RuntimeError("HF Jobs source archive requires a clean checkout")
+    declared = os.environ.get("HALO_SUBMISSION_REVISION", revision)
+    if declared != revision:
+        raise RuntimeError("HALO_SUBMISSION_REVISION does not match the checkout HEAD")
+    return revision
+
+
+def build_archive(revision):
+    """Return a deterministic gzip tar containing only G1 code and its recipe."""
+    payload = io.BytesIO()
+    with (
+        gzip.GzipFile(fileobj=payload, mode="wb", compresslevel=9, mtime=0) as compressed,
+        tarfile.open(fileobj=compressed, mode="w") as archive,
+    ):
+        marker = revision.encode()
+        info = tarfile.TarInfo(".halo-submission-revision")
+        info.size = len(marker)
+        info.mtime = 0
+        archive.addfile(info, io.BytesIO(marker))
+        for source in SOURCE_PATHS:
+            paths = sorted(source.rglob("*")) if source.is_dir() else [source]
+            for path in paths:
+                if not path.is_file() or "__pycache__" in path.parts:
+                    continue
+                info = archive.gettarinfo(str(path), arcname=str(path))
+                info.mtime = 0
+                with path.open("rb") as handle:
+                    archive.addfile(info, handle)
+    return payload.getvalue()
+
+
+def upload_archive(api, content):
+    """Upload the archive privately and return its immutable dataset revision."""
+    api.create_repo(ARCHIVE_REPO, repo_type="dataset", private=True, exist_ok=True)
+    api.create_commit(
+        repo_id=ARCHIVE_REPO,
+        repo_type="dataset",
+        operations=[CommitOperationAdd(path_in_repo=ARCHIVE_NAME, path_or_fileobj=io.BytesIO(content))],
+        commit_message="Freeze G1 evaluator source",
+    )
+    return api.repo_info(ARCHIVE_REPO, repo_type="dataset").sha
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    revision = repository_revision()
+    content = build_archive(revision)
+    digest = hashlib.sha256(content).hexdigest()
+    if args.dry_run:
+        sys.stdout.write(f"revision={revision} sha256={digest} bytes={len(content)}\n")
+        return
+    token = os.environ.get("HF_TOKEN") or get_token()
+    if not token:
+        raise RuntimeError("HF_TOKEN is required to upload the private source archive and submit the job")
+    archive_revision = upload_archive(HfApi(token=token), content)
+    command = f"""
+set -euo pipefail
+mkdir -p /tmp/g1 /outputs
+hf download --repo-type dataset --revision {archive_revision} {ARCHIVE_REPO} {ARCHIVE_NAME} --local-dir /tmp/g1
+printf '%s  %s\n' '{digest}' '/tmp/g1/{ARCHIVE_NAME}' | sha256sum -c -
+tar -xzf /tmp/g1/{ARCHIVE_NAME} -C /workspace
+test \"$(cat /workspace/.halo-submission-revision)\" = \"$HALO_SUBMISSION_REVISION\"
+python -m pip install lm-eval==0.4.9.2 langdetect==1.0.9 bfcl-eval==2025.12.5
+python -m examples.fiche_prouvee.general_guard --output /outputs/general-guard.json
+""".strip()
+    job = run_job(
+        image=IMAGE,
+        command=["bash", "-lc", command],
+        flavor="h200",
+        timeout=TIMEOUT,
+        name="halo-general-guard",
+        env={"HALO_SUBMISSION_REVISION": revision},
+        secrets={"HF_TOKEN": token},
+        volumes=[Volume(type="bucket", source="Powlisher/halo-runs", mount_path="/outputs")],
+    )
+    sys.stdout.write(f"Submitted HF Job: {job.id} ({job.url})\n")
+
+
+if __name__ == "__main__":
+    main()
