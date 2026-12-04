@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import uuid
 from pathlib import Path
 
 from huggingface_hub import CommitOperationAdd, HfApi, Volume, get_token, run_job
@@ -17,6 +18,7 @@ ARCHIVE_NAME = "general-guard-source.tar.gz"
 IMAGE = "public.ecr.aws/whitecircle/halo:hopper-1.3.0"
 TIMEOUT = "90m"
 SOURCE_PATHS = (
+    Path("examples/__init__.py"),
     Path("examples/fiche_prouvee"),
     Path("examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml"),
 )
@@ -70,6 +72,36 @@ def upload_archive(api, content):
     return api.repo_info(ARCHIVE_REPO, repo_type="dataset").sha
 
 
+def submit_job(revision, content, token):
+    """Upload the archive and submit the bounded H200 job."""
+    digest = hashlib.sha256(content).hexdigest()
+    archive_revision = upload_archive(HfApi(token=token), content)
+    run_id = f"{revision[:12]}-{uuid.uuid4().hex[:12]}"
+    output_dir = f"/outputs/general-guard/{run_id}"
+    command = f"""
+set -euo pipefail
+cd /workspace
+mkdir -p /tmp/g1 {output_dir}
+hf download --repo-type dataset --revision {archive_revision} {ARCHIVE_REPO} {ARCHIVE_NAME} --local-dir /tmp/g1
+printf '%s  %s\n' '{digest}' '/tmp/g1/{ARCHIVE_NAME}' | sha256sum -c -
+tar -xzf /tmp/g1/{ARCHIVE_NAME} -C /workspace
+test "$(cat /workspace/.halo-submission-revision)" = "$HALO_SUBMISSION_REVISION"
+python3 -m pip install 'lm-eval[ifeval]==0.4.9.2' bfcl-eval==2025.12.5 soundfile==0.13.1
+python3 -m nltk.downloader punkt
+python3 -m examples.fiche_prouvee.general_guard --output-dir {output_dir}
+""".strip()
+    job = run_job(
+        image=IMAGE,
+        command=["bash", "-lc", command],
+        flavor="h200",
+        timeout=TIMEOUT,
+        env={"HALO_SUBMISSION_REVISION": revision, "HALO_G1_PLATFORM": "HF Jobs H200"},
+        secrets={"HF_TOKEN": token},
+        volumes=[Volume(type="bucket", source="Powlisher/halo-runs", mount_path="/outputs")],
+    )
+    return job, run_id
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
@@ -83,28 +115,8 @@ def main():
     token = os.environ.get("HF_TOKEN") or get_token()
     if not token:
         raise RuntimeError("HF_TOKEN is required to upload the private source archive and submit the job")
-    archive_revision = upload_archive(HfApi(token=token), content)
-    command = f"""
-set -euo pipefail
-mkdir -p /tmp/g1 /outputs
-hf download --repo-type dataset --revision {archive_revision} {ARCHIVE_REPO} {ARCHIVE_NAME} --local-dir /tmp/g1
-printf '%s  %s\n' '{digest}' '/tmp/g1/{ARCHIVE_NAME}' | sha256sum -c -
-tar -xzf /tmp/g1/{ARCHIVE_NAME} -C /workspace
-test \"$(cat /workspace/.halo-submission-revision)\" = \"$HALO_SUBMISSION_REVISION\"
-python -m pip install lm-eval==0.4.9.2 langdetect==1.0.9 bfcl-eval==2025.12.5
-python -m examples.fiche_prouvee.general_guard --output /outputs/general-guard.json
-""".strip()
-    job = run_job(
-        image=IMAGE,
-        command=["bash", "-lc", command],
-        flavor="h200",
-        timeout=TIMEOUT,
-        name="halo-general-guard",
-        env={"HALO_SUBMISSION_REVISION": revision},
-        secrets={"HF_TOKEN": token},
-        volumes=[Volume(type="bucket", source="Powlisher/halo-runs", mount_path="/outputs")],
-    )
-    sys.stdout.write(f"Submitted HF Job: {job.id} ({job.url})\n")
+    job, run_id = submit_job(revision, content, token)
+    sys.stdout.write(f"Submitted HF Job: {job.id} ({job.url}); run_id={run_id}\n")
 
 
 if __name__ == "__main__":

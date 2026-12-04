@@ -1,11 +1,12 @@
 import hashlib
 import json
 import random
+import sys
 from types import SimpleNamespace
 
 import pytest
 
-from examples.fiche_prouvee import general_guard
+from examples.fiche_prouvee import general_guard, hf_jobs_host
 
 
 def test_committed_general_guard_samples_are_deterministic():
@@ -41,7 +42,7 @@ def test_bfcl_published_simple_and_irrelevance_reference_cases():
         },
     }
     answer = [{"calculate_triangle_area": {"base": [10], "height": [5]}}]
-    output = '<tool_call>{"name":"calculate_triangle_area","arguments":{"base":10,"height":5}}</tool_call>'
+    output = '<tool_call>\n{"name":"calculate_triangle_area","arguments":{"base":10,"height":5}}\n</tool_call>'
     assert general_guard.minimal_ast_score([function], answer, output)
     assert not general_guard.minimal_ast_score([function], answer, "I cannot call a relevant tool.")
     assert general_guard.minimal_ast_score([function], [], "I cannot call a relevant tool.")
@@ -51,7 +52,12 @@ def test_bfcl_published_simple_and_irrelevance_reference_cases():
 def test_ifeval_published_cases_flow_through_official_result_keys(monkeypatch):
     rows = [
         {"key": 1, "prompt": "Do not use commas.", "instruction_id_list": ["punctuation:no_comma"], "kwargs": [{}]},
-        {"key": 2, "prompt": "End with DONE.", "instruction_id_list": ["detectable_content:number_placeholders"], "kwargs": [{}]},
+        {
+            "key": 2,
+            "prompt": "End with DONE.",
+            "instruction_id_list": ["detectable_content:number_placeholders"],
+            "kwargs": [{}],
+        },
     ]
 
     def process_results(row, results):
@@ -90,3 +96,106 @@ def test_paired_result_uses_requested_names_and_exact_mcnemar():
     assert result["model_acc"] == result["base_acc"] == 0.5
     assert result["paired_difference"] == 0
     assert result["mcnemar_two_sided_p"] == 1
+
+
+def test_real_scorer_preflight_uses_official_bfcl_and_fixed_references():
+    result = general_guard.run_preflight()
+    assert result["bfcl_scorer"] == general_guard.BFCL_OFFICIAL
+    assert result["bfcl_fallback_reason"] is None
+    assert result["references"]["ifeval_strict"] == [True, False]
+    assert result["references"]["gsm8k"] == [True, False]
+    assert result["references"]["bfcl"] == {
+        "valid": True,
+        "broken_json": False,
+        "unknown_function": False,
+        "wrong_argument_type": False,
+        "irrelevant": True,
+    }
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        "<tool_call>\n{broken\n</tool_call>",
+        '<tool_call>\n{"name":"unknown","arguments":{"x":6,"y":7}}\n</tool_call>',
+        '<tool_call>\n{"name":"multiply","arguments":{"x":"six","y":7}}\n</tool_call>',
+    ],
+)
+def test_official_bfcl_bad_output_is_an_item_failure(response):
+    fixture = json.loads(general_guard.PREFLIGHT_CASES.read_text())["bfcl"]
+    assert not general_guard.official_bfcl_score(fixture["functions"], fixture["possible_answers"], response)
+
+
+def test_cpu_rescore_reads_persisted_generations_without_model_loading(tmp_path, monkeypatch):
+    fixture = json.loads(general_guard.PREFLIGHT_CASES.read_text())
+    function = fixture["bfcl"]["functions"][0]
+    tasks = {
+        "ifeval": [fixture["ifeval"]["row"]],
+        "gsm8k": [{"answer": fixture["gsm8k"]["reference"]}],
+        "bfcl_simple": [{"function": [function], "ground_truth": fixture["bfcl"]["possible_answers"]}],
+        "bfcl_irrelevance": [{"function": [function]}],
+    }
+    responses = {
+        "ifeval": fixture["ifeval"]["responses"][0],
+        "gsm8k": fixture["gsm8k"]["responses"][0],
+        "bfcl_simple": fixture["bfcl"]["responses"]["valid"],
+        "bfcl_irrelevance": fixture["bfcl"]["responses"]["irrelevant"],
+    }
+    for label in ("model", "base"):
+        for task, response in responses.items():
+            (tmp_path / f"generations-{label}-{task}.jsonl").write_text(
+                json.dumps({"task": task, "index": 0, "response": response}) + "\n"
+            )
+    (tmp_path / "generation-parity.json").write_text(json.dumps({"verified": True}))
+    monkeypatch.setattr(general_guard, "load_tasks", lambda: tasks)
+    monkeypatch.setattr(sys, "argv", ["general_guard", "--rescore", str(tmp_path)])
+    general_guard.main()
+    result = json.loads((tmp_path / "general-guard.json").read_text())
+    assert json.loads((tmp_path / "status.json").read_text()) == {
+        "stage": "scoring",
+        "status": "completed",
+    }
+    assert result["platform"] == "local-rescore"
+    assert result["results"]["bfcl"]["model_acc"] == 1
+    assert result["results"]["ifeval_strict"]["model_acc"] == 1
+    assert not result["g1_decision"]["natif11_triggered"]
+
+
+def test_generation_token_caps_and_persistence_interval_are_frozen():
+    assert general_guard.MAX_NEW_TOKENS == {
+        "ifeval": 1024,
+        "gsm8k": 512,
+        "bfcl_simple": 256,
+        "bfcl_irrelevance": 256,
+    }
+    assert general_guard.PERSIST_EVERY == general_guard.BATCH_SIZE == 8
+
+
+def test_g1_decision_includes_mmlu_and_uses_strict_registered_thresholds():
+    safe = {"paired_difference": -0.02, "paired_difference_ci95": [-0.05, 0.01]}
+    harmful = {"paired_difference": -0.0201, "paired_difference_ci95": [-0.0501, 0.01]}
+    results = {"ifeval_strict": safe, "gsm8k_200": safe, "bfcl": harmful}
+    decision = general_guard.g1_decision(safe, results)
+    assert set(decision["tasks"]) == {"mmlu_500", "ifeval_strict", "gsm8k_200", "bfcl"}
+    assert decision["natif11_triggered"]
+    assert not decision["tasks"]["mmlu_500"]["triggered"]
+
+
+def test_hf_submission_api_has_no_name_and_uses_unique_bucket_directory(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(hf_jobs_host, "upload_archive", lambda api, content: "archive-revision")
+    monkeypatch.setattr(hf_jobs_host, "HfApi", lambda token: object())
+
+    def run_job(**kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(id="job", url="url")
+
+    monkeypatch.setattr(hf_jobs_host, "run_job", run_job)
+    _, run_id = hf_jobs_host.submit_job("a" * 40, b"archive", "secret")
+    assert "name" not in captured
+    assert captured["flavor"] == "h200"
+    assert captured["timeout"] == "90m"
+    command = captured["command"][2]
+    assert f"/outputs/general-guard/{run_id}" in command
+    assert "'lm-eval[ifeval]==0.4.9.2'" in command
+    assert "python3 -m nltk.downloader punkt" in command

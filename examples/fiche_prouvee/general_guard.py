@@ -1,16 +1,19 @@
-"""Run the pre-registered general-capability comparison."""
+"""Run or rescore the pre-registered general-capability comparison."""
 
 import argparse
-import ast
+import hashlib
 import importlib
 import importlib.metadata
 import json
+import os
 import re
+import subprocess
+import sys
+import types
+from datetime import UTC, datetime
 from pathlib import Path
 
-import torch
 from huggingface_hub import hf_hub_download
-from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from .general_regression import compare_predictions, file_sha256, write_result
 
@@ -25,8 +28,14 @@ GSM8K_REVISION = "740312add88f781978c0658806c59bc2815b9866"
 BFCL_DATASET = "gorilla-llm/Berkeley-Function-Calling-Leaderboard"
 BFCL_REVISION = "61fc0608cfd831fcfbbaa676ebdfef0ed963eeda"
 INDICES = Path(__file__).with_name("general_guard_indices.json")
+PREFLIGHT_CASES = Path(__file__).with_name("general_guard_preflight.json")
 NUMBER_PATTERN = re.compile(r"[-+]?(?:\d[\d,]*\.?\d*|\.\d+)")
 BATCH_SIZE = 8
+PERSIST_EVERY = 8
+MAX_NEW_TOKENS = {"ifeval": 1024, "gsm8k": 512, "bfcl_simple": 256, "bfcl_irrelevance": 256}
+BFCL_OFFICIAL = "bfcl-eval==2025.12.5 official QwenFCHandler decoder + ast_checker"
+BFCL_FALLBACK = "AST minimal, non officiel"
+MMLU_500_RESULT = {"paired_difference": -0.01, "paired_difference_ci95": [-0.032, 0.012]}
 
 
 def extract_gsm8k_answer(text):
@@ -43,76 +52,170 @@ def extract_gsm8k_answer(text):
     return str(int(number)) if number.is_integer() else format(number, ".15g")
 
 
-def parse_tool_calls(text):
-    """Parse JSON or Python-literal tool calls into BFCL's canonical AST shape."""
-    candidates = re.findall(r"<tool_call>\s*(.*?)\s*</tool_call>", text, flags=re.DOTALL) or [text.strip()]
+def _official_bfcl_api():
+    """Load the official APIs without importing BFCL's unrelated API clients."""
+    package = importlib.util.find_spec("bfcl_eval")
+    if package is None or not package.submodule_search_locations:
+        raise ImportError("bfcl_eval is not installed")
+    root = Path(next(iter(package.submodule_search_locations)))
+    enums = importlib.import_module("bfcl_eval.constants.enums")
+
+    class _OSSHandler:
+        def decode_ast(self, result, language, has_tool_call_tag): ...
+        def decode_execute(self, result, has_tool_call_tag): ...
+        def _format_prompt(self, messages, function): ...
+        def _pre_query_processing_prompting(self, test_entry): ...
+        def _parse_query_response_prompting(self, api_response): ...
+        def _add_assistant_message_prompting(self, inference_data, model_response_data): ...
+
+    stubs = {
+        "bfcl_eval.constants.model_config": types.SimpleNamespace(
+            MODEL_CONFIG_MAPPING={BASE_MODEL: types.SimpleNamespace(underscore_to_dot=False)}
+        ),
+        "bfcl_eval.eval_checker.ast_eval.type_convertor.java_type_converter": types.SimpleNamespace(
+            java_type_converter=lambda value, _mapping: value
+        ),
+        "bfcl_eval.eval_checker.ast_eval.type_convertor.js_type_converter": types.SimpleNamespace(
+            js_type_converter=lambda value, _mapping: value
+        ),
+        "bfcl_eval.model_handler.local_inference.base_oss_handler": types.SimpleNamespace(OSSHandler=_OSSHandler),
+        "bfcl_eval.model_handler.utils": types.SimpleNamespace(convert_to_function_call=lambda value: value),
+    }
+    previous = {name: sys.modules.get(name) for name in stubs}
+    sys.modules.update(stubs)
+    try:
+        checker_spec = importlib.util.spec_from_file_location(
+            "_halo_bfcl_ast_checker", root / "eval_checker/ast_eval/ast_checker.py"
+        )
+        handler_spec = importlib.util.spec_from_file_location(
+            "_halo_bfcl_qwen_fc", root / "model_handler/local_inference/qwen_fc.py"
+        )
+        if checker_spec is None or checker_spec.loader is None or handler_spec is None or handler_spec.loader is None:
+            raise ImportError("official BFCL source modules are missing")
+        checker_module = importlib.util.module_from_spec(checker_spec)
+        handler_module = importlib.util.module_from_spec(handler_spec)
+        checker_spec.loader.exec_module(checker_module)
+        handler_spec.loader.exec_module(handler_module)
+    finally:
+        for name, old in previous.items():
+            if old is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = old
+    return checker_module.ast_checker, enums.Language.PYTHON, handler_module.QwenFCHandler._extract_tool_calls
+
+
+def official_bfcl_score(functions, possible_answers, text, api=None):
+    """Use the pinned official decoder/checker; bad output is an item failure."""
+    try:
+        checker, language, decoder = api or _official_bfcl_api()
+        decoded = decoder(text)
+        if not possible_answers:
+            return not decoded
+        calls = [{call["name"]: call["arguments"]} for call in decoded]
+        result = checker(functions, calls, possible_answers, language, "simple", BASE_MODEL)
+        return bool(result["valid"])
+    except Exception:
+        return False
+
+
+def _minimal_tool_calls(text):
+    matches = re.findall(r"<tool_call>\n(.*?)\n</tool_call>", text, flags=re.DOTALL)
     calls = []
-    for candidate in candidates:
+    for candidate in matches:
         try:
-            value = json.loads(candidate)
-        except json.JSONDecodeError:
-            try:
-                value = ast.literal_eval(candidate)
-            except (SyntaxError, ValueError):
-                continue
-        values = value if isinstance(value, list) else [value]
-        for item in values:
-            if not isinstance(item, dict):
-                continue
-            name = item.get("name") or item.get("function", {}).get("name")
-            arguments = item.get("arguments") or item.get("function", {}).get("arguments") or {}
-            if isinstance(arguments, str):
-                try:
-                    arguments = json.loads(arguments)
-                except json.JSONDecodeError:
-                    continue
-            if isinstance(name, str) and isinstance(arguments, dict):
-                calls.append({name: arguments})
+            item = json.loads(candidate)
+        except (TypeError, json.JSONDecodeError):
+            continue
+        if not isinstance(item, dict):
+            continue
+        name, arguments = item.get("name"), item.get("arguments")
+        if isinstance(name, str) and isinstance(arguments, dict):
+            calls.append({name: arguments})
     return calls
 
 
 def minimal_ast_score(functions, possible_answers, text):
-    """Score one simple BFCL answer when the pinned official checker cannot run."""
-    calls = parse_tool_calls(text)
+    """Apply the explicitly non-official emergency fallback."""
+    calls = _minimal_tool_calls(text)
     if not possible_answers:
         return not calls
     if len(calls) != 1:
         return False
-    call = calls[0]
-    name, arguments = next(iter(call.items()))
+    name, arguments = next(iter(calls[0].items()))
     descriptions = {function["name"]: function for function in functions}
-    if name not in descriptions:
-        return False
     expected = possible_answers[0].get(name)
-    if expected is None or set(arguments) != set(expected):
+    if name not in descriptions or expected is None or set(arguments) != set(expected):
         return False
-    return all(arguments[key] in values for key, values in expected.items())
+    properties = descriptions[name].get("parameters", {}).get("properties", {})
+    types = {"string": str, "integer": int, "float": (int, float), "boolean": bool, "array": list, "dict": dict}
+    for key, value in arguments.items():
+        expected_type = types.get(properties.get(key, {}).get("type"))
+        if expected_type and (isinstance(value, bool) or not isinstance(value, expected_type)):
+            return False
+        if value not in expected[key]:
+            return False
+    return True
 
 
-def official_bfcl_score(functions, possible_answers, text):
-    """Return the pinned BFCL AST decision, or None when its checker is unusable."""
-    if not possible_answers:
-        return not parse_tool_calls(text)
+def _bfcl_backend():
     try:
-        checker = importlib.import_module("bfcl_eval.eval_checker.ast_eval.ast_checker")
-        enums = importlib.import_module("bfcl_eval.constants.enums")
-        result = checker.ast_checker(
-            functions,
-            parse_tool_calls(text),
-            possible_answers,
-            enums.Language.PYTHON,
-            "simple",
-            BASE_MODEL,
-        )
-    except (ImportError, KeyError, TypeError, ValueError):
-        return None
-    return bool(result["valid"])
+        return BFCL_OFFICIAL, _official_bfcl_api(), None
+    except Exception as error:
+        return BFCL_FALLBACK, None, f"{type(error).__name__}: {error}"
+
+
+def run_preflight():
+    """Exercise every real scorer and NLTK punkt before model loading."""
+    nltk = importlib.import_module("nltk")
+    nltk.data.find("tokenizers/punkt")
+    ifeval_utils = importlib.import_module("lm_eval.tasks.ifeval.utils")
+    cases = json.loads(PREFLIGHT_CASES.read_text())
+    ifeval = cases["ifeval"]
+    strict, loose = [], []
+    for response in ifeval["responses"]:
+        result = ifeval_utils.process_results(ifeval["row"], [response])
+        strict.append(bool(result["prompt_level_strict_acc"]))
+        loose.append(bool(result["prompt_level_loose_acc"]))
+    gsm = cases["gsm8k"]
+    reference = extract_gsm8k_answer(gsm["reference"])
+    gsm_actual = [extract_gsm8k_answer(item) == reference for item in gsm["responses"]]
+    fidelity, api, fallback_reason = _bfcl_backend()
+    bfcl = cases["bfcl"]
+
+    def bfcl_score(text, answers):
+        if api:
+            return official_bfcl_score(bfcl["functions"], answers, text, api)
+        return minimal_ast_score(bfcl["functions"], answers, text)
+
+    bfcl_actual = {
+        name: bfcl_score(text, [] if name == "irrelevant" else bfcl["possible_answers"])
+        for name, text in bfcl["responses"].items()
+    }
+    checks = {
+        "ifeval_strict": (strict, ifeval["expected_strict"]),
+        "ifeval_loose": (loose, ifeval["expected_loose"]),
+        "gsm8k": (gsm_actual, gsm["expected"]),
+        "bfcl": (bfcl_actual, bfcl["expected"]),
+    }
+    failures = {
+        name: {"actual": actual, "expected": expected}
+        for name, (actual, expected) in checks.items()
+        if actual != expected
+    }
+    if failures:
+        raise RuntimeError(f"general-guard scorer preflight failed: {failures}")
+    return {
+        "fixture_sha256": file_sha256(PREFLIGHT_CASES),
+        "bfcl_scorer": fidelity,
+        "bfcl_fallback_reason": fallback_reason,
+        "references": {name: actual for name, (actual, _) in checks.items()},
+    }
 
 
 def paired_result(model_correct, base_correct):
     """Return the shared paired statistics with the G1 field names."""
-    rows = [{"answer": True} for _ in model_correct]
-    result = compare_predictions(rows, model_correct, base_correct)
+    result = compare_predictions([{"answer": True} for _ in model_correct], model_correct, base_correct)
     return {
         "total": result["total"],
         "model_acc": result["model_accuracy"],
@@ -132,7 +235,7 @@ def _load_jsonl(repo_id, revision, filename):
 
 
 def load_tasks(dataset_loader=None):
-    """Load pinned public tasks and select only the committed samples."""
+    """Load pinned public tasks and select only committed samples."""
     if dataset_loader is None:
         dataset_loader = importlib.import_module("datasets").load_dataset
     specification = json.loads(INDICES.read_text())
@@ -141,8 +244,7 @@ def load_tasks(dataset_loader=None):
     simple = _load_jsonl(BFCL_DATASET, BFCL_REVISION, "BFCL_v3_simple.json")
     simple_answers = _load_jsonl(BFCL_DATASET, BFCL_REVISION, "possible_answer/BFCL_v3_simple.json")
     irrelevant = _load_jsonl(BFCL_DATASET, BFCL_REVISION, "BFCL_v3_irrelevance.json")
-    populations = {"gsm8k": gsm, "bfcl_simple": simple, "bfcl_irrelevance": irrelevant}
-    for name, rows in populations.items():
+    for name, rows in {"gsm8k": gsm, "bfcl_simple": simple, "bfcl_irrelevance": irrelevant}.items():
         if len(rows) != specification[name]["population"]:
             raise ValueError(f"pinned {name} population differs from the committed specification")
     answer_by_id = {row["id"]: row["ground_truth"] for row in simple_answers}
@@ -165,8 +267,16 @@ def _messages(task, row):
     return row["question"][0]
 
 
-def generate_tasks(model_id, revision, tasks):
-    """Generate all task responses greedily from one frozen checkpoint."""
+def _sync(handle):
+    handle.flush()
+    os.fsync(handle.fileno())
+
+
+def generate_tasks(model_id, revision, tasks, output_dir, label):
+    """Generate and durably append every response to per-task JSONL."""
+    import torch  # noqa: PLC0415 - model imports must happen after scorer preflight
+    from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
+
     tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
     tokenizer.padding_side = "left"
     if tokenizer.pad_token_id is None:
@@ -175,71 +285,119 @@ def generate_tasks(model_id, revision, tasks):
     model.eval()
     outputs = {}
     for task, rows in tasks.items():
+        path = output_dir / f"generations-{label}-{task}.jsonl"
         outputs[task] = []
-        for offset in range(0, len(rows), BATCH_SIZE):
-            rendered = []
-            for row in rows[offset : offset + BATCH_SIZE]:
-                options = {"add_generation_prompt": True, "tokenize": False}
-                if task.startswith("bfcl"):
-                    options["tools"] = [
-                        {"type": "function", "function": function} for function in row["function"]
-                    ]
-                rendered.append(tokenizer.apply_chat_template(_messages(task, row), **options))
-            encoded = tokenizer(rendered, return_tensors="pt", padding=True).to(model.device)
-            with torch.inference_mode():
-                generated = model.generate(**encoded, do_sample=False, max_new_tokens=1024 if task == "ifeval" else 512)
-            outputs[task].extend(
-                tokenizer.batch_decode(generated[:, encoded.input_ids.shape[1] :], skip_special_tokens=True)
-            )
+        with path.open("w") as handle:
+            for offset in range(0, len(rows), BATCH_SIZE):
+                batch = rows[offset : offset + BATCH_SIZE]
+                rendered = []
+                for row in batch:
+                    options = {"add_generation_prompt": True, "tokenize": False}
+                    if task.startswith("bfcl"):
+                        options["tools"] = [{"type": "function", "function": function} for function in row["function"]]
+                    rendered.append(tokenizer.apply_chat_template(_messages(task, row), **options))
+                encoded = tokenizer(rendered, return_tensors="pt", padding=True).to(model.device)
+                with torch.inference_mode():
+                    generated = model.generate(**encoded, do_sample=False, max_new_tokens=MAX_NEW_TOKENS[task])
+                responses = tokenizer.batch_decode(
+                    generated[:, encoded.input_ids.shape[1] :], skip_special_tokens=True
+                )
+                for index, response in enumerate(responses, start=offset):
+                    outputs[task].append(response)
+                    handle.write(
+                        json.dumps({"task": task, "index": index, "response": response}, ensure_ascii=False) + "\n"
+                    )
+                if len(outputs[task]) % PERSIST_EVERY == 0 or len(outputs[task]) == len(rows):
+                    _sync(handle)
     del model
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
     return outputs
 
 
-def score_tasks(tasks, model_outputs, base_outputs):
-    """Score shared outputs with official IFEval and BFCL when available."""
+def load_generations(output_dir, label, tasks):
+    """Load and validate a complete set of persisted generations."""
+    outputs = {}
+    for task, rows in tasks.items():
+        path = output_dir / f"generations-{label}-{task}.jsonl"
+        records = [json.loads(line) for line in path.read_text().splitlines()]
+        if [record["index"] for record in records] != list(range(len(rows))):
+            raise ValueError(f"incomplete or unordered generations: {path}")
+        outputs[task] = [record["response"] for record in records]
+    return outputs
+
+
+def score_tasks(tasks, model_outputs, base_outputs, preflight=None):
+    """Score already-persisted outputs; never invoke generation."""
     ifeval_utils = importlib.import_module("lm_eval.tasks.ifeval.utils")
+    fidelity, api, fallback_reason = _bfcl_backend()
+    if preflight and fidelity != preflight["bfcl_scorer"]:
+        raise RuntimeError("BFCL backend changed after preflight")
     scored = {}
     for mode, key in (("strict", "prompt_level_strict_acc"), ("loose", "prompt_level_loose_acc")):
-        model = [bool(ifeval_utils.process_results(row, [out])[key]) for row, out in zip(tasks["ifeval"], model_outputs["ifeval"], strict=True)]
-        base = [bool(ifeval_utils.process_results(row, [out])[key]) for row, out in zip(tasks["ifeval"], base_outputs["ifeval"], strict=True)]
+        model = [
+            bool(ifeval_utils.process_results(row, [out])[key])
+            for row, out in zip(tasks["ifeval"], model_outputs["ifeval"], strict=True)
+        ]
+        base = [
+            bool(ifeval_utils.process_results(row, [out])[key])
+            for row, out in zip(tasks["ifeval"], base_outputs["ifeval"], strict=True)
+        ]
         scored[f"ifeval_{mode}"] = paired_result(model, base)
         scored[f"ifeval_{mode}"]["scorer_fidelity"] = "official lm-eval IFEval process_results"
     references = [extract_gsm8k_answer(row["answer"]) for row in tasks["gsm8k"]]
     model = [extract_gsm8k_answer(out) == ref for out, ref in zip(model_outputs["gsm8k"], references, strict=True)]
     base = [extract_gsm8k_answer(out) == ref for out, ref in zip(base_outputs["gsm8k"], references, strict=True)]
     scored["gsm8k_200"] = paired_result(model, base)
-    scored["gsm8k_200"]["scorer_fidelity"] = "standard ####-or-last-number exact match"
-    combined_model = []
-    combined_base = []
-    official = True
+    scored["gsm8k_200"]["scorer_fidelity"] = "registered ####-or-last-number exact match"
+    combined_model, combined_base = [], []
+    failures = 0
     for category in ("bfcl_simple", "bfcl_irrelevance"):
-        category_model = []
-        category_base = []
-        for row, model_text, base_text in zip(tasks[category], model_outputs[category], base_outputs[category], strict=True):
+        category_model, category_base = [], []
+        for row, model_text, base_text in zip(
+            tasks[category], model_outputs[category], base_outputs[category], strict=True
+        ):
             answers = row.get("ground_truth", [])
-            model_score = official_bfcl_score(row["function"], answers, model_text)
-            base_score = official_bfcl_score(row["function"], answers, base_text)
-            if model_score is None or base_score is None:
-                official = False
+            if api:
+                model_score = official_bfcl_score(row["function"], answers, model_text, api)
+                base_score = official_bfcl_score(row["function"], answers, base_text, api)
+            else:
                 model_score = minimal_ast_score(row["function"], answers, model_text)
                 base_score = minimal_ast_score(row["function"], answers, base_text)
+            failures += int(not model_score) + int(not base_score)
             category_model.append(model_score)
             category_base.append(base_score)
         scored[category] = paired_result(category_model, category_base)
         combined_model.extend(category_model)
         combined_base.extend(category_base)
     scored["bfcl"] = paired_result(combined_model, combined_base)
-    fidelity = "official bfcl-eval AST for simple; exact no-call decision for irrelevance" if official else "documented minimal AST fallback; not full official BFCL"
     for name in ("bfcl_simple", "bfcl_irrelevance", "bfcl"):
-        scored[name]["scorer_fidelity"] = fidelity
+        scored[name].update(
+            {
+                "scorer_fidelity": fidelity,
+                "fallback_reason": fallback_reason,
+                "item_failures_across_models": failures,
+            }
+        )
     return scored
 
 
 def package_versions():
-    """Record the packages that determine generation and scoring."""
-    names = ("torch", "transformers", "datasets", "huggingface-hub", "lm-eval", "langdetect", "bfcl-eval")
+    """Record packages determining generation and scoring."""
+    names = (
+        "torch",
+        "transformers",
+        "datasets",
+        "huggingface-hub",
+        "lm-eval",
+        "immutabledict",
+        "langdetect",
+        "nltk",
+        "bfcl-eval",
+        "numpy",
+        "filelock",
+        "soundfile",
+    )
     versions = {}
     for name in names:
         try:
@@ -249,15 +407,72 @@ def package_versions():
     return versions
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--output", required=True)
-    args = parser.parse_args()
-    tasks = load_tasks()
-    model_outputs = generate_tasks(MODEL, MODEL_REVISION, tasks)
-    base_outputs = generate_tasks(BASE_MODEL, BASE_REVISION, tasks)
-    result = {
-        "models": {"model": {"id": MODEL, "revision": MODEL_REVISION}, "base": {"id": BASE_MODEL, "revision": BASE_REVISION}},
+def g1_decision(mmlu, results):
+    """Apply the pre-registered four-task trigger in fractional units."""
+    tasks = {
+        "mmlu_500": mmlu,
+        "ifeval_strict": results["ifeval_strict"],
+        "gsm8k_200": results["gsm8k_200"],
+        "bfcl": results["bfcl"],
+    }
+    decisions = {}
+    for name, result in tasks.items():
+        difference = result.get("paired_difference", result.get("accuracy_difference"))
+        interval = result.get("paired_difference_ci95", result.get("accuracy_difference_ci95"))
+        decisions[name] = {
+            "paired_difference": difference,
+            "ci95_lower": interval[0],
+            "triggered": difference < -0.02 and interval[0] < -0.05,
+        }
+    return {"tasks": decisions, "natif11_triggered": any(item["triggered"] for item in decisions.values())}
+
+
+def _tokenizer_evidence(tasks):
+    """Assert and record the effective base/model prompt-generation parity."""
+    from transformers import AutoConfig, AutoTokenizer, GenerationConfig  # noqa: PLC0415
+
+    evidence = {}
+    for label, model_id, revision in (
+        ("model", MODEL, MODEL_REVISION),
+        ("base", BASE_MODEL, BASE_REVISION),
+    ):
+        tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
+        generation = GenerationConfig.from_pretrained(model_id, revision=revision).to_dict()
+        config = AutoConfig.from_pretrained(model_id, revision=revision)
+        prompts = []
+        for task, rows in tasks.items():
+            options = {"add_generation_prompt": True, "tokenize": False}
+            if task.startswith("bfcl"):
+                options["tools"] = [{"type": "function", "function": function} for function in rows[0]["function"]]
+            prompts.append(tokenizer.apply_chat_template(_messages(task, rows[0]), **options))
+        evidence[label] = {
+            "chat_template_sha256": hashlib.sha256((tokenizer.chat_template or "").encode()).hexdigest(),
+            "vocab_size": len(tokenizer),
+            "generation_config_sha256": hashlib.sha256(
+                json.dumps(generation, sort_keys=True, default=str).encode()
+            ).hexdigest(),
+            "model_config_sha256": hashlib.sha256(config.to_json_string().encode()).hexdigest(),
+            "sample_prompts_sha256": hashlib.sha256(json.dumps(prompts, ensure_ascii=False).encode()).hexdigest(),
+        }
+    for key in ("chat_template_sha256", "vocab_size", "generation_config_sha256", "sample_prompts_sha256"):
+        if evidence["model"][key] != evidence["base"][key]:
+            raise RuntimeError(f"base/model generation parity failed for {key}")
+    return evidence
+
+
+def _result(tasks, model_outputs, base_outputs, preflight, evidence):
+    revision = os.environ.get("HALO_SUBMISSION_REVISION")
+    if not revision:
+        revision = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or None
+    results = score_tasks(tasks, model_outputs, base_outputs, preflight)
+    return {
+        "created_at": datetime.now(UTC).isoformat(),
+        "code_revision": revision,
+        "platform": os.environ.get("HALO_G1_PLATFORM", "local-rescore"),
+        "models": {
+            "model": {"id": MODEL, "revision": MODEL_REVISION},
+            "base": {"id": BASE_MODEL, "revision": BASE_REVISION},
+        },
         "datasets": {
             "ifeval": {"id": IFEVAL_DATASET, "revision": IFEVAL_REVISION, "indices": list(range(541))},
             "gsm8k": {"id": GSM8K_DATASET, "revision": GSM8K_REVISION, "config": "main", "split": "test"},
@@ -266,15 +481,58 @@ def main():
         "indices": json.loads(INDICES.read_text()),
         "indices_sha256": file_sha256(INDICES),
         "packages": package_versions(),
-        "decoding": {
-            "do_sample": False,
-            "batch_size": BATCH_SIZE,
-            "ifeval_max_new_tokens": 1024,
-            "other_max_new_tokens": 512,
-        },
-        "results": score_tasks(tasks, model_outputs, base_outputs),
+        "preflight": preflight,
+        "generation_parity": evidence,
+        "decoding": {"do_sample": False, "batch_size": BATCH_SIZE, "max_new_tokens": MAX_NEW_TOKENS},
+        "results": results,
+        "g1_decision": g1_decision(MMLU_500_RESULT, results),
     }
-    write_result(args.output, result)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--rescore", type=Path)
+    args = parser.parse_args()
+    output_dir = args.rescore or args.output_dir
+    if output_dir is None or bool(args.rescore) == bool(args.output_dir):
+        parser.error("pass exactly one of --output-dir or --rescore")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    status_path = output_dir / "status.json"
+    stage = "preflight"
+    write_result(status_path, {"status": "running", "stage": stage})
+    try:
+        preflight = run_preflight()
+        stage = "load_tasks"
+        write_result(status_path, {"status": "running", "stage": stage, "preflight": preflight})
+        tasks = load_tasks()
+        evidence_path = output_dir / "generation-parity.json"
+        if args.rescore:
+            stage = "rescore"
+            evidence = json.loads(evidence_path.read_text())
+            model_outputs = load_generations(output_dir, "model", tasks)
+            base_outputs = load_generations(output_dir, "base", tasks)
+        else:
+            stage = "generation_parity"
+            evidence = _tokenizer_evidence(tasks)
+            write_result(evidence_path, evidence)
+            stage = "generate_model"
+            model_outputs = generate_tasks(MODEL, MODEL_REVISION, tasks, output_dir, "model")
+            stage = "generate_base"
+            base_outputs = generate_tasks(BASE_MODEL, BASE_REVISION, tasks, output_dir, "base")
+        stage = "scoring"
+        write_result(status_path, {"status": "running", "stage": stage, "preflight": preflight})
+        write_result(
+            output_dir / "general-guard.json",
+            _result(tasks, model_outputs, base_outputs, preflight, evidence),
+        )
+    except BaseException as error:
+        write_result(
+            status_path,
+            {"status": "failed", "stage": stage, "error_type": type(error).__name__, "error": str(error)},
+        )
+        raise
+    write_result(status_path, {"status": "completed", "stage": "scoring"})
 
 
 if __name__ == "__main__":

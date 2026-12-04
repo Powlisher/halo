@@ -1,0 +1,25 @@
+{
+  "ifeval": {
+    "row": {"key": 0, "prompt": "Answer without commas.", "instruction_id_list": ["punctuation:no_comma"], "kwargs": [{}]},
+    "responses": ["A short answer", "A short, answer"],
+    "expected_strict": [true, false],
+    "expected_loose": [true, false]
+  },
+  "gsm8k": {
+    "reference": "work\n#### 1,234",
+    "responses": ["calculation\n#### 1234", "calculation\n#### 1235"],
+    "expected": [true, false]
+  },
+  "bfcl": {
+    "functions": [{"name": "multiply", "parameters": {"type": "dict", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}, "required": ["x", "y"]}}],
+    "possible_answers": [{"multiply": {"x": [6], "y": [7]}}],
+    "responses": {
+      "valid": "<tool_call>\n{\"name\":\"multiply\",\"arguments\":{\"x\":6,\"y\":7}}\n</tool_call>",
+      "broken_json": "<tool_call>\n{broken\n</tool_call>",
+      "unknown_function": "<tool_call>\n{\"name\":\"divide\",\"arguments\":{\"x\":6,\"y\":7}}\n</tool_call>",
+      "wrong_argument_type": "<tool_call>\n{\"name\":\"multiply\",\"arguments\":{\"x\":\"six\",\"y\":7}}\n</tool_call>",
+      "irrelevant": "There is no relevant tool for this request."
+    },
+    "expected": {"valid": true, "broken_json": false, "unknown_function": false, "wrong_argument_type": false, "irrelevant": true}
+  }
+}
