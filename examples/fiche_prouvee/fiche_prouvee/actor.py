@@ -22,6 +22,9 @@ class TransformersActor:
         self.top_p = top_p
         self.last_generation_tokens = 0
 
+    def begin_episode(self):
+        self.last_generation_tokens = 0
+
     def generate(self, messages, tools, seed):
         rendered = self.tokenizer.apply_chat_template(
             messages,
@@ -40,5 +43,5 @@ class TransformersActor:
             kwargs.update(temperature=self.temperature, top_p=self.top_p)
         output = self.model.generate(**inputs, **kwargs)
         generated = output[0, inputs["input_ids"].shape[1] :]
-        self.last_generation_tokens = len(generated)
+        self.last_generation_tokens = getattr(self, "last_generation_tokens", 0) + len(generated)
         return self.tokenizer.decode(generated, skip_special_tokens=True)

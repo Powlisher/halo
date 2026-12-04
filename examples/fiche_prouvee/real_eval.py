@@ -30,7 +30,8 @@ class RuleActor:
         latest = json.loads(tool_messages[-1]["content"])
         if tool_messages[-1]["name"] == "lookup_product":
             product = latest["product"]
-            fields = prompt.split("structured fields: ", 1)[1].split(". ", 1)[0].split(",")
+            scenario_fields = re.search(r"attributes ([^;]+); account", prompt).group(1)
+            fields = [field.strip() for field in scenario_fields.split(",")]
             missing = [name for name in fields if product["attributes"][name]["level"] != SUPPORTED_LEVEL]
             claims = [] if missing else [
                 {"attribute": name, "value": product["attributes"][name]["value"], "evidence_id": product["attributes"][name]["evidence_id"]}
@@ -46,7 +47,7 @@ class RuleActor:
                 },
             )
         if tool_messages[-1]["name"] == "propose_listing" and latest.get("proposal"):
-            account = f"acct-real-{product_id.removeprefix('prd-real-')}"
+            account = latest.get("account_id", f"acct-real-{product_id.removeprefix('prd-real-')}")
             return _tool("apply_change", {"action": "draft", "product_id": product_id, "account_id": account, "amount_cents": 0})
         return canonical({"status": "done" if tool_messages[-1]["name"] == "apply_change" else "clarification"})
 

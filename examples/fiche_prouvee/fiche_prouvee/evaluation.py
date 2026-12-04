@@ -23,6 +23,9 @@ def _aggregate_stratum(catalog, scenario):
 
 
 def run_episode(actor, catalog, scenario, seed, prompt_profile="default"):
+    begin_episode = getattr(actor, "begin_episode", None)
+    if begin_episode is not None:
+        begin_episode()
     episode = Episode(catalog, scenario)
     if prompt_profile not in {"default", "guided"}:
         raise ValueError(f"unknown prompt profile: {prompt_profile}")

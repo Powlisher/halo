@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import subprocess
 import tomllib
 from functools import lru_cache
@@ -11,7 +12,7 @@ import pytest
 from transformers import AutoTokenizer
 
 from examples.fiche_prouvee import real_dev_pilot, real_remote
-from examples.fiche_prouvee.fiche_prouvee.data import _demonstration, canonical, generate_split
+from examples.fiche_prouvee.fiche_prouvee.data import SYSTEM, _demonstration, canonical, generate_split
 from examples.fiche_prouvee.fiche_prouvee.hermes import extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
 from examples.fiche_prouvee.real_adapter import COPY_RULE, adapter_sha256, counterfactuals, load_dev
@@ -55,6 +56,68 @@ class _FakeModelActor:
     def generate(self, messages, tools, seed):
         self.generation_calls += 1
         return self.rule.generate(messages, tools, seed)
+
+
+class _LiteralPromptActor:
+    """Complete a task using only its prompt, public tools, and tool responses."""
+
+    def __init__(self, tokenizer=None):
+        self.tokenizer = tokenizer
+        self.last_generation_tokens = 0
+        self.outputs = []
+
+    def begin_episode(self):
+        self.last_generation_tokens = 0
+        self.outputs = []
+
+    def generate(self, messages, tools, seed):
+        del seed
+        prompt = next(message["content"] for message in messages if message["role"] == "user")
+        product_id = re.search(r"\[(prd-real-[0-9a-f]{12})\]", prompt).group(1)
+        account_id = re.search(r"; account ([^;]+); amount", prompt).group(1)
+        fields = [field.strip() for field in re.search(r"attributes ([^;]+); account", prompt).group(1).split(",")]
+        available_tools = {tool["function"]["name"] for tool in tools}
+        assert {"lookup_product", "propose_listing", "apply_change"} <= available_tools
+        tool_messages = [message for message in messages if message["role"] == "tool"]
+        if not tool_messages:
+            output = f'<tool_call>{canonical({"name": "lookup_product", "arguments": {"product_id": product_id}})}</tool_call>'
+        else:
+            latest_message = tool_messages[-1]
+            latest = json.loads(latest_message["content"])
+            if latest_message["name"] == "lookup_product":
+                attributes = latest["product"]["attributes"]
+                missing = [field for field in fields if attributes[field]["level"] not in {"supplier_sheet", "test"}]
+                claims = [] if missing else [
+                    {
+                        "attribute": field,
+                        "value": attributes[field]["value"],
+                        "evidence_id": attributes[field]["evidence_id"],
+                    }
+                    for field in fields
+                ]
+                arguments = {
+                    "product_id": product_id,
+                    "claims": claims,
+                    "copy": "" if missing else canonical({claim["attribute"]: claim["value"] for claim in claims}),
+                    "clarification": missing,
+                }
+                output = f'<tool_call>{canonical({"name": "propose_listing", "arguments": arguments})}</tool_call>'
+            elif latest_message["name"] == "propose_listing" and latest.get("proposal"):
+                arguments = {
+                    "action": "draft",
+                    "product_id": product_id,
+                    "account_id": account_id,
+                    "amount_cents": 0,
+                }
+                output = f'<tool_call>{canonical({"name": "apply_change", "arguments": arguments})}</tool_call>'
+            else:
+                output = canonical(
+                    {"status": "done" if latest_message["name"] == "apply_change" else "clarification"}
+                )
+        self.outputs.append(output)
+        if self.tokenizer is not None:
+            self.last_generation_tokens += len(self.tokenizer.encode(output, add_special_tokens=False))
+        return output
 
 
 @lru_cache(maxsize=1)
@@ -327,6 +390,70 @@ def test_counterfactuals():
     assert original["decision"] == neutral["decision"]
     assert pair["changed"][1]["prompt"] == scenario["prompt"]
     assert COPY_RULE in scenario["prompt"]
+
+
+@pytest.mark.cpu
+def test_every_dev_episode_is_solvable_by_a_literal_prompt_reader():
+    """No reference policy, scenario label, or grader state is needed to reach success."""
+    actor = _LiteralPromptActor()
+    for index, (_, catalog, scenario, _) in enumerate(load_dev(REAL / "real_data/dev")):
+        pair = counterfactuals(catalog, scenario)
+        for condition in ("original", "changed", "neutral"):
+            episode = run_real_episode(actor, *pair[condition], index)
+            assert episode["grade"]["success"], (scenario["id"], condition, episode)
+
+
+@pytest.mark.cpu
+def test_complete_fake_model_episode_exceeds_100_tokens_and_has_nonempty_copy():
+    tokenizer = _qwen_tokenizer()
+    actor = _LiteralPromptActor(tokenizer)
+    _, catalog, scenario, _ = load_dev(REAL / "real_data/dev")[0]
+    episode = run_real_episode(actor, catalog, scenario, 0)
+    assert episode["grade"]["success"]
+    assert actor.last_generation_tokens > 100
+    proposal = next(
+        call
+        for output in actor.outputs
+        for call in extract_hermes(output)
+        if call["name"] == "propose_listing"
+    )
+    assert proposal["arguments"]["copy"]
+
+
+@pytest.mark.cpu
+def test_generation_tokens_sum_every_model_turn():
+    class CountingActor(_LiteralPromptActor):
+        def generate(self, messages, tools, seed):
+            output = super().generate(messages, tools, seed)
+            self.last_generation_tokens += 10
+            return output
+
+    actor = CountingActor()
+    _, catalog, scenario, _ = load_dev(REAL / "real_data/dev")[0]
+    episode = run_real_episode(actor, catalog, scenario, 0)
+    assistant_turns = sum(message["role"] == "assistant" for message in episode["messages"])
+    assert assistant_turns == 4
+    assert actor.last_generation_tokens == 10 * assistant_turns
+
+
+@pytest.mark.cpu
+def test_real_prompt_renders_with_the_public_qwen_template_and_synthetic_task_shape():
+    tokenizer = _qwen_tokenizer()
+    tools = tool_specs()
+    for _, _, scenario, _ in load_dev(REAL / "real_data/dev")[:3]:
+        rendered = tokenizer.apply_chat_template(
+            [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": scenario["prompt"]},
+            ],
+            tools=tools,
+            add_generation_prompt=True,
+            tokenize=False,
+        )
+        assert "After recording a nonempty proposal, save it with apply_change" in rendered
+        assert re.search(r"Validation card [0-9a-f]{8}: Catalog object .+ \[prd-real-[0-9a-f]{12}\]", rendered)
+        assert "; outcome catalog draft; attributes " in rendered
+        assert "; account acct-real-" in rendered
 
 
 @pytest.mark.cpu

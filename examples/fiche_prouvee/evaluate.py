@@ -41,10 +41,16 @@ class MeasuredActor:
         self.generations = 0
         self.tokens_generated = 0
 
+    def begin_episode(self):
+        begin_episode = getattr(self.actor, "begin_episode", None)
+        if begin_episode is not None:
+            begin_episode()
+
     def generate(self, messages, tools, seed):
+        previous_tokens = getattr(self.actor, "last_generation_tokens", 0)
         text = self.actor.generate(messages, tools, seed)
         self.generations += 1
-        self.tokens_generated += self.actor.last_generation_tokens
+        self.tokens_generated += self.actor.last_generation_tokens - previous_tokens
         return text
 
 

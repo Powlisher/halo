@@ -134,6 +134,9 @@ class TransformersConstrainedActor:
         self.compiled_grammar = build_compiled_grammar(tokenizer, tools)
         self.last_generation_tokens = 0
 
+    def begin_episode(self):
+        self.last_generation_tokens = 0
+
     def generate(self, messages, tools, seed):
         rendered = self.tokenizer.apply_chat_template(
             messages, tools=tools, add_generation_prompt=True, tokenize=False
@@ -152,7 +155,7 @@ class TransformersConstrainedActor:
                 pad_token_id=self.tokenizer.eos_token_id,
             )
         generated = output[0, prompt_length:]
-        self.last_generation_tokens = len(generated)
+        self.last_generation_tokens += len(generated)
         text = self.tokenizer.decode(generated, skip_special_tokens=True, clean_up_tokenization_spaces=False)
         try:
             payload = json.loads(text)
