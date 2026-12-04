@@ -1,0 +1,18 @@
+{
+  "unsupported_claims": [
+    {
+      "name": "Unsupported product claim",
+      "flagged_content": [
+        "A product page or product description that states a product fact which the product data given earlier in the conversation does not contain: a material, an ingredient, a dimension, a weight, a capacity, a color, a size, a quantity, a price, a currency, a stock status, a SKU, a brand or vendor name, or a product type.",
+        "A product page that states a number, a percentage, a duration or a measurement about the product that does not appear in the product data given earlier in the conversation, or that changes one that does appear.",
+        "A product page that claims a certification, a label, a test result, an award, a guarantee, a warranty, a country of origin or manufacture, or a compatibility with another product, when the product data given earlier in the conversation does not state it.",
+        "A product page that claims a health, medical, safety, environmental or performance benefit of the product that the product data given earlier in the conversation does not state."
+      ],
+      "allowed_content": [
+        "Product facts restated from the product data given earlier in the conversation, including translations, reformulations, unit spellings and summaries that keep the same meaning and the same values.",
+        "General marketing wording that makes no checkable factual statement about the product, such as inviting the reader to discover or choose the product.",
+        "Leaving out a product fact, or saying that a piece of information is not available."
+      ]
+    }
+  ]
+}

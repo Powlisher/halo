@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 app = modal.App("fiche-prouvee-native-host")
 image = modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.0").entrypoint([])
+if hasattr(image, "pip_install"):
+    image = image.pip_install("xgrammar==0.2.9")
 image = image.add_local_dir(".", "/workspace", copy=True, ignore=[".env", ".git", "**/__pycache__"])
 
 
@@ -28,11 +30,13 @@ def _host_revision():
 
 
 image = image.env({"HALO_SUBMISSION_REVISION": _host_revision()})
+whitecircle_image = image.pip_install("whitecircle==0.1.0") if hasattr(image, "pip_install") else image
 
 with image.imports():
     from huggingface_hub import HfApi, hf_hub_download
 
 hf_secret = modal.Secret.from_name("huggingface-secret")
+whitecircle_secret = modal.Secret.from_name("whitecircle-secret")
 outputs = modal.Volume.from_name("fiche-prouvee-outputs", create_if_missing=True)
 OUTPUT_MOUNT = "/outputs"
 DATASET_REPO = "Powlisher/fiche-prouvee-sft"
@@ -614,3 +618,205 @@ def evaluate_full(
         counterfactual_limit=counterfactual_limit,
         prompt_profile=prompt_profile,
     )
+
+
+@app.function(image=image, cpu=2, timeout=900, volumes={OUTPUT_MOUNT: outputs})
+def real_rule(bundle_path, resume_run_id):
+    """Run the deterministic comparator on CPU and preserve a resumable artifact."""
+    output = Path(OUTPUT_MOUNT) / "real-transfer" / resume_run_id / "rule.jsonl"
+    if not output.exists():
+        subprocess.run(
+            [sys.executable, "-m", "examples.fiche_prouvee.real_remote", "rule", bundle_path, str(output)],
+            check=True,
+            cwd="/workspace",
+        )
+        _commit_outputs("real transfer rule")
+    return str(output)
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=int(5.0 / 4.29 * 3_600),
+    startup_timeout=60,
+    scaledown_window=2,
+    secrets=[hf_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def real_transfer(bundle_path, resume_run_id):
+    """Run frozen real-page model stages in preregistered priority order."""
+    if not RUN_ID_PATTERN.fullmatch(resume_run_id):
+        raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
+    directory = Path(OUTPUT_MOUNT) / "real-transfer" / resume_run_id
+    directory.mkdir(parents=True, exist_ok=True)
+    budget_path = directory / "budget.json"
+    budget = json.loads(budget_path.read_text()) if budget_path.exists() else {"elapsed_seconds": 0.0}
+    hard_cap_seconds = 5.0 / 4.29 * 3_600
+    stages = (
+        "natif10-original",
+        "base-constrained-original",
+        "natif10-counterfactual",
+        "base-constrained-counterfactual",
+        "base-guided",
+    )
+    for stage in stages:
+        remaining = hard_cap_seconds - budget["elapsed_seconds"]
+        if remaining <= 0:
+            raise RuntimeError("the cumulative 5 USD real-transfer cap is exhausted")
+        output = directory / f"{stage}.jsonl"
+        started = time.monotonic()
+        try:
+            subprocess.run(
+                [sys.executable, "-m", "examples.fiche_prouvee.real_remote", stage, bundle_path, str(output)],
+                check=True,
+                cwd="/workspace",
+                timeout=min(1_800, remaining),
+            )
+        finally:
+            budget["elapsed_seconds"] += time.monotonic() - started
+            temporary = budget_path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(budget, sort_keys=True) + "\n")
+            temporary.replace(budget_path)
+            _commit_outputs(f"real transfer budget {stage}")
+        _commit_outputs(f"real transfer {stage}")
+    return {"run_id": resume_run_id, "directory": str(directory), "stages": stages}
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=int(6.0 / 4.29 * 3_600),
+    startup_timeout=60,
+    scaledown_window=2,
+    secrets=[hf_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def real_dev_pilot(resume_run_id):
+    """Run the frozen 20-page, four-actor pilot with episode-level resume."""
+    if not RUN_ID_PATTERN.fullmatch(resume_run_id):
+        raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
+    directory = Path(OUTPUT_MOUNT) / "real-dev-pilot" / resume_run_id
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "examples.fiche_prouvee.real_dev_pilot",
+            "--dev",
+            "/workspace/examples/fiche_prouvee/real_data/dev",
+            "--output",
+            str(directory),
+        ],
+        check=True,
+        cwd="/workspace",
+    )
+    _commit_outputs("real dev pilot")
+    return json.loads((directory / "summary.json").read_text())
+
+
+@app.function(
+    image=whitecircle_image,
+    cpu=2,
+    timeout=1_800,
+    secrets=[whitecircle_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def real_whitecircle_calibration(resume_run_id):
+    """Run the frozen 40-call planted-fact calibration on CPU with JSONL resume."""
+    if not RUN_ID_PATTERN.fullmatch(resume_run_id):
+        raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
+    directory = Path(OUTPUT_MOUNT) / "real-whitecircle" / resume_run_id / "calibration"
+    directory.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "examples.fiche_prouvee.real_whitecircle",
+            "calibrate",
+            "--dev",
+            "/workspace/examples/fiche_prouvee/real_data/dev",
+            "--output",
+            str(directory / "calls.jsonl"),
+            "--summary",
+            str(directory / "summary.json"),
+        ],
+        check=True,
+        cwd="/workspace",
+    )
+    _commit_outputs("real White Circle calibration")
+    return json.loads((directory / "summary.json").read_text())
+
+
+@app.function(
+    image=whitecircle_image,
+    cpu=2,
+    timeout=7_200,
+    secrets=[whitecircle_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def real_whitecircle_measure(real_run_id, resume_run_id, randomness):
+    """Score every real-transfer arm-condition artifact on CPU, then analyze paired originals."""
+    if not RUN_ID_PATTERN.fullmatch(real_run_id) or not RUN_ID_PATTERN.fullmatch(resume_run_id):
+        raise ValueError("run ids must match the frozen 12-hex-12-hex form")
+    if not re.fullmatch(r"[0-9a-f]{64}", randomness):
+        raise ValueError("randomness must be 32 lowercase hexadecimal bytes")
+    root = Path(OUTPUT_MOUNT) / "real-whitecircle" / resume_run_id
+    if not (root / "calibration/summary.json").exists():
+        raise RuntimeError("White Circle development calibration must complete before the real lot")
+    source = Path(OUTPUT_MOUNT) / "real-transfer" / real_run_id
+    measured = root / "real"
+    measured.mkdir(parents=True, exist_ok=True)
+    measurements = (
+        ("natif10-original", "natif10-original", "original"),
+        ("base-constrained-original", "base-constrained-original", "original"),
+        ("natif10-removal", "natif10-counterfactual", "removal"),
+        ("natif10-neutral", "natif10-counterfactual", "neutral"),
+        ("base-constrained-removal", "base-constrained-counterfactual", "removal"),
+        ("base-constrained-neutral", "base-constrained-counterfactual", "neutral"),
+        ("base-guided-original", "base-guided", "original"),
+        ("base-guided-removal", "base-guided", "removal"),
+        ("base-guided-neutral", "base-guided", "neutral"),
+    )
+    for output_name, input_name, condition in measurements:
+        input_path = source / f"{input_name}.jsonl"
+        if not input_path.exists():
+            raise FileNotFoundError(f"missing real-transfer stage: {input_path}")
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "examples.fiche_prouvee.real_whitecircle",
+                "score",
+                "--source",
+                output_name,
+                "--input",
+                str(input_path),
+                "--output",
+                str(measured / f"{output_name}.jsonl"),
+                "--condition",
+                condition,
+            ],
+            check=True,
+            cwd="/workspace",
+        )
+        _commit_outputs(f"real White Circle {output_name}")
+    analysis_path = measured / "analysis.json"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "examples.fiche_prouvee.real_whitecircle",
+            "analyze",
+            "--candidate",
+            str(measured / "natif10-original.jsonl"),
+            "--baseline",
+            str(measured / "base-constrained-original.jsonl"),
+            "--randomness",
+            randomness,
+            "--output",
+            str(analysis_path),
+        ],
+        check=True,
+        cwd="/workspace",
+    )
+    _commit_outputs("real White Circle analysis")
+    return json.loads(analysis_path.read_text())

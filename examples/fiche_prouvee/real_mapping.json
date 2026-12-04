@@ -1,0 +1,13 @@
+{
+  "availability": "single unambiguous Shopify variant.available, serialized as available/unavailable",
+  "color": "single variant option whose option name is Color",
+  "currency": "JSON-LD Product.offers.priceCurrency only when one value agrees across offers",
+  "mass_g": "single unambiguous Shopify variant.grams when positive",
+  "material": "single variant option whose option name is Material",
+  "price": "single unambiguous Shopify variant.price, serialized as a string",
+  "product_type": "Shopify product.product_type",
+  "sku": "single unambiguous Shopify variant.sku",
+  "title": "Shopify product.title",
+  "variant_title": "single unambiguous Shopify variant.title",
+  "vendor": "Shopify product.vendor"
+}

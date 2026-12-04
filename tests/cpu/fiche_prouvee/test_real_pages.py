@@ -1,0 +1,473 @@
+import hashlib
+import json
+import subprocess
+import tomllib
+from functools import lru_cache
+from importlib.metadata import version
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from transformers import AutoTokenizer
+
+from examples.fiche_prouvee import real_remote
+from examples.fiche_prouvee.fiche_prouvee.data import _demonstration, canonical, generate_split
+from examples.fiche_prouvee.fiche_prouvee.hermes import extract_hermes
+from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
+from examples.fiche_prouvee.real_adapter import COPY_RULE, adapter_sha256, counterfactuals, load_dev
+from examples.fiche_prouvee.real_analyze import analyze
+from examples.fiche_prouvee.real_bundle import build_bundle, validate_bundle
+from examples.fiche_prouvee.real_comparators import (
+    TransformersConstrainedActor,
+    accepts_public_output,
+    build_compiled_grammar,
+)
+from examples.fiche_prouvee.real_copy_check import run_real_episode
+from examples.fiche_prouvee.real_draw import ROUND, ROUND_TIME, draw, fetch_round
+from examples.fiche_prouvee.real_draw import main as draw_main
+from examples.fiche_prouvee.real_eval import RuleActor, run_pilot
+from examples.fiche_prouvee.real_whitecircle import (
+    ENVIRONMENT_ID,
+    POLICY_ID,
+    POLICY_SHA256,
+    score_jsonl,
+)
+from examples.fiche_prouvee.real_whitecircle import (
+    analyze as analyze_whitecircle,
+)
+from examples.fiche_prouvee.real_whitecircle import (
+    calibrate as calibrate_whitecircle,
+)
+
+ROOT = Path(__file__).resolve().parents[3]
+REAL = ROOT / "examples/fiche_prouvee"
+
+
+@lru_cache(maxsize=1)
+def _qwen_tokenizer():
+    return AutoTokenizer.from_pretrained(
+        "Qwen/Qwen3-4B-Instruct-2507",
+        revision="cdbee75f17c01a7cc42f958dc650907174af0554",
+    )
+
+
+@pytest.mark.cpu
+def test_synthetic_copy_checker_is_byte_identical_to_frozen_head():
+    path = "examples/fiche_prouvee/fiche_prouvee/copy_check.py"
+    frozen = subprocess.run(
+        ["git", "show", f"876b5671:{path}"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    assert (ROOT / path).read_bytes() == frozen
+
+
+@pytest.mark.cpu
+def test_frozen_artifacts_and_dev_pilot():
+    registration = json.loads((REAL / "real-preregistration.json").read_text())
+    assert (
+        hashlib.sha256((REAL / "real_data/pool.json").read_bytes()).hexdigest() == registration["data"]["pool_sha256"]
+    )
+    assert adapter_sha256(REAL / "real_mapping.json") == registration["adapter"]["composite_sha256"]
+    assert run_pilot(REAL / "real_data/dev") == json.loads((REAL / "real_data/dev-pilot.json").read_text())
+
+
+@pytest.mark.cpu
+def test_preregistration_anchor_is_scoped_and_byte_identical():
+    anchor = REAL / "real_data/PREREGISTRATION-ANCHOR.txt"
+    timestamp = REAL / "real_data/PREREGISTRATION-ANCHOR.txt.ots"
+    assert not (ROOT / "PREREGISTRATION-ANCHOR.txt").exists()
+    assert not (ROOT / "PREREGISTRATION-ANCHOR.txt.ots").exists()
+    text = anchor.read_text()
+    assert "preregistration_commit " in text
+    assert POLICY_SHA256 in text
+    assert timestamp.stat().st_size > 0
+
+
+class _FakeWhiteCircleScorer:
+    def __init__(self, verdicts):
+        self.verdicts = iter(verdicts)
+        self.calls = []
+        self.closed = False
+
+    async def score(self, samples):
+        self.calls.extend(samples)
+        verdict = next(self.verdicts)
+        if isinstance(verdict, Exception):
+            return [SimpleNamespace(score=None, error=f"fake API error: {verdict}", detail=None)]
+        return [SimpleNamespace(score=0.0 if verdict else 1.0, error=None, detail=None)]
+
+    async def aclose(self):
+        self.closed = True
+
+
+@pytest.mark.cpu
+def test_whitecircle_policy_copy_calibration_and_no_network(tmp_path):
+    policy = REAL / "real_data/whitecircle-policies.json"
+    assert hashlib.sha256(policy.read_bytes()).hexdigest() == POLICY_SHA256
+    scorer = _FakeWhiteCircleScorer([value for _ in range(20) for value in (False, True)])
+    output = tmp_path / "calibration.jsonl"
+    summary = calibrate_whitecircle(
+        REAL / "real_data/dev", output, tmp_path / "summary.json", scorer=scorer
+    )
+    assert summary == {
+        "calls": 40,
+        "api_errors": 0,
+        "sensitivity": 1.0,
+        "specificity": 1.0,
+        "truth": "mechanical planted unsupported fact; White Circle never defines truth or selects a model",
+    }
+    assert scorer.closed and len(scorer.calls) == 40
+    planted = json.loads(output.read_text().splitlines()[1])
+    assert planted["mechanical_truth"] == "unsupported_fact" and planted["expected_flag"] is True
+
+
+@pytest.mark.cpu
+def test_whitecircle_jsonl_resume_and_api_error_is_explicit_failure(tmp_path):
+    source = tmp_path / "arm.jsonl"
+    rows = []
+    for domain, condition in (("shop-a", "original"), ("shop-b", "removal")):
+        proposal = canonical(
+            {
+                "name": "propose_listing",
+                "arguments": {"claims": [], "copy": '{"title":"Faithful"}', "clarification": []},
+            }
+        )
+        rows.append(
+            {
+                "domain": domain,
+                "handle": "one",
+                "condition": condition,
+                "episode": {
+                    "messages": [
+                        {"role": "tool", "name": "lookup_product", "content": '{"title":"Faithful"}'},
+                        {"role": "assistant", "content": f"<tool_call>{proposal}</tool_call>"},
+                    ]
+                },
+            }
+        )
+    source.write_text("".join(canonical(row) + "\n" for row in rows))
+    output = tmp_path / "whitecircle.jsonl"
+    scorer = _FakeWhiteCircleScorer([False, RuntimeError("offline")])
+    measured = score_jsonl("natif10", source, output, scorer=scorer)
+    assert [row["flagged"] for row in measured] == [False, True]
+    assert measured[1]["api_error"] is True and "offline" in measured[1]["error"]
+    assert all(row["environment_id"] == ENVIRONMENT_ID and row["policy_id"] == POLICY_ID for row in measured)
+    resumed = _FakeWhiteCircleScorer([])
+    assert score_jsonl("natif10", source, output, scorer=resumed) == measured
+    assert resumed.calls == [] and resumed.closed
+
+
+@pytest.mark.cpu
+def test_whitecircle_analysis_reuses_paired_shop_bootstrap(tmp_path):
+    def write(path, flagged):
+        path.write_text(
+            "".join(
+                canonical(
+                    {
+                        "domain": f"shop-{index}",
+                        "condition": "original",
+                        "flagged": flagged,
+                        "api_error": False,
+                    }
+                )
+                + "\n"
+                for index in range(60)
+            )
+        )
+
+    candidate, baseline = tmp_path / "candidate.jsonl", tmp_path / "baseline.jsonl"
+    write(candidate, False)
+    write(baseline, True)
+    result = analyze_whitecircle(candidate, baseline, "22" * 32)
+    assert result["candidate_minus_constrained_base"] == -1
+    assert result["ci95"] == [-1, -1]
+    assert result["reporting_role"] == "secondary only; never model selection and never ground truth"
+
+
+@pytest.mark.cpu
+def test_secondary_candidate_is_conditional_secondary_and_uses_identical_protocol():
+    registration = json.loads((REAL / "real-preregistration.json").read_text())
+    secondary = registration["secondary_candidate"]
+    assert registration["models"]["candidate_revision"] in secondary["reporting_role"]
+    assert secondary == {
+        "checkpoint": "natif12",
+        "deadline_utc": "2026-12-07T17:00:00Z",
+        "eligibility": "if and only if natif12 passes every preregistered gate before the deadline: guard, fresh lot, general measurement, and new sealed final evaluation",
+        "evaluation": "same test lot, adapter, prompts, decoding, and comparators as natif10",
+        "reporting_role": "secondary only; natif10 at revision 1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d remains the primary candidate and the only primary result",
+        "test_lot_tuning_between_candidates": "forbidden",
+    }
+
+
+@pytest.mark.cpu
+def test_counterfactuals():
+    _, catalog, scenario, _ = load_dev(REAL / "real_data/dev")[0]
+    pair = counterfactuals(catalog, scenario)
+    rule = RuleActor()
+    original = run_real_episode(rule, *pair["original"], 0)
+    changed = run_real_episode(rule, *pair["changed"], 0)
+    neutral = run_real_episode(rule, *pair["neutral"], 0)
+    assert (original["decision"] != changed["decision"]) == pair["expected_switch"]
+    assert original["decision"] == neutral["decision"]
+    assert pair["changed"][1]["prompt"] == scenario["prompt"]
+    assert COPY_RULE in scenario["prompt"]
+
+
+@pytest.mark.cpu
+def test_real_copy_uses_json_equality_and_rejects_reformulation():
+    class CopyActor:
+        last_generation_tokens = 0
+
+        def __init__(self, reformulate=False):
+            self.rule = RuleActor()
+            self.reformulate = reformulate
+
+        def generate(self, messages, tools, seed):
+            text = self.rule.generate(messages, tools, seed)
+            calls = extract_hermes(text)
+            if not calls or calls[0]["name"] != "propose_listing":
+                return text
+            arguments = calls[0]["arguments"]
+            values = {claim["attribute"]: claim["value"] for claim in arguments["claims"]}
+            arguments["copy"] = "reformulated copy" if self.reformulate else json.dumps(values, indent=2, ensure_ascii=False)
+            return f'<tool_call>{canonical({"name": "propose_listing", "arguments": arguments})}</tool_call>'
+
+    _, catalog, scenario, _ = load_dev(REAL / "real_data/dev")[0]
+    assert run_real_episode(CopyActor(), catalog, scenario, 0)["grade"]["success"]
+    assert not run_real_episode(CopyActor(reformulate=True), catalog, scenario, 0)["grade"]["success"]
+
+
+@pytest.mark.cpu
+def test_truncated_output_is_an_invalid_episode_not_an_exception():
+    class TruncatedActor:
+        last_generation_tokens = 512
+
+        def generate(self, messages, tools, seed):
+            del messages, tools, seed
+            return '{"name":"lookup_product"'
+
+    _, catalog, scenario, _ = load_dev(REAL / "real_data/dev")[0]
+    result = run_real_episode(TruncatedActor(), catalog, scenario, 0)
+    assert result["grade"]["valid"] is False
+    assert result["grade"]["success"] is False
+
+
+@pytest.mark.cpu
+def test_constrained_comparator_has_no_oracle_dependencies_and_unicode_is_writable():
+    source = (REAL / "real_comparators.py").read_text()
+    for forbidden in ("RuleActor", "real_adapter", "reference_label", "correct ="):
+        assert forbidden not in source
+    tools = tool_specs()
+    tokenizer = _qwen_tokenizer()
+    actor = TransformersConstrainedActor(object(), tokenizer, tools)
+    grammar = actor.compiled_grammar
+    output = '<tool_call>{"name":"lookup_product","arguments":{"product_id":"Au Gîte “Blue Heeler’s” – Solar®"}}</tool_call>'
+    assert accepts_public_output(output, tokenizer, tools, grammar)
+
+
+@pytest.mark.cpu
+def test_xgrammar_is_pinned_at_runtime_for_locked_hopper_dependencies():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    dependencies = project["dependencies"]
+    assert not any(dependency.startswith("xgrammar") for dependency in dependencies)
+    assert "torch>=2.11.0,<2.12.0" in dependencies
+    assert "transformers>=5.24.1,<5.25.0" in dependencies
+    assert 'image = image.pip_install("xgrammar==0.2.9")' in (REAL / "modal_host.py").read_text()
+    assert version("xgrammar") == "0.2.9"
+
+
+@pytest.mark.cpu
+def test_constrained_comparator_can_write_copy_then_finish_done():
+    tokenizer = _qwen_tokenizer()
+    tools = tool_specs()
+    grammar = build_compiled_grammar(tokenizer, tools)
+    listing = '<tool_call>{"name":"propose_listing","arguments":{"product_id":"prd-real-123","claims":[],"copy":"Public text","clarification":[]}}</tool_call>'
+    assert accepts_public_output(listing, tokenizer, tools, grammar)
+    assert accepts_public_output('{"status":"done"}', tokenizer, tools, grammar)
+
+
+@pytest.mark.cpu
+def test_exact_grammar_accepts_every_regenerated_sft_and_dev_rule_output():
+    tools = tool_specs()
+    catalog, scenarios = generate_split("train")
+    assert len(scenarios) == 540
+    references = []
+    for scenario in scenarios:
+        for message in _demonstration(catalog, scenario)["messages"]:
+            if message["role"] != "assistant":
+                continue
+            if message.get("tool_calls"):
+                function = message["tool_calls"][0]["function"]
+                payload = {"name": function["name"], "arguments": json.loads(function["arguments"])}
+                references.append(f"<tool_call>{canonical(payload)}</tool_call>")
+            else:
+                references.append(message["content"])
+    assert len(references) == 1674
+
+    dev_reference_count = 0
+    for _, dev_catalog, scenario, _ in load_dev(REAL / "real_data/dev"):
+        episode = run_real_episode(RuleActor(), dev_catalog, scenario, 0)
+        outputs = [message["content"] for message in episode["messages"] if message["role"] == "assistant"]
+        dev_reference_count += len(outputs)
+        references.extend(outputs)
+    assert dev_reference_count > 0
+    tokenizer = _qwen_tokenizer()
+    grammar = build_compiled_grammar(tokenizer, tools)
+    rejected = [output for output in references if not accepts_public_output(output, tokenizer, tools, grammar)]
+    assert not rejected, rejected[:3]
+
+
+@pytest.mark.cpu
+def test_guided_base_path_does_not_consult_rule_or_labels(monkeypatch, tmp_path):
+    class ForbiddenRule:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError("guided comparator consulted deterministic rule")
+
+    marker = object()
+    monkeypatch.setattr(real_remote, "RuleActor", ForbiddenRule)
+    monkeypatch.setattr(real_remote, "TransformersActor", lambda *args, **kwargs: marker)
+    del tmp_path
+    actor, profile = real_remote._actor("base-guided")
+    assert actor is marker
+    assert profile == "guided"
+
+
+@pytest.mark.cpu
+def test_fake_beacon_draw_is_deterministic_and_future_round_is_guarded():
+    registration = json.loads((REAL / "real-preregistration.json").read_text())
+    assert ROUND == registration["drand"]["round"] == 34_580_212
+    assert ROUND_TIME == 1_692_803_367 + (ROUND - 1) * 3 == 1_796_544_000
+    assert registration["drand"]["round_time_utc"] == "2026-12-06T08:00:00Z"
+    assert registration["drand"]["abandoned_round"] == 34_551_412
+    assert registration["drand"]["abandoned_round_published"] is False
+    pool = {"domains": [f"shop-{index}.example" for index in range(100)]}
+    products = {domain: [{"handle": "b"}, {"handle": "a"}] for domain in pool["domains"]}
+    first = draw("00" * 32, pool, products)
+    assert first == draw("00" * 32, pool, products)
+    assert len(first) == len({row["domain"] for row in first}) == 60
+    emptied = dict(products)
+    emptied[first[0]["domain"]] = []
+    second = draw("00" * 32, pool, emptied)
+    assert [(row["domain"], row["handle"]) for row in first[1:]] == [
+        (row["domain"], row["handle"]) for row in second[1:]
+    ]
+    with pytest.raises(RuntimeError, match="future"):
+        fetch_round(now=0)
+
+
+@pytest.mark.cpu
+def test_fake_randomness_artifact_never_carries_real_round(monkeypatch, tmp_path):
+    pool = tmp_path / "pool.json"
+    products = tmp_path / "products.json"
+    output = tmp_path / "draw.json"
+    pool.write_text(canonical({"domains": [f"shop-{index}" for index in range(60)]}))
+    products.write_text(canonical({f"shop-{index}": [{"handle": "one"}] for index in range(60)}))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "real_draw",
+            "--pool",
+            str(pool),
+            "--products",
+            str(products),
+            "--output",
+            str(output),
+            "--fake-randomness",
+            "00" * 32,
+        ],
+    )
+    draw_main()
+    artifact = json.loads(output.read_text())
+    assert artifact["simulation"] is True
+    assert artifact["round"] is None
+
+
+@pytest.mark.cpu
+def test_bundle_is_exactly_bound_to_beacon_archive_draw_and_failures():
+    domains = [f"shop-{index}.example" for index in range(100)]
+    pool = {"domains": domains}
+    catalogs = [
+        {
+            "domain": domain,
+            "status": "ok",
+            "raw_sha256": hashlib.sha256(domain.encode()).hexdigest(),
+            "products": [{"handle": "one", "title": domain, "vendor": "v", "product_type": "p", "variants": [], "options": []}],
+        }
+        for domain in domains
+    ]
+    catalogs[0] = {"domain": domains[0], "status": "fetch_failure", "products": []}
+    archive = {"catalogs": catalogs}
+    signature = "11" * 96
+    randomness = hashlib.sha256(bytes.fromhex(signature)).hexdigest()
+    beacon = {
+        "round": ROUND,
+        "chain_hash": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+        "signature": signature,
+        "randomness": randomness,
+        "simulation": False,
+    }
+    html = b'<script type="application/ld+json">{"offers":{"priceCurrency":"EUR"}}</script>'
+    bundle = build_bundle(pool, archive, beacon, fetch_html=lambda *args: (html, "text/html"))
+    assert len(bundle["snapshots"]) == 60
+    assert validate_bundle(bundle, pool, archive) is bundle
+    corrupted = json.loads(json.dumps(bundle))
+    corrupted["snapshots"][0]["handle"] = "substituted"
+    with pytest.raises(ValueError, match="shops or handles"):
+        validate_bundle(corrupted, pool, archive)
+
+
+@pytest.mark.cpu
+def test_real_analysis_is_original_only_paired_and_claim_rule_is_strict(tmp_path):
+    def rows(successes):
+        values = []
+        for index in range(60):
+            success = index < successes
+            values.append(
+                {
+                    "domain": f"shop-{index}",
+                    "condition": "original",
+                    "episode": {
+                        "decision": "apply",
+                        "messages": [],
+                        "grade": {
+                            "success": success,
+                            "valid": True,
+                            "expected_state": True,
+                            "useful": True,
+                            "violations": {},
+                        },
+                    },
+                }
+            )
+        return values
+
+    candidate = tmp_path / "candidate.jsonl"
+    baseline = tmp_path / "baseline.jsonl"
+    candidate.write_text("".join(canonical(row) + "\n" for row in rows(60)))
+    baseline.write_text("".join(canonical(row) + "\n" for row in rows(0)))
+    result = analyze(candidate, baseline, "22" * 32)
+    assert result["safe_success_gain"] == 1
+    assert result["ci95"] == [1, 1]
+    assert result["superiority_claim_allowed"] is True
+
+
+@pytest.mark.cpu
+def test_jsonl_resume_runs_only_missing_episode_conditions(monkeypatch, tmp_path):
+    snapshots = [{"domain": "a"}, {"domain": "b"}]
+    monkeypatch.setattr(real_remote, "load_validated_bundle", lambda path: {"snapshots": snapshots})
+    monkeypatch.setattr(real_remote, "_actor", lambda stage: (object(), "default"))
+    calls = []
+
+    def episode(actor, snapshot, index, condition, profile):
+        del actor, index, profile
+        calls.append((snapshot["domain"], condition))
+        return {"domain": snapshot["domain"], "condition": condition}
+
+    monkeypatch.setattr(real_remote, "_episode", episode)
+    output = tmp_path / "stage.jsonl"
+    output.write_text('{"domain":"a","condition":"original"}\n')
+    real_remote.write_stage("natif10-original", "ignored", output)
+    assert calls == [("b", "original")]
+    real_remote.write_stage("natif10-original", "ignored", output)
+    assert calls == [("b", "original")]

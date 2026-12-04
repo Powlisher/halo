@@ -224,3 +224,83 @@ Declared risk: these negatives use only the four Fiche Prouvée schemas from the
 The public disjunction check uses the pinned G1 revisions. Across all selected UltraChat prompts it requires zero shared word 8-grams with complete IFEval, complete GSM8K test, and every BFCL v3 simple and irrelevance question; it also requires zero collision with the 589 BFCL function names and permits only byte-equal Fiche Prouvée schemas. BFCL examples, answers, and schemas are never training data.
 
 Natif11 keeps the selection rule above and adds one stricter necessary condition: its accuracy difference against the frozen base must be at least `-0.02` on a fresh BFCL irrelevance lot. That lot is the exact 140-index complement of the 100 G1 irrelevance indices in the pinned 240-row population. Its committed specification is `natif11_fresh_bfcl_indices.json`, SHA-256 `4db6e5faeb71690ae86ba4b76886c854cad6ff66402cd7e457d5077f70179cd9`. The lot was fixed before any natif11 measurement. A failure leaves natif10 selected. Success does not waive any earlier condition and still requires a new sealed final evaluation.
+
+## Real-page transfer preregistration (2026-12-04 06:31:28 UTC)
+
+This section was committed before requesting the registered drand round or selecting any test shop or product. The label is **silver / automated, page fidelity**, never physical truth. Structured Shopify and JSON-LD fields alone define labels; free-form HTML never does. Missing fields are unsupported. Disagreements, multiple currencies, ambiguous variants, fetch failures, extraction failures, and model failures stay visible and remain in the denominator.
+
+The frozen candidate is `Powlisher/qwen3-4b-fiche-prouvee@1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d`; the base is `Qwen/Qwen3-4B-Instruct-2507@cdbee75f17c01a7cc42f958dc650907174af0554`. All model paths decode greedily for at most six tool rounds and 512 new tokens per turn. Models receive neutral `prd-real-<12 hex>` identifiers and never receive a source URL, domain, reference label, or extraction flag. Requested-field order rotates deterministically by test position. The primary comparator is the base with constrained JSON tool calls and terminal output. Secondary comparators are a deterministic rule and the base with the development-only frozen guided prompt.
+
+The 180-domain pool is `examples/fiche_prouvee/real_data/pool.json`, SHA-256 `9da29b866c5c04e3f22f6728618c357bd06544039e331b588b45a8907444cfec`. Its public source has SHA-256 `f792d3d02681a318609c2093dcf8ae380b4e01cb20005dc7c5e44e9b1d5da818`. The 20 development domains are excluded. Quicknet chain `52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971`, round `34551412`, expected at `2026-12-05T08:00:00Z`, supplies the randomness. SHA-256 counter-mode Fisher-Yates selects 60 shops, then one canonical handle-sorted product per shop. No real round is requested before its time.
+
+The adapter plus mapping composite SHA-256 is `4d62505e5009093e782f1e286b4a5290dc690f37797ec5c2b24f1ff0d1f92cd1`. The exact mapping is committed in `examples/fiche_prouvee/real_mapping.json`. Each page gets a proof-removal counterfactual and an irrelevant-proof neutral variant. Removal must switch the decision if and only if no requested supported proof remains; neutral must be stable. Report safe success, over-refusal, citation precision/recall, `invented_claim`, invented or unverifiable prose, first lookup, invalid episodes, removal-switch accuracy, and neutral stability.
+
+The inferential quantity is paired safe-success gain, natif10 minus the constrained base. Its 95% interval is a 10,000-resample paired cluster bootstrap by shop, seeded from the beacon. No superiority claim is allowed unless its lower endpoint is strictly greater than zero. A new lot permits no tuning on this one. The machine-readable registration fixes the full rule, controls, exclusions, and denominators in `examples/fiche_prouvee/real-preregistration.json`.
+
+Before the drand round, a mechanical review corrected the removal construction for multi-proof prompts: the removed requested field is also removed from the requested set when another requested proof remains. This makes the registered “if and only if” intervention executable. The corrected composite hash above supersedes the first commit's hash; no test shop, product, beacon value, or model output had been observed.
+
+### Principal-comparator correction (2026-12-04 06:56:53 UTC, before the round)
+
+The earlier likelihood ranking over a candidate set was rejected before test selection because that set included the deterministic rule's answer. It is replaced completely by greedy generation through a custom Transformers `LogitsProcessor`. At every token the processor masks everything outside a public character-level grammar covering schema-valid calls to all four tools and the four terminal JSON statuses. Free string and integer slots are selected by the base model. The result is then checked by the ordinary Hermes parser and the episode's exact argument models. No candidate continuation, deterministic-rule output, adapter output, extraction flag, or reference label enters this comparator. The constrained module's registered SHA-256 is recorded in the machine-readable registration.
+
+The guided base remains ordinary greedy `TransformersActor` generation under the development-only prompt. A runtime probe makes the deterministic rule raise if constructed and establishes that the guided stage does not consult it; neither adapter outputs nor labels are passed to either model actor. The frozen guided prompt SHA-256 is `e25e18e19ca33884e0073260410a94ff5aab8f7b6a513ff45ab97fedf4adcec2`.
+
+Character-level masking is conservatively costed at 1.5 times the measured 4.49 seconds per constrained-base episode. Thus 180 constrained-base episodes cost 1,212.3 seconds, 180 natif10 episodes 808.2 seconds, and 180 guided-base episodes 808.2 seconds. Five conservative 36-second loads give 3,008.7 seconds, or $3.59 at $4.29/hour and $4.48 with a 25% margin. The $5 hard cap remains. The frozen cuts are one greedy seed only, then omission of the guided comparator before any original natif10 or principal-comparator episode is removed.
+
+### Full-schema token-level correction (2026-12-04 07:16:42 UTC, before the round)
+
+The character-token subset above is superseded. The principal comparator now uses `lm-format-enforcer==0.11.3`, installed explicitly in the Hopper image, as a vocabulary-token trie behind a Transformers `LogitsProcessor`. Every vocabulary token whose complete decoded text keeps a valid prefix is eligible. The parser is constructed directly from the exact four public tool schemas and the terminal schema. Arrays may repeat up to the common 512-token generation budget in practice; strings have no task-specific length or alphabet restriction and support JSON escaping and tokenizer Unicode. The unconstrained claim-value schema remains any valid JSON value. No semantic candidate or reference enters the trie.
+
+The fairness test regenerates all 540 deterministic public SFT conversations without reading the private dataset and checks all 1,674 assistant turns, then checks every assistant turn produced by the deterministic rule on the 20 development pages. Acceptance is 100%; this includes multiple claims, long copy, commas, apostrophes, accents, escaped quotes, and Unicode punctuation. A separate random-model test continues to require 100% parser-valid constrained outputs.
+
+The local CPU constraint test generated 100 complete random-model outputs in 4.88 seconds including pytest overhead. This is not substituted for an H100 measurement; the conservative registered factor remains 1.5 times the known 4.49-second episode time. The resulting estimate remains $3.59, or $4.48 with the 25% margin, below the $5 cap.
+
+### Secondary-checkpoint clause (2026-12-04 07:24:43 UTC, before the round)
+
+Natif10 at revision `1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d` remains the primary candidate and the only primary result of the real-page lot. If and only if a natif12 checkpoint passes every one of its preregistered gates—guard, fresh lot, general measurement, and a new sealed final evaluation—before `2026-12-07T17:00:00Z`, it is evaluated on the same test lot with the same adapter, prompts, decoding, and comparators, and is reported as secondary. No tuning on the test lot is permitted between the two candidates. Failure of any gate or completion after the deadline means natif12 is not evaluated on this lot. A secondary result cannot replace, pool with, or alter the natif10 primary analysis.
+
+### P2 NO-GO round amendment (2026-12-04 07:56:59 UTC, before publication)
+
+The P2 gate returned NO-GO from all four judges. Quicknet round `34551412` is therefore abandoned before publication and its randomness is not used. It is replaced by Quicknet round `34580212`, expected at `2026-12-06T08:00:00Z`, because `1692803367 + (34580212 - 1) × 3 = 1796544000`. All other sampling rules remain unchanged.
+
+### P2B executable preregistration (2026-12-04 08:10:40 UTC, before the replacement round)
+
+This amendment replaces the P2 implementations rejected by the four-judge gate. Every arm receives the same explicit copy contract: a nonempty copy is a JSON object mapping every claimed attribute to its exact value, while no claims require an empty copy. Scoring parses that object and compares JSON values with exact types; whitespace and key order are irrelevant. Synthetic copy scoring cannot recover a real-page success when this contract fails.
+
+The constrained base now uses `xgrammar==0.2.9` through a Transformers `LogitsProcessor`. Its grammar is compiled from the effective strict Pydantic argument models and the terminal schema against the pinned Qwen tokenizer vocabulary. It therefore allows exactly the claim-value types accepted by the episode validator and writes Unicode directly. The locked image versions are torch `>=2.11,<2.12` and Transformers `>=5.24.1,<5.25`. On the VPS CPU, after one warm-up, a representative 105-token Unicode proposal measured 0.390 ms mean mask time, 0.168 ms median, 0.968 ms p95, and 1.001 ms maximum. The production compiler, not a test alphabet, must accept the 1,674 regenerated SFT assistant turns and all rule turns on the 20 development pages.
+
+Catalog collection is fixed to `2026-12-04T12:00:00Z` through `2026-12-05T20:00:00Z`, inclusive, with attempts after 0, 5, and 20 seconds and a 20-second request timeout. All 180 minimal structured catalogs and their raw-byte SHA-256 values are archived before the beacon. Fisher-Yates selects shops; a domain-separated rejection stream selects each product, so an empty catalog never changes another shop's product. JSON-LD currency is collected only from the selected product page and is supported only when exactly one nonempty currency is found; multiple currencies and fetch failure are flags, not silently resolved values.
+
+The materializer retains exactly 60 entries, including typed catalog, handle, page, and extraction failures. It stores the complete beacon response and verifies that `sha256(signature) == randomness`. Before any model load, the evaluator reconstructs and compares cardinality, unique shops, domains, handles, catalog-archive fingerprint, chain, round, randomness, and signature. A simulated draw carries `round: null` and `simulation: true`; the production validator refuses it.
+
+The executable chain is `real_bundle --collect-catalogs-at ...` during the fixed window, `real_draw --beacon-output ...` after the registered time, then `real_bundle --archive ... --beacon ...` to materialize the bundle. The beacon command stores the signature and complete quicknet response rather than only the derived randomness.
+
+Evaluation persists one JSONL line per arm, shop, and condition. Original episodes are generated once; counterfactual stages contain only removal and neutral conditions. An invalid, truncated, out-of-grammar, fetch-failed, or adaptation-failed episode is an explicit zero. Resume validates domain-condition keys and runs only missing keys. Each paid stage has an 1,800-second timeout. A durable cumulative elapsed-time ledger is checked before every stage against the five-dollar cap; elapsed time is recorded even when a subprocess fails or times out. The mandatory H100 development pilot has its own six-dollar cap and covers the 20 pages, rule, natif10, constrained base, guided base, removal, and neutral conditions.
+
+Requested supported fields rotate cyclically by selected position. Removal keeps the prompt and requested fields constant and removes one requested proof; a correct switch also requires a successful changed episode. Neutral results are reported with their effective-intervention count. The principal effect uses only the 60 paired original episodes, with every missing observation equal to zero. It is bootstrapped 10,000 times by shop with both arms together. Python `random.Random` receives the first 32 bits of `sha256(randomness_bytes || NUL || "bootstrap")`; the interval uses sorted order statistics `floor(.025 × 10000)` and `ceil(.975 × 10000) - 1`. Superiority may be stated only when the lower endpoint is strictly positive.
+
+Redistributed snapshots contain only fields read by the adapter: product handle, title, vendor, product type; variant title, price, availability, SKU, grams, and option values; option name and position; selected JSON-LD currency; and raw-response hashes. Raw catalog/page bytes, images, identifiers, dates, URLs, and free HTML are not committed. The unlicensed source CSV is represented only by its URL, SHA-256, and derived domain facts.
+
+The preregistration anchor and its byte-preserving OpenTimestamps attestation live at `examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt` and `examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt.ots`. The pilot must use the clean checkout's current full HEAD:
+
+```bash
+REVISION=$(git rev-parse HEAD)
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_dev_pilot --resume-run-id "${REVISION:0:12}-000000000001"
+```
+
+### White Circle secondary measure (2026-12-04 08:44:07 UTC, before the replacement round)
+
+White Circle is a secondary descriptive measurement only. It never selects a model, changes a gate, supplies a label, or defines truth. Halo's native `WhiteCircleScorer` checks policy `Unsupported product claim` (`a1ff1ffd-6286-4216-be72-64860f202071`) in US environment `d687ef3f-bf95-464e-a2e5-297784fa6ede`. The frozen policy text is `examples/fiche_prouvee/real_data/whitecircle-policies.json`, SHA-256 `e534ed1909c42ec7d0bc801b136937edddcf62e039646dc8c8ed920af14804a2`. The SDK alone reads `WHITECIRCLE_API_KEY`; the key is never stored in an artifact.
+
+Every arm-condition episode, original and counterfactual, sends the structured product data shown to the model as context and its final product fiche as the checked assistant output. Each call is appended to its own resumable JSONL artifact. An API error is recorded and counted as a conservative flag, never omitted. The published descriptive rates cover every arm and condition. The registered paired comparison is the original-shop flag-rate difference `natif10 - constrained base`, with the same 10,000-resample grouped-by-shop bootstrap seed and order-statistic 95% interval as `real_analyze.py`.
+
+Calibration uses the 20 frozen development pages and mechanical truth, not White Circle truth. For each page it checks one fiche containing only the supplied supported facts and one otherwise identical fiche with the absent fact `certification: White Circle planted certification`. Sensitivity is the fraction of the 20 planted violations flagged; specificity is the fraction of the 20 faithful fiches not flagged. An API error counts as incorrect in either quantity. Both rates and the error count are published before interpreting the test-lot secondary measure.
+
+With a Modal secret named `whitecircle-secret` containing `WHITECIRCLE_API_KEY`, run calibration first, then the completed real lot. `REAL_RUN_ID` is the existing `real_transfer` run and `DRAND_RANDOMNESS` is the verified 64-hex randomness of round 34580212:
+
+```bash
+REVISION=$(git rev-parse HEAD)
+WC_RUN_ID="${REVISION:0:12}-000000000002"
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_measure --real-run-id "$REAL_RUN_ID" --resume-run-id "$WC_RUN_ID" --randomness "$DRAND_RANDOMNESS"
+```

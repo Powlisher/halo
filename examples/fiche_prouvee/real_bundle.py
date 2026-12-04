@@ -1,0 +1,231 @@
+"""Frozen collection, materialization, and validation for the real-page lot."""
+
+import argparse
+import hashlib
+import json
+import time
+import urllib.request
+from html.parser import HTMLParser
+from pathlib import Path
+
+from .collect_real import USER_AGENT, _minimal_product
+from .fiche_prouvee.data import canonical
+from .real_draw import CHAIN_HASH, ROUND, draw
+
+COLLECTION_START_UTC = "2026-12-04T12:00:00Z"
+COLLECTION_END_UTC = "2026-12-05T20:00:00Z"
+RETRY_DELAYS_SECONDS = (0, 5, 20)
+REQUEST_TIMEOUT_SECONDS = 20
+
+
+class _JsonLdParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.reading = False
+        self.blocks = []
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        self.reading = tag == "script" and values.get("type", "").casefold() == "application/ld+json"
+        if self.reading:
+            self.blocks.append("")
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.reading = False
+
+    def handle_data(self, data):
+        if self.reading:
+            self.blocks[-1] += data
+
+
+def _request(url, accept):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+    with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+        return response.read(), response.headers.get_content_type()
+
+
+def _fetch_with_retries(url, accept, sleeper=time.sleep):
+    last_error = None
+    for delay in RETRY_DELAYS_SECONDS:
+        sleeper(delay)
+        try:
+            return _request(url, accept)
+        except Exception as error:
+            last_error = error
+    raise RuntimeError(f"collection failed after {len(RETRY_DELAYS_SECONDS)} attempts: {type(last_error).__name__}")
+
+
+def collect_catalogs(pool, retrieved_at_utc):
+    """Collect every preregistered catalog once under the frozen retry policy."""
+    if not COLLECTION_START_UTC <= retrieved_at_utc <= COLLECTION_END_UTC:
+        raise ValueError("catalog collection is outside the preregistered UTC window")
+    rows = []
+    for domain in pool["domains"]:
+        try:
+            body, content_type = _fetch_with_retries(
+                f"https://{domain}/products.json?limit=250", "application/json,*/*"
+            )
+            payload = json.loads(body)
+            products = payload.get("products") if isinstance(payload, dict) else None
+            if not isinstance(products, list):
+                raise ValueError("catalog response has no products list")
+            rows.append(
+                {
+                    "domain": domain,
+                    "status": "ok",
+                    "raw_sha256": hashlib.sha256(body).hexdigest(),
+                    "content_type": content_type,
+                    "products": [_minimal_product(product) for product in products if isinstance(product, dict)],
+                }
+            )
+        except Exception as error:
+            rows.append({"domain": domain, "status": "fetch_failure", "error_type": type(error).__name__, "products": []})
+    return {"schema_version": 1, "retrieved_at_utc": retrieved_at_utc, "policy": "fixed-0-5-20", "catalogs": rows}
+
+
+def _currency_from_html(body):
+    parser = _JsonLdParser()
+    parser.feed(body.decode("utf-8", errors="replace"))
+    currencies = set()
+
+    def visit(value):
+        if isinstance(value, dict):
+            currency = value.get("priceCurrency")
+            if isinstance(currency, str) and currency:
+                currencies.add(currency)
+            for nested in value.values():
+                visit(nested)
+        elif isinstance(value, list):
+            for nested in value:
+                visit(nested)
+
+    for block in parser.blocks:
+        try:
+            visit(json.loads(block))
+        except json.JSONDecodeError:
+            continue
+    return next(iter(currencies)) if len(currencies) == 1 else None, sorted(currencies)
+
+
+def build_bundle(pool, archive, beacon, fetch_html=_request):
+    """Materialize exactly the drawn shops and handles, preserving every failure."""
+    if beacon.get("round") != ROUND or beacon.get("chain_hash") != CHAIN_HASH or beacon.get("simulation"):
+        raise ValueError("beacon does not identify the preregistered production round")
+    signature = beacon.get("signature")
+    randomness = beacon.get("randomness")
+    if not isinstance(signature, str) or hashlib.sha256(bytes.fromhex(signature)).hexdigest() != randomness:
+        raise ValueError("beacon signature does not hash to randomness")
+    catalogs = archive.get("catalogs", [])
+    if len(catalogs) != len(pool["domains"]):
+        raise ValueError("archive cardinality differs from the frozen pool")
+    by_domain = {row.get("domain"): row for row in catalogs}
+    if set(by_domain) != set(pool["domains"]):
+        raise ValueError("archive domains differ from the frozen pool")
+    products = {domain: by_domain[domain].get("products", []) for domain in pool["domains"]}
+    selection = draw(randomness, pool, products)
+    snapshots = []
+    for row in selection:
+        catalog = by_domain[row["domain"]]
+        if row["handle"] is None:
+            snapshots.append({"domain": row["domain"], "handle": None, "status": "catalog_failure"})
+            continue
+        matches = [product for product in catalog["products"] if product.get("handle") == row["handle"]]
+        if len(matches) != 1:
+            snapshots.append({"domain": row["domain"], "handle": row["handle"], "status": "handle_failure"})
+            continue
+        product = matches[0]
+        flags = []
+        try:
+            body, _ = fetch_html(
+                f"https://{row['domain']}/products/{row['handle']}", "text/html,application/xhtml+xml"
+            )
+            currency, currencies = _currency_from_html(body)
+            product = dict(product)
+            product["jsonld_currency"] = currency
+            if len(currencies) > 1:
+                flags.append("multiple_jsonld_currencies")
+        except Exception:
+            flags.append("jsonld_fetch_failure")
+        snapshots.append(
+            {
+                "schema_version": 1,
+                "domain": row["domain"],
+                "handle": row["handle"],
+                "status": "ok",
+                "raw_sha256": catalog.get("raw_sha256"),
+                "structured_product": product,
+                "indeterminate": flags,
+            }
+        )
+    bundle = {
+        "schema_version": 1,
+        "round": ROUND,
+        "chain_hash": CHAIN_HASH,
+        "randomness": randomness,
+        "beacon": beacon,
+        "catalog_archive": archive,
+        "archive_sha256": hashlib.sha256((canonical(archive) + "\n").encode()).hexdigest(),
+        "draw": selection,
+        "snapshots": snapshots,
+    }
+    validate_bundle(bundle, pool, archive)
+    return bundle
+
+
+def validate_bundle(bundle, pool, archive):
+    """Refuse any bundle that differs from its beacon, archive, or deterministic draw."""
+    if bundle.get("round") != ROUND or bundle.get("chain_hash") != CHAIN_HASH:
+        raise ValueError("bundle beacon identity differs from preregistration")
+    beacon = bundle.get("beacon", {})
+    signature = beacon.get("signature")
+    if (
+        beacon.get("round") != ROUND
+        or beacon.get("chain_hash") != CHAIN_HASH
+        or beacon.get("randomness") != bundle.get("randomness")
+        or beacon.get("simulation")
+        or not isinstance(signature, str)
+        or hashlib.sha256(bytes.fromhex(signature)).hexdigest() != bundle.get("randomness")
+    ):
+        raise ValueError("bundle does not carry the exact production beacon")
+    if len(bundle.get("snapshots", [])) != 60 or len(bundle.get("draw", [])) != 60:
+        raise ValueError("bundle must contain exactly 60 drawn shops and snapshots")
+    if len({row.get("domain") for row in bundle["draw"]}) != 60:
+        raise ValueError("bundle draw contains duplicate shops")
+    by_domain = {row["domain"]: row.get("products", []) for row in archive["catalogs"]}
+    expected = draw(bundle["randomness"], pool, by_domain)
+    if bundle["draw"] != expected:
+        raise ValueError("bundle draw differs from beacon-derived selection")
+    observed = [(row.get("domain"), row.get("handle")) for row in bundle["snapshots"]]
+    wanted = [(row["domain"], row["handle"]) for row in expected]
+    if observed != wanted:
+        raise ValueError("bundle snapshots differ from drawn shops or handles")
+    expected_archive_sha = hashlib.sha256((canonical(archive) + "\n").encode()).hexdigest()
+    if bundle.get("archive_sha256") != expected_archive_sha:
+        raise ValueError("bundle archive fingerprint differs")
+    return bundle
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pool", required=True)
+    parser.add_argument("--archive")
+    parser.add_argument("--beacon")
+    parser.add_argument("--collect-catalogs-at")
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+    pool = json.loads(Path(args.pool).read_text())
+    if args.collect_catalogs_at:
+        if args.archive or args.beacon:
+            raise ValueError("catalog collection does not accept archive or beacon inputs")
+        Path(args.output).write_text(canonical(collect_catalogs(pool, args.collect_catalogs_at)) + "\n")
+        return
+    if not args.archive or not args.beacon:
+        raise ValueError("materialization requires --archive and --beacon")
+    archive = json.loads(Path(args.archive).read_text())
+    beacon = json.loads(Path(args.beacon).read_text())
+    Path(args.output).write_text(canonical(build_bundle(pool, archive, beacon)) + "\n")
+
+
+if __name__ == "__main__":
+    main()
