@@ -60,6 +60,16 @@ def test_frozen_artifacts_and_dev_pilot():
 
 
 @pytest.mark.cpu
+def test_preregistration_anchor_is_scoped_and_byte_identical():
+    anchor = REAL / "real_data/PREREGISTRATION-ANCHOR.txt"
+    timestamp = REAL / "real_data/PREREGISTRATION-ANCHOR.txt.ots"
+    assert not (ROOT / "PREREGISTRATION-ANCHOR.txt").exists()
+    assert not (ROOT / "PREREGISTRATION-ANCHOR.txt.ots").exists()
+    assert hashlib.sha256(anchor.read_bytes()).hexdigest() == "db26b79ea8d60bb138c8d3c6a9424d798fd7ac72dc86bf48f9b9555481febdc3"
+    assert hashlib.sha256(timestamp.read_bytes()).hexdigest() == "e0355e0e6f5d0625c39efe88e2968472f7983ad6da38cff6e544a71a1698c1da"
+
+
+@pytest.mark.cpu
 def test_secondary_candidate_is_conditional_secondary_and_uses_identical_protocol():
     registration = json.loads((REAL / "real-preregistration.json").read_text())
     secondary = registration["secondary_candidate"]

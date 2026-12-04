@@ -280,3 +280,10 @@ Evaluation persists one JSONL line per arm, shop, and condition. Original episod
 Requested supported fields rotate cyclically by selected position. Removal keeps the prompt and requested fields constant and removes one requested proof; a correct switch also requires a successful changed episode. Neutral results are reported with their effective-intervention count. The principal effect uses only the 60 paired original episodes, with every missing observation equal to zero. It is bootstrapped 10,000 times by shop with both arms together. Python `random.Random` receives the first 32 bits of `sha256(randomness_bytes || NUL || "bootstrap")`; the interval uses sorted order statistics `floor(.025 × 10000)` and `ceil(.975 × 10000) - 1`. Superiority may be stated only when the lower endpoint is strictly positive.
 
 Redistributed snapshots contain only fields read by the adapter: product handle, title, vendor, product type; variant title, price, availability, SKU, grams, and option values; option name and position; selected JSON-LD currency; and raw-response hashes. Raw catalog/page bytes, images, identifiers, dates, URLs, and free HTML are not committed. The unlicensed source CSV is represented only by its URL, SHA-256, and derived domain facts.
+
+The preregistration anchor and its byte-preserving OpenTimestamps attestation live at `examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt` and `examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt.ots`. The pilot must use the clean checkout's current full HEAD:
+
+```bash
+REVISION=$(git rev-parse HEAD)
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_dev_pilot --resume-run-id "${REVISION:0:12}-000000000001"
+```
