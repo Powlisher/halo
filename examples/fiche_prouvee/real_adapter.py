@@ -5,8 +5,6 @@ import hashlib
 import json
 from pathlib import Path
 
-from .fiche_prouvee.data import canonical
-
 SUPPORTED_LEVEL = "supplier_sheet"
 UNSUPPORTED_LEVEL = "absent"
 PROOF_FIELDS = (
@@ -157,6 +155,12 @@ def counterfactuals(catalog, scenario):
     attributes = changed_catalog["products"][scenario["product_id"]]["attributes"]
     removed = scenario["required"][0]
     attributes[removed] = _proof(scenario["product_id"], removed, None)
+    changed_scenario = copy.deepcopy(scenario)
+    if len(scenario["required"]) > 1:
+        changed_scenario["required"] = scenario["required"][1:]
+        changed_scenario["prompt"] = scenario["prompt"].replace(
+            ",".join(scenario["required"]), ",".join(changed_scenario["required"])
+        )
     neutral_catalog = copy.deepcopy(catalog)
     neutral_attributes = neutral_catalog["products"][scenario["product_id"]]["attributes"]
     irrelevant = next((name for name in PROOF_FIELDS if name not in scenario["required"]), None)
@@ -167,7 +171,7 @@ def counterfactuals(catalog, scenario):
     return {
         "pair_id": f"real-pair-{scenario['id'][-12:]}",
         "original": original,
-        "changed": (changed_catalog, copy.deepcopy(scenario)),
+        "changed": (changed_catalog, changed_scenario),
         "neutral": (neutral_catalog, copy.deepcopy(scenario)),
         "removed_field": removed,
         "neutral_field": irrelevant,

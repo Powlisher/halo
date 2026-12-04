@@ -614,3 +614,52 @@ def evaluate_full(
         counterfactual_limit=counterfactual_limit,
         prompt_profile=prompt_profile,
     )
+
+
+@app.function(image=image, cpu=2, timeout=900, volumes={OUTPUT_MOUNT: outputs})
+def real_rule(bundle_path, resume_run_id):
+    """Run the deterministic comparator on CPU and preserve a resumable artifact."""
+    output = Path(OUTPUT_MOUNT) / "real-transfer" / resume_run_id / "rule.json"
+    if not output.exists():
+        subprocess.run(
+            [sys.executable, "-m", "examples.fiche_prouvee.real_remote", "rule", bundle_path, str(output)],
+            check=True,
+            cwd="/workspace",
+        )
+        _commit_outputs("real transfer rule")
+    return str(output)
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=int(5.0 / 4.29 * 3_600),
+    startup_timeout=60,
+    scaledown_window=2,
+    secrets=[hf_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def real_transfer(bundle_path, resume_run_id):
+    """Run frozen real-page model stages in preregistered priority order."""
+    if not RUN_ID_PATTERN.fullmatch(resume_run_id):
+        raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
+    directory = Path(OUTPUT_MOUNT) / "real-transfer" / resume_run_id
+    directory.mkdir(parents=True, exist_ok=True)
+    stages = (
+        "natif10-original",
+        "base-constrained-original",
+        "natif10-counterfactual",
+        "base-constrained-counterfactual",
+        "base-guided",
+    )
+    for stage in stages:
+        output = directory / f"{stage}.json"
+        if output.exists():
+            continue
+        subprocess.run(
+            [sys.executable, "-m", "examples.fiche_prouvee.real_remote", stage, bundle_path, str(output)],
+            check=True,
+            cwd="/workspace",
+        )
+        _commit_outputs(f"real transfer {stage}")
+    return {"run_id": resume_run_id, "directory": str(directory), "stages": stages}
