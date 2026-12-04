@@ -63,26 +63,43 @@ def draw(randomness, pool, products_by_domain, count=60):
     return rows
 
 
-def fetch_round(now=None):
-    """Fetch only the preregistered round, refusing calls before its expected time."""
+def fetch_beacon(now=None):
+    """Fetch and retain the complete preregistered beacon response after its expected time."""
     if (time.time() if now is None else now) < ROUND_TIME:
         raise RuntimeError("registered drand round is still in the future")
     url = f"https://api.drand.sh/{CHAIN_HASH}/public/{ROUND}"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=20) as response:
         payload = json.load(response)
-    if payload.get("round") != ROUND or not isinstance(payload.get("randomness"), str):
+    if (
+        payload.get("round") != ROUND
+        or not isinstance(payload.get("randomness"), str)
+        or not isinstance(payload.get("signature"), str)
+    ):
         raise ValueError("drand response does not match the registered round")
-    return payload["randomness"]
+    return {**payload, "chain_hash": CHAIN_HASH, "simulation": False}
+
+
+def fetch_round(now=None):
+    """Return randomness from the complete preregistered beacon response."""
+    return fetch_beacon(now)["randomness"]
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--pool", required=True)
-    parser.add_argument("--products", required=True)
-    parser.add_argument("--output", required=True)
+    parser.add_argument("--pool")
+    parser.add_argument("--products")
+    parser.add_argument("--output")
+    parser.add_argument("--beacon-output")
     parser.add_argument("--fake-randomness", help="64 lowercase hex characters; tests only")
     args = parser.parse_args()
+    if args.beacon_output:
+        if args.pool or args.products or args.output or args.fake_randomness:
+            raise ValueError("beacon fetch does not accept draw or simulation arguments")
+        Path(args.beacon_output).write_text(canonical(fetch_beacon()) + "\n")
+        return
+    if not args.pool or not args.products or not args.output:
+        raise ValueError("draw requires --pool, --products, and --output")
     simulated = args.fake_randomness is not None
     randomness = args.fake_randomness or fetch_round()
     if len(randomness) != 64 or any(character not in "0123456789abcdef" for character in randomness):

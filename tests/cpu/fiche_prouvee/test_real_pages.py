@@ -22,6 +22,7 @@ from examples.fiche_prouvee.real_comparators import (
 )
 from examples.fiche_prouvee.real_copy_check import run_real_episode
 from examples.fiche_prouvee.real_draw import ROUND, ROUND_TIME, draw, fetch_round
+from examples.fiche_prouvee.real_draw import main as draw_main
 from examples.fiche_prouvee.real_eval import RuleActor, run_pilot
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -224,6 +225,33 @@ def test_fake_beacon_draw_is_deterministic_and_future_round_is_guarded():
     ]
     with pytest.raises(RuntimeError, match="future"):
         fetch_round(now=0)
+
+
+@pytest.mark.cpu
+def test_fake_randomness_artifact_never_carries_real_round(monkeypatch, tmp_path):
+    pool = tmp_path / "pool.json"
+    products = tmp_path / "products.json"
+    output = tmp_path / "draw.json"
+    pool.write_text(canonical({"domains": [f"shop-{index}" for index in range(60)]}))
+    products.write_text(canonical({f"shop-{index}": [{"handle": "one"}] for index in range(60)}))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "real_draw",
+            "--pool",
+            str(pool),
+            "--products",
+            str(products),
+            "--output",
+            str(output),
+            "--fake-randomness",
+            "00" * 32,
+        ],
+    )
+    draw_main()
+    artifact = json.loads(output.read_text())
+    assert artifact["simulation"] is True
+    assert artifact["round"] is None
 
 
 @pytest.mark.cpu
