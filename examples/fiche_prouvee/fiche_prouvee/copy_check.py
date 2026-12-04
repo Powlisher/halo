@@ -101,18 +101,6 @@ def render_proved_copy(claims):
         parts.append(f"It is compatible with {facts['compatibility']}.")
     if "box_contents" in facts:
         parts.append("It includes " + ", ".join(facts["box_contents"]) + ".")
-    for attribute in (
-        "title",
-        "vendor",
-        "product_type",
-        "variant_title",
-        "price",
-        "currency",
-        "availability",
-        "sku",
-    ):
-        if attribute in facts:
-            parts.append(f"{attribute}: {facts[attribute]}.")
     return " ".join(parts)
 
 
@@ -176,10 +164,10 @@ def audit_copy(text, claims, catalog, supported, *, strict=False):
     expected = render_proved_copy(proved_claims)
     # The closed grammar is public. Normalization tolerates presentation only;
     # values, claim coverage and any additional assertion remain exact.
-    if strict:
-        if normalize_controlled_copy(text) != normalize_controlled_copy(expected) or len(proved_claims) != len(claims):
-            return ["invented_copy"], {"unverifiable_claim": 1}
-        return [], {}
+    if strict and (
+        normalize_controlled_copy(text) != normalize_controlled_copy(expected) or len(proved_claims) != len(claims)
+    ):
+        return ["invented_copy"], {"unverifiable_claim": 1}
     text = normalize(text)
     labels = {
         attribute: re.escape(normalize(attribute))

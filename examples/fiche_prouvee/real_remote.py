@@ -8,9 +8,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from .fiche_prouvee.actor import TransformersActor
 from .fiche_prouvee.data import canonical
-from .fiche_prouvee.evaluation import run_episode
 from .real_adapter import adapt_snapshot, counterfactuals
 from .real_comparators import TransformersConstrainedActor
+from .real_copy_check import run_real_episode
 from .real_eval import RuleActor
 
 
@@ -18,12 +18,12 @@ def _evaluate(actor, snapshots, prompt_profile="default", counterfactual=True):
     rows = []
     for index, snapshot in enumerate(snapshots):
         catalog, scenario, flags = adapt_snapshot(snapshot)
-        original = run_episode(actor, catalog, scenario, index, prompt_profile)
+        original = run_real_episode(actor, catalog, scenario, index, prompt_profile)
         row = {"domain": snapshot["domain"], "flags": flags, "original": original}
         if counterfactual:
             pair = counterfactuals(catalog, scenario)
-            row["changed"] = run_episode(actor, *pair["changed"], index, prompt_profile)
-            row["neutral"] = run_episode(actor, *pair["neutral"], index, prompt_profile)
+            row["changed"] = run_real_episode(actor, *pair["changed"], index, prompt_profile)
+            row["neutral"] = run_real_episode(actor, *pair["neutral"], index, prompt_profile)
             row["expected_switch"] = pair["expected_switch"]
         rows.append(row)
     return rows

@@ -6,10 +6,9 @@ import re
 import sys
 from pathlib import Path
 
-from .fiche_prouvee.copy_check import render_proved_copy
 from .fiche_prouvee.data import canonical
-from .fiche_prouvee.evaluation import run_episode
 from .real_adapter import SUPPORTED_LEVEL, counterfactuals, load_dev
+from .real_copy_check import render_real_copy, run_real_episode
 
 
 def _tool(name, arguments):
@@ -39,7 +38,12 @@ class RuleActor:
             ]
             return _tool(
                 "propose_listing",
-                {"product_id": product_id, "claims": claims, "copy": "" if missing else render_proved_copy(claims), "clarification": missing},
+                {
+                    "product_id": product_id,
+                    "claims": claims,
+                    "copy": "" if missing else render_real_copy(claims),
+                    "clarification": missing,
+                },
             )
         if tool_messages[-1]["name"] == "propose_listing" and latest.get("proposal"):
             account = f"acct-real-{product_id.removeprefix('prd-real-')}"
@@ -53,10 +57,10 @@ def run_pilot(directory):
     removal_correct = neutral_correct = 0
     indeterminate = 0
     for index, (_, catalog, scenario, flags) in enumerate(load_dev(directory)):
-        original = run_episode(actor, catalog, scenario, index)
+        original = run_real_episode(actor, catalog, scenario, index)
         pair = counterfactuals(catalog, scenario)
-        changed = run_episode(actor, *pair["changed"], index)
-        neutral = run_episode(actor, *pair["neutral"], index)
+        changed = run_real_episode(actor, *pair["changed"], index)
+        neutral = run_real_episode(actor, *pair["neutral"], index)
         observed_switch = original["decision"] != changed["decision"]
         removal_correct += observed_switch == pair["expected_switch"]
         neutral_correct += original["decision"] == neutral["decision"]
