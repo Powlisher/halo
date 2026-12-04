@@ -3,6 +3,7 @@ import json
 import subprocess
 import tomllib
 from functools import lru_cache
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -140,12 +141,14 @@ def test_constrained_comparator_has_no_oracle_dependencies_and_unicode_is_writab
 
 
 @pytest.mark.cpu
-def test_xgrammar_is_pinned_for_locked_hopper_torch_and_transformers():
+def test_xgrammar_is_pinned_at_runtime_for_locked_hopper_dependencies():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     dependencies = project["dependencies"]
-    assert "xgrammar==0.2.9" in dependencies
+    assert not any(dependency.startswith("xgrammar") for dependency in dependencies)
     assert "torch>=2.11.0,<2.12.0" in dependencies
     assert "transformers>=5.24.1,<5.25.0" in dependencies
+    assert 'image = image.pip_install("xgrammar==0.2.9")' in (REAL / "modal_host.py").read_text()
+    assert version("xgrammar") == "0.2.9"
 
 
 @pytest.mark.cpu

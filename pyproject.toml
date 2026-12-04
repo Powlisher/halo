@@ -51,7 +51,6 @@ dependencies = [
     "trl>=1.14.2,<1.15.0",
     "typer>=0.25.1,<0.26.0",
     "wandb>=0.25.0,<0.26.0",
-    "xgrammar==0.2.9",
 ]
 
 [project.urls]
