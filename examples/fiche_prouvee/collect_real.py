@@ -134,6 +134,7 @@ def main():
         snapshot = {
             "schema_version": 1,
             "domain": row["domain"],
+            "status": "ok",
             "retrieved_at": retrieved_at,
             "raw_sha256": row["raw_sha256"],
             "source_path": row["products_url_path"],
