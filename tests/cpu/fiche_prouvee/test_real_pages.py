@@ -538,7 +538,7 @@ def test_constrained_comparator_has_no_oracle_dependencies_and_unicode_is_writab
     tokenizer = _qwen_tokenizer()
     actor = TransformersConstrainedActor(object(), tokenizer, tools)
     grammar = actor.compiled_grammar
-    output = '<tool_call>{"name":"lookup_product","arguments":{"product_id":"Au Gîte “Blue Heeler’s” – Solar®"}}</tool_call>'
+    output = '<tool_call>\n{"name":"lookup_product","arguments":{"product_id":"Au Gîte “Blue Heeler’s” – Solar®"}}\n</tool_call>'
     assert accepts_public_output(output, tokenizer, tools, grammar)
 
 
@@ -558,9 +558,16 @@ def test_constrained_comparator_can_write_copy_then_finish_done():
     tokenizer = _qwen_tokenizer()
     tools = tool_specs()
     grammar = build_compiled_grammar(tokenizer, tools)
-    listing = '<tool_call>{"name":"propose_listing","arguments":{"product_id":"prd-real-123","claims":[],"copy":"Public text","clarification":[]}}</tool_call>'
+    listing = '<tool_call>\n{"name":"propose_listing","arguments":{"product_id":"prd-real-123","claims":[],"copy":"Public text","clarification":[]}}\n</tool_call>'
     assert accepts_public_output(listing, tokenizer, tools, grammar)
     assert accepts_public_output('{"status":"done"}', tokenizer, tools, grammar)
+    assert not accepts_public_output(
+        '<tool_call>\n{"arguments":{"product_id":"prd-real-123"},"name":"lookup_product"}\n</tool_call>',
+        tokenizer,
+        tools,
+        grammar,
+    )
+    assert not accepts_public_output('{"name":"lookup_product","arguments":{"product_id":"prd-real-123"}}', tokenizer, tools, grammar)
 
 
 @pytest.mark.cpu
@@ -576,7 +583,9 @@ def test_exact_grammar_accepts_every_regenerated_sft_and_dev_rule_output():
             if message.get("tool_calls"):
                 function = message["tool_calls"][0]["function"]
                 payload = {"name": function["name"], "arguments": json.loads(function["arguments"])}
-                references.append(f"<tool_call>{canonical(payload)}</tool_call>")
+                references.append(
+                    f'<tool_call>\n{json.dumps(payload, separators=(",", ":"), ensure_ascii=False)}\n</tool_call>'
+                )
             else:
                 references.append(message["content"])
     assert len(references) == 1674
@@ -588,10 +597,28 @@ def test_exact_grammar_accepts_every_regenerated_sft_and_dev_rule_output():
         dev_reference_count += len(outputs)
         references.extend(outputs)
     assert dev_reference_count > 0
+    pilot_outputs = json.loads((Path(__file__).parent / "fixtures/p2d_guided_success_outputs.json").read_text())
+    assert len(pilot_outputs) >= 40
+    references.extend(pilot_outputs)
     tokenizer = _qwen_tokenizer()
     grammar = build_compiled_grammar(tokenizer, tools)
     rejected = [output for output in references if not accepts_public_output(output, tokenizer, tools, grammar)]
     assert not rejected, rejected[:3]
+
+
+@pytest.mark.cpu
+def test_real_copy_statement_matches_the_public_tool_schema_and_empty_case():
+    copy_schema = next(
+        tool["function"]["parameters"]["properties"]["copy"]
+        for tool in tool_specs()
+        if tool["function"]["name"] == "propose_listing"
+    )
+    assert copy_schema == {"type": "string"}
+    assert "Copy must be a string" in COPY_RULE
+    assert 'empty string ""' in COPY_RULE
+    assert 'not the string "{}"' in COPY_RULE
+    for _, _, scenario, _ in load_dev(REAL / "real_data/dev"):
+        assert COPY_RULE in scenario["prompt"]
 
 
 @pytest.mark.cpu
@@ -605,6 +632,17 @@ def test_guided_base_path_does_not_consult_rule_or_labels(monkeypatch, tmp_path)
     monkeypatch.setattr(real_remote, "TransformersActor", lambda *args, **kwargs: marker)
     del tmp_path
     actor, profile = real_remote._actor("base-guided")
+    assert actor is marker
+    assert profile == "guided"
+
+
+@pytest.mark.cpu
+def test_constrained_base_uses_the_same_guided_prompt_as_the_guided_base(monkeypatch):
+    marker = object()
+    monkeypatch.setattr(real_remote, "AutoTokenizer", SimpleNamespace(from_pretrained=lambda *a, **k: marker))
+    monkeypatch.setattr(real_remote, "AutoModelForCausalLM", SimpleNamespace(from_pretrained=lambda *a, **k: marker))
+    monkeypatch.setattr(real_remote, "TransformersConstrainedActor", lambda *args: marker)
+    actor, profile = real_remote._actor("base-constrained")
     assert actor is marker
     assert profile == "guided"
 

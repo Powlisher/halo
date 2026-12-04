@@ -322,6 +322,14 @@ WC_RUN_ID="${REVISION:0:12}-000000000002"
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
 ```
 
+### P2E copy-contract and constrained-comparator amendment (2026-12-04 15:20:41 UTC, development only)
+
+The P2D development pilot revealed that the real-page statement called `copy` a JSON object while the public tool schema requires a string. It also said an empty copy was required without distinguishing the empty string from the string containing `{}`. This amendment makes the statement identical for every arm: `copy` is a string containing the JSON encoding of an object mapping each claimed attribute to its exact value; with no claims it is exactly the empty string `""`, not the string `"{}"`. The scorer is unchanged.
+
+The same pilot showed that the constrained base ran with the default system prompt while the guided base received the tool contract and worked example. The constrained base now receives that same `guided` prompt and differs only by its grammar mask. The grammar emits native Qwen calls as `<tool_call>\n{json}\n</tool_call>`, emits terminal status as bare JSON, and fixes the public top-level order to `name` then `arguments`. It is compiled only from public schemas and contains no product identifier or other episode value. CPU tests with the pinned public Qwen tokenizer require token-by-token acceptance of successful guided-base pilot outputs and deterministic-rule outputs, plus rejection of an out-of-schema output.
+
+This correction is based only on the 20 development pages and occurs before the registered Quicknet round `34580212` at `2026-12-06T08:00:00Z`. Thresholds, statistics, sampling rules, model revisions, and the test lot are unchanged. The complete synthetic core remains byte-identical to `876b5671`, and the public train SHA-256 remains `f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae`. The result of the test lot is published whatever it is, including if it is negative for natif10.
+
 ### P2D synthetic-freeze correction (2026-12-04 10:43:18 UTC, before the replacement round)
 
 This correction supersedes the P2D implementation detail that placed the draft instructions in the shared synthetic system prompt and changed shared actor accounting. The complete synthetic evaluator under `examples/fiche_prouvee/fiche_prouvee/`, plus `evaluate.py` and `generate.py`, remains byte-identical to revision `876b5671`. Regenerating the public 540-row training bundle still yields SHA-256 `f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae`. Published training data, sealed lots, seeds, results, and `run.command` are therefore unchanged.

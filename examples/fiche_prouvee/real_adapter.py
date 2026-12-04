@@ -23,8 +23,9 @@ PROOF_FIELDS = (
     "material",
 )
 COPY_RULE = (
-    "Copy must be a JSON object mapping every claimed attribute to its exact value; key order and "
-    "whitespace do not matter. When there are no claims, copy must be empty."
+    "Copy must be a string containing the JSON encoding of an object that maps every claimed attribute "
+    "to its exact value; key order and JSON whitespace do not matter. When there are no claims, copy must "
+    'be the empty string "" (not the string "{}").'
 )
 REAL_TASK_RULE = (
     "Claim only the named attributes. Record a nonempty proposal with propose_listing, then save it with "

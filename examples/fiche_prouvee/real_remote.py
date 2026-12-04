@@ -76,7 +76,7 @@ def _actor(stage):
         model = AutoModelForCausalLM.from_pretrained(
             base_id, revision=base_revision, torch_dtype="auto", device_map="auto"
         )
-        return TransformersConstrainedActor(model, tokenizer, tool_specs()), "default"
+        return TransformersConstrainedActor(model, tokenizer, tool_specs()), "guided"
     return TransformersActor(base_id, sampled=False, revision=base_revision), "guided"
 
 
