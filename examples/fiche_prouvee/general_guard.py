@@ -30,7 +30,7 @@ BFCL_REVISION = "61fc0608cfd831fcfbbaa676ebdfef0ed963eeda"
 INDICES = Path(__file__).with_name("general_guard_indices.json")
 PREFLIGHT_CASES = Path(__file__).with_name("general_guard_preflight.json")
 NUMBER_PATTERN = re.compile(r"[-+]?(?:\d[\d,]*\.?\d*|\.\d+)")
-BATCH_SIZE = 8
+BATCH_SIZE = 32
 PERSIST_EVERY = 8
 MAX_NEW_TOKENS = {"ifeval": 1024, "gsm8k": 512, "bfcl_simple": 256, "bfcl_irrelevance": 256}
 BFCL_OFFICIAL = "bfcl-eval==2025.12.5 official QwenFCHandler decoder + ast_checker"
@@ -181,6 +181,8 @@ def run_preflight():
     reference = extract_gsm8k_answer(gsm["reference"])
     gsm_actual = [extract_gsm8k_answer(item) == reference for item in gsm["responses"]]
     fidelity, api, fallback_reason = _bfcl_backend()
+    if "official" not in fidelity:
+        raise RuntimeError(f"official BFCL scorer is required; got {fidelity}: {fallback_reason}")
     bfcl = cases["bfcl"]
 
     def bfcl_score(text, answers):
@@ -272,8 +274,31 @@ def _sync(handle):
     os.fsync(handle.fileno())
 
 
+def _load_task_generations(path, task, rows):
+    records = [json.loads(line) for line in path.read_text().splitlines()]
+    expected = list(range(len(rows)))
+    if (
+        [record.get("index") for record in records] != expected
+        or any(record.get("task") != task for record in records)
+        or any(not isinstance(record.get("response"), str) for record in records)
+    ):
+        raise ValueError(f"incomplete or invalid generations: {path}")
+    return [record["response"] for record in records]
+
+
 def generate_tasks(model_id, revision, tasks, output_dir, label):
     """Generate and durably append every response to per-task JSONL."""
+    outputs = {}
+    pending = {}
+    for task, rows in tasks.items():
+        path = output_dir / f"generations-{label}-{task}.jsonl"
+        try:
+            outputs[task] = _load_task_generations(path, task, rows)
+        except (OSError, ValueError, json.JSONDecodeError):
+            pending[task] = rows
+    if not pending:
+        return outputs
+
     import torch  # noqa: PLC0415 - model imports must happen after scorer preflight
     from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
 
@@ -283,8 +308,7 @@ def generate_tasks(model_id, revision, tasks, output_dir, label):
         tokenizer.pad_token_id = tokenizer.eos_token_id
     model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision, torch_dtype="auto", device_map="auto")
     model.eval()
-    outputs = {}
-    for task, rows in tasks.items():
+    for task, rows in pending.items():
         path = output_dir / f"generations-{label}-{task}.jsonl"
         outputs[task] = []
         with path.open("w") as handle:
@@ -307,8 +331,8 @@ def generate_tasks(model_id, revision, tasks, output_dir, label):
                     handle.write(
                         json.dumps({"task": task, "index": index, "response": response}, ensure_ascii=False) + "\n"
                     )
-                if len(outputs[task]) % PERSIST_EVERY == 0 or len(outputs[task]) == len(rows):
-                    _sync(handle)
+                    if len(outputs[task]) % PERSIST_EVERY == 0 or len(outputs[task]) == len(rows):
+                        _sync(handle)
     del model
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
@@ -320,10 +344,7 @@ def load_generations(output_dir, label, tasks):
     outputs = {}
     for task, rows in tasks.items():
         path = output_dir / f"generations-{label}-{task}.jsonl"
-        records = [json.loads(line) for line in path.read_text().splitlines()]
-        if [record["index"] for record in records] != list(range(len(rows))):
-            raise ValueError(f"incomplete or unordered generations: {path}")
-        outputs[task] = [record["response"] for record in records]
+        outputs[task] = _load_task_generations(path, task, rows)
     return outputs
 
 

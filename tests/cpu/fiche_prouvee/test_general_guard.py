@@ -1,6 +1,9 @@
 import hashlib
 import json
+import os
 import random
+import site
+import subprocess
 import sys
 import tarfile
 from io import BytesIO
@@ -125,6 +128,16 @@ def test_real_scorer_preflight_uses_official_bfcl_and_fixed_references():
     }
 
 
+def test_preflight_refuses_non_official_bfcl(monkeypatch):
+    monkeypatch.setattr(
+        general_guard,
+        "_bfcl_backend",
+        lambda: (general_guard.BFCL_FALLBACK, None, "official package unavailable"),
+    )
+    with pytest.raises(RuntimeError, match="official BFCL scorer is required"):
+        general_guard.run_preflight()
+
+
 @pytest.mark.parametrize(
     "response",
     [
@@ -180,7 +193,72 @@ def test_generation_token_caps_and_persistence_interval_are_frozen():
         "bfcl_simple": 256,
         "bfcl_irrelevance": 256,
     }
-    assert general_guard.PERSIST_EVERY == general_guard.BATCH_SIZE == 8
+    assert general_guard.BATCH_SIZE == 32
+    assert general_guard.PERSIST_EVERY == 8
+
+
+def test_complete_generation_tasks_are_reused_without_model_loading(tmp_path):
+    tasks = {"ifeval": [{"prompt": "one"}], "gsm8k": [{"question": "two"}]}
+    for task in tasks:
+        (tmp_path / f"generations-model-{task}.jsonl").write_text(
+            json.dumps({"task": task, "index": 0, "response": f"saved-{task}"}) + "\n"
+        )
+    assert general_guard.generate_tasks("unused", "unused", tasks, tmp_path, "model") == {
+        "ifeval": ["saved-ifeval"],
+        "gsm8k": ["saved-gsm8k"],
+    }
+
+
+@pytest.mark.skipif(
+    not os.environ.get("HALO_TEST_NETWORK"),
+    reason="set HALO_TEST_NETWORK=1 to install the pinned tqdm-multiprocess wheel",
+)
+def test_modal_general_guard_paths_survive_tqdm_multiprocess(tmp_path):
+    venv = tmp_path / "venv"
+    subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", str(venv)], check=True)
+    python = venv / "bin/python"
+    subprocess.run(
+        [str(python), "-m", "pip", "install", "--quiet", "tqdm-multiprocess==0.0.11"],
+        check=True,
+    )
+    venv_site = venv / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+    (venv_site / "halo-test-parent.pth").write_text("\n".join(site.getsitepackages()) + "\n")
+    source = str(Path("examples").resolve())
+    shadowed = subprocess.run(
+        [
+            str(python),
+            "-c",
+            "import examples; print(examples.__file__); from examples.fiche_prouvee import general_guard",
+        ],
+        env={**os.environ, "PYTHONPATH": str(Path.cwd())},
+        capture_output=True,
+        text=True,
+    )
+    assert shadowed.returncode == 1
+    assert "site-packages/examples/__init__.py" in shadowed.stdout
+    assert "No module named 'examples.fiche_prouvee'" in shadowed.stderr
+
+    modal_source = Path("examples/fiche_prouvee/modal_host.py").read_text()
+    assert 'from fiche_prouvee.general_guard import run_preflight' in modal_source
+    assert '[sys.executable, "-m", "fiche_prouvee.general_guard"' in modal_source
+    assert '"PYTHONPATH": "/workspace/examples"' in modal_source
+    assert 'finally:\n        _commit_outputs("general guard")' in modal_source
+    imported = subprocess.run(
+        [str(python), "-c", "from fiche_prouvee.general_guard import run_preflight; print(run_preflight.__name__)"],
+        env={**os.environ, "PYTHONPATH": source},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert imported.stdout == "run_preflight\n"
+    launched = subprocess.run(
+        [str(python), "-m", "fiche_prouvee.general_guard", "--help"],
+        env={**os.environ, "PYTHONPATH": source},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "--output-dir" in launched.stdout
 
 
 def test_g1_decision_includes_mmlu_and_uses_strict_registered_thresholds():

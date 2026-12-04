@@ -437,28 +437,32 @@ def general_guard(output_path="/outputs/general-guard.json"):
     if mount not in output.parents:
         raise ValueError("general-guard output must be inside the outputs Volume")
     output.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "lm-eval[ifeval]==0.4.9.2",
-            "bfcl-eval==2025.12.5",
-            "soundfile==0.13.1",
-        ],
-        cwd="/workspace",
-        check=True,
-    )
-    subprocess.run([sys.executable, "-m", "nltk.downloader", "punkt"], cwd="/workspace", check=True)
-    run_id = f"{_host_revision()[:12]}-{uuid.uuid4().hex[:12]}"
-    run_dir = output.parent / "general-guard" / run_id
-    subprocess.run(
-        [sys.executable, "-m", "examples.fiche_prouvee.general_guard", "--output-dir", str(run_dir)],
-        cwd="/workspace",
-        check=True,
-    )
-    _commit_outputs("general guard")
+    try:
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "lm-eval[ifeval]==0.4.9.2",
+                "bfcl-eval==2025.12.5",
+                "soundfile==0.13.1",
+            ],
+            cwd="/workspace",
+            check=True,
+        )
+        subprocess.run([sys.executable, "-m", "nltk.downloader", "punkt"], cwd="/workspace", check=True)
+        run_id = f"{_host_revision()[:12]}-{uuid.uuid4().hex[:12]}"
+        run_dir = output.parent / "general-guard" / run_id
+        environment = {**os.environ, "PYTHONPATH": "/workspace/examples"}
+        subprocess.run(
+            [sys.executable, "-m", "fiche_prouvee.general_guard", "--output-dir", str(run_dir)],
+            cwd="/workspace",
+            env=environment,
+            check=True,
+        )
+    finally:
+        _commit_outputs("general guard")
 
 
 @app.function(image=image, timeout=900, secrets=[hf_secret])
@@ -476,8 +480,9 @@ def submit_hf_general_guard():
         ],
         check=True,
     )
-    from examples.fiche_prouvee.general_guard import run_preflight  # noqa: PLC0415
-    from examples.fiche_prouvee.hf_jobs_host import build_archive, submit_job  # noqa: PLC0415
+    sys.path.insert(0, "/workspace/examples")
+    from fiche_prouvee.general_guard import run_preflight  # noqa: PLC0415
+    from fiche_prouvee.hf_jobs_host import build_archive, submit_job  # noqa: PLC0415
 
     subprocess.run([sys.executable, "-m", "nltk.downloader", "punkt"], check=True)
     preflight = run_preflight()
