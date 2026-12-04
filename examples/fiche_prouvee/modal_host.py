@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 app = modal.App("fiche-prouvee-native-host")
 image = modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.0").entrypoint([])
 if hasattr(image, "pip_install"):
-    image = image.pip_install("lm-format-enforcer==0.11.3")
+    image = image.pip_install("xgrammar==0.2.9")
 image = image.add_local_dir(".", "/workspace", copy=True, ignore=[".env", ".git", "**/__pycache__"])
 
 
@@ -621,7 +621,7 @@ def evaluate_full(
 @app.function(image=image, cpu=2, timeout=900, volumes={OUTPUT_MOUNT: outputs})
 def real_rule(bundle_path, resume_run_id):
     """Run the deterministic comparator on CPU and preserve a resumable artifact."""
-    output = Path(OUTPUT_MOUNT) / "real-transfer" / resume_run_id / "rule.json"
+    output = Path(OUTPUT_MOUNT) / "real-transfer" / resume_run_id / "rule.jsonl"
     if not output.exists():
         subprocess.run(
             [sys.executable, "-m", "examples.fiche_prouvee.real_remote", "rule", bundle_path, str(output)],
@@ -647,6 +647,9 @@ def real_transfer(bundle_path, resume_run_id):
         raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
     directory = Path(OUTPUT_MOUNT) / "real-transfer" / resume_run_id
     directory.mkdir(parents=True, exist_ok=True)
+    budget_path = directory / "budget.json"
+    budget = json.loads(budget_path.read_text()) if budget_path.exists() else {"elapsed_seconds": 0.0}
+    hard_cap_seconds = 5.0 / 4.29 * 3_600
     stages = (
         "natif10-original",
         "base-constrained-original",
@@ -655,13 +658,54 @@ def real_transfer(bundle_path, resume_run_id):
         "base-guided",
     )
     for stage in stages:
-        output = directory / f"{stage}.json"
-        if output.exists():
-            continue
-        subprocess.run(
-            [sys.executable, "-m", "examples.fiche_prouvee.real_remote", stage, bundle_path, str(output)],
-            check=True,
-            cwd="/workspace",
-        )
+        remaining = hard_cap_seconds - budget["elapsed_seconds"]
+        if remaining <= 0:
+            raise RuntimeError("the cumulative 5 USD real-transfer cap is exhausted")
+        output = directory / f"{stage}.jsonl"
+        started = time.monotonic()
+        try:
+            subprocess.run(
+                [sys.executable, "-m", "examples.fiche_prouvee.real_remote", stage, bundle_path, str(output)],
+                check=True,
+                cwd="/workspace",
+                timeout=min(1_800, remaining),
+            )
+        finally:
+            budget["elapsed_seconds"] += time.monotonic() - started
+            temporary = budget_path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(budget, sort_keys=True) + "\n")
+            temporary.replace(budget_path)
+            _commit_outputs(f"real transfer budget {stage}")
         _commit_outputs(f"real transfer {stage}")
     return {"run_id": resume_run_id, "directory": str(directory), "stages": stages}
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=int(6.0 / 4.29 * 3_600),
+    startup_timeout=60,
+    scaledown_window=2,
+    secrets=[hf_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def real_dev_pilot(resume_run_id):
+    """Run the frozen 20-page, four-actor pilot with episode-level resume."""
+    if not RUN_ID_PATTERN.fullmatch(resume_run_id):
+        raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
+    directory = Path(OUTPUT_MOUNT) / "real-dev-pilot" / resume_run_id
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "examples.fiche_prouvee.real_dev_pilot",
+            "--dev",
+            "/workspace/examples/fiche_prouvee/real_data/dev",
+            "--output",
+            str(directory),
+        ],
+        check=True,
+        cwd="/workspace",
+    )
+    _commit_outputs("real dev pilot")
+    return json.loads((directory / "summary.json").read_text())

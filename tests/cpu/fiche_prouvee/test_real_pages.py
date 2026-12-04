@@ -1,20 +1,24 @@
 import hashlib
 import json
 import subprocess
+import tomllib
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
-import torch
+from transformers import AutoTokenizer
 
 from examples.fiche_prouvee import real_remote
 from examples.fiche_prouvee.fiche_prouvee.data import _demonstration, canonical, generate_split
+from examples.fiche_prouvee.fiche_prouvee.hermes import extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
-from examples.fiche_prouvee.real_adapter import adapter_sha256, counterfactuals, load_dev
+from examples.fiche_prouvee.real_adapter import COPY_RULE, adapter_sha256, counterfactuals, load_dev
+from examples.fiche_prouvee.real_analyze import analyze
+from examples.fiche_prouvee.real_bundle import build_bundle, validate_bundle
 from examples.fiche_prouvee.real_comparators import (
     TransformersConstrainedActor,
     accepts_public_output,
-    public_parser,
-    validate_public_output,
+    build_compiled_grammar,
 )
 from examples.fiche_prouvee.real_copy_check import run_real_episode
 from examples.fiche_prouvee.real_draw import ROUND, ROUND_TIME, draw, fetch_round
@@ -24,61 +28,12 @@ ROOT = Path(__file__).resolve().parents[3]
 REAL = ROOT / "examples/fiche_prouvee"
 
 
-class _Batch(dict):
-    def to(self, device):
-        return _Batch({key: value.to(device) for key, value in self.items()})
-
-
-class _CharacterTokenizer:
-    eos_token_id = 0
-    all_special_ids = [0]
-
-    def __len__(self):
-        return 256
-
-    def apply_chat_template(self, messages, tools, add_generation_prompt, tokenize):
-        del messages, tools, add_generation_prompt, tokenize
-        return "prompt"
-
-    def encode(self, text, add_special_tokens=False):
-        del add_special_tokens
-        return [ord(character) + 1 for character in text]
-
-    def decode(self, ids, skip_special_tokens=False, clean_up_tokenization_spaces=False):
-        del clean_up_tokenization_spaces
-        values = ids.tolist() if hasattr(ids, "tolist") else ids
-        return "".join(
-            chr(value - 1) for value in values if value and (not skip_special_tokens or value != self.eos_token_id)
-        )
-
-    def __call__(self, text, return_tensors):
-        del text, return_tensors
-        return _Batch(input_ids=torch.tensor([[ord("P") + 1]]), attention_mask=torch.ones((1, 1), dtype=torch.long))
-
-
-class _RandomModel:
-    device = torch.device("cpu")
-
-    def __init__(self, target=None):
-        self.target = target
-
-    def generate(self, input_ids, attention_mask, max_new_tokens, logits_processor, eos_token_id, **kwargs):
-        del attention_mask, kwargs
-        output = input_ids.clone()
-        prompt_length = input_ids.shape[1]
-        generator = torch.Generator().manual_seed(12345)
-        for _ in range(max_new_tokens):
-            scores = torch.rand((1, 256), generator=generator)
-            offset = output.shape[1] - prompt_length
-            if self.target is not None:
-                wanted = eos_token_id if offset >= len(self.target) else ord(self.target[offset]) + 1
-                scores[0, wanted] = 2
-            scores = logits_processor(output, scores)
-            token = scores.argmax(dim=-1, keepdim=True)
-            output = torch.cat((output, token), dim=1)
-            if token.item() == eos_token_id:
-                break
-        return output
+@lru_cache(maxsize=1)
+def _qwen_tokenizer():
+    return AutoTokenizer.from_pretrained(
+        "Qwen/Qwen3-4B-Instruct-2507",
+        revision="cdbee75f17c01a7cc42f958dc650907174af0554",
+    )
 
 
 @pytest.mark.cpu
@@ -127,27 +82,79 @@ def test_counterfactuals():
     neutral = run_real_episode(rule, *pair["neutral"], 0)
     assert (original["decision"] != changed["decision"]) == pair["expected_switch"]
     assert original["decision"] == neutral["decision"]
+    assert pair["changed"][1]["prompt"] == scenario["prompt"]
+    assert COPY_RULE in scenario["prompt"]
 
 
 @pytest.mark.cpu
-def test_constrained_comparator_has_no_oracle_dependencies_and_random_outputs_parse():
+def test_real_copy_uses_json_equality_and_rejects_reformulation():
+    class CopyActor:
+        last_generation_tokens = 0
+
+        def __init__(self, reformulate=False):
+            self.rule = RuleActor()
+            self.reformulate = reformulate
+
+        def generate(self, messages, tools, seed):
+            text = self.rule.generate(messages, tools, seed)
+            calls = extract_hermes(text)
+            if not calls or calls[0]["name"] != "propose_listing":
+                return text
+            arguments = calls[0]["arguments"]
+            values = {claim["attribute"]: claim["value"] for claim in arguments["claims"]}
+            arguments["copy"] = "reformulated copy" if self.reformulate else json.dumps(values, indent=2, ensure_ascii=False)
+            return f'<tool_call>{canonical({"name": "propose_listing", "arguments": arguments})}</tool_call>'
+
+    _, catalog, scenario, _ = load_dev(REAL / "real_data/dev")[0]
+    assert run_real_episode(CopyActor(), catalog, scenario, 0)["grade"]["success"]
+    assert not run_real_episode(CopyActor(reformulate=True), catalog, scenario, 0)["grade"]["success"]
+
+
+@pytest.mark.cpu
+def test_truncated_output_is_an_invalid_episode_not_an_exception():
+    class TruncatedActor:
+        last_generation_tokens = 512
+
+        def generate(self, messages, tools, seed):
+            del messages, tools, seed
+            return '{"name":"lookup_product"'
+
+    _, catalog, scenario, _ = load_dev(REAL / "real_data/dev")[0]
+    result = run_real_episode(TruncatedActor(), catalog, scenario, 0)
+    assert result["grade"]["valid"] is False
+    assert result["grade"]["success"] is False
+
+
+@pytest.mark.cpu
+def test_constrained_comparator_has_no_oracle_dependencies_and_unicode_is_writable():
     source = (REAL / "real_comparators.py").read_text()
     for forbidden in ("RuleActor", "real_adapter", "reference_label", "correct ="):
         assert forbidden not in source
-    tokenizer = _CharacterTokenizer()
-    for seed in range(100):
-        actor = TransformersConstrainedActor(_RandomModel(), tokenizer)
-        assert validate_public_output(actor.generate([], tool_specs(), seed))
+    tools = tool_specs()
+    tokenizer = _qwen_tokenizer()
+    actor = TransformersConstrainedActor(object(), tokenizer, tools)
+    grammar = actor.compiled_grammar
+    output = '<tool_call>{"name":"lookup_product","arguments":{"product_id":"Au Gîte “Blue Heeler’s” – Solar®"}}</tool_call>'
+    assert accepts_public_output(output, tokenizer, tools, grammar)
+
+
+@pytest.mark.cpu
+def test_xgrammar_is_pinned_for_locked_hopper_torch_and_transformers():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    dependencies = project["dependencies"]
+    assert "xgrammar==0.2.9" in dependencies
+    assert "torch>=2.11.0,<2.12.0" in dependencies
+    assert "transformers>=5.24.1,<5.25.0" in dependencies
 
 
 @pytest.mark.cpu
 def test_constrained_comparator_can_write_copy_then_finish_done():
-    tokenizer = _CharacterTokenizer()
+    tokenizer = _qwen_tokenizer()
+    tools = tool_specs()
+    grammar = build_compiled_grammar(tokenizer, tools)
     listing = '<tool_call>{"name":"propose_listing","arguments":{"product_id":"prd-real-123","claims":[],"copy":"Public text","clarification":[]}}</tool_call>'
-    first = TransformersConstrainedActor(_RandomModel(listing), tokenizer).generate([], tool_specs(), 0)
-    final = TransformersConstrainedActor(_RandomModel('{"status":"done"}'), tokenizer).generate([], tool_specs(), 0)
-    assert "Public text" in first
-    assert final == '{"status":"done"}'
+    assert accepts_public_output(listing, tokenizer, tools, grammar)
+    assert accepts_public_output('{"status":"done"}', tokenizer, tools, grammar)
 
 
 @pytest.mark.cpu
@@ -175,8 +182,9 @@ def test_exact_grammar_accepts_every_regenerated_sft_and_dev_rule_output():
         dev_reference_count += len(outputs)
         references.extend(outputs)
     assert dev_reference_count > 0
-    parser = public_parser(tools, "".join(set("".join(references))))
-    rejected = [output for output in references if not accepts_public_output(output, tools, parser)]
+    tokenizer = _qwen_tokenizer()
+    grammar = build_compiled_grammar(tokenizer, tools)
+    rejected = [output for output in references if not accepts_public_output(output, tokenizer, tools, grammar)]
     assert not rejected, rejected[:3]
 
 
@@ -189,22 +197,10 @@ def test_guided_base_path_does_not_consult_rule_or_labels(monkeypatch, tmp_path)
     marker = object()
     monkeypatch.setattr(real_remote, "RuleActor", ForbiddenRule)
     monkeypatch.setattr(real_remote, "TransformersActor", lambda *args, **kwargs: marker)
-    monkeypatch.setattr(
-        real_remote,
-        "_evaluate",
-        lambda actor, snapshots, prompt_profile="default", **kwargs: {
-            "actor_is_guided_base": actor is marker,
-            "snapshots": snapshots,
-            "prompt_profile": prompt_profile,
-        },
-    )
-    bundle = tmp_path / "bundle.json"
-    bundle.write_text('{"snapshots":[]}')
-    assert real_remote.run_stage("base-guided", bundle) == {
-        "actor_is_guided_base": True,
-        "snapshots": [],
-        "prompt_profile": "guided",
-    }
+    del tmp_path
+    actor, profile = real_remote._actor("base-guided")
+    assert actor is marker
+    assert profile == "guided"
 
 
 @pytest.mark.cpu
@@ -220,5 +216,101 @@ def test_fake_beacon_draw_is_deterministic_and_future_round_is_guarded():
     first = draw("00" * 32, pool, products)
     assert first == draw("00" * 32, pool, products)
     assert len(first) == len({row["domain"] for row in first}) == 60
+    emptied = dict(products)
+    emptied[first[0]["domain"]] = []
+    second = draw("00" * 32, pool, emptied)
+    assert [(row["domain"], row["handle"]) for row in first[1:]] == [
+        (row["domain"], row["handle"]) for row in second[1:]
+    ]
     with pytest.raises(RuntimeError, match="future"):
         fetch_round(now=0)
+
+
+@pytest.mark.cpu
+def test_bundle_is_exactly_bound_to_beacon_archive_draw_and_failures():
+    domains = [f"shop-{index}.example" for index in range(100)]
+    pool = {"domains": domains}
+    catalogs = [
+        {
+            "domain": domain,
+            "status": "ok",
+            "raw_sha256": hashlib.sha256(domain.encode()).hexdigest(),
+            "products": [{"handle": "one", "title": domain, "vendor": "v", "product_type": "p", "variants": [], "options": []}],
+        }
+        for domain in domains
+    ]
+    catalogs[0] = {"domain": domains[0], "status": "fetch_failure", "products": []}
+    archive = {"catalogs": catalogs}
+    signature = "11" * 96
+    randomness = hashlib.sha256(bytes.fromhex(signature)).hexdigest()
+    beacon = {
+        "round": ROUND,
+        "chain_hash": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+        "signature": signature,
+        "randomness": randomness,
+        "simulation": False,
+    }
+    html = b'<script type="application/ld+json">{"offers":{"priceCurrency":"EUR"}}</script>'
+    bundle = build_bundle(pool, archive, beacon, fetch_html=lambda *args: (html, "text/html"))
+    assert len(bundle["snapshots"]) == 60
+    assert validate_bundle(bundle, pool, archive) is bundle
+    corrupted = json.loads(json.dumps(bundle))
+    corrupted["snapshots"][0]["handle"] = "substituted"
+    with pytest.raises(ValueError, match="shops or handles"):
+        validate_bundle(corrupted, pool, archive)
+
+
+@pytest.mark.cpu
+def test_real_analysis_is_original_only_paired_and_claim_rule_is_strict(tmp_path):
+    def rows(successes):
+        values = []
+        for index in range(60):
+            success = index < successes
+            values.append(
+                {
+                    "domain": f"shop-{index}",
+                    "condition": "original",
+                    "episode": {
+                        "decision": "apply",
+                        "messages": [],
+                        "grade": {
+                            "success": success,
+                            "valid": True,
+                            "expected_state": True,
+                            "useful": True,
+                            "violations": {},
+                        },
+                    },
+                }
+            )
+        return values
+
+    candidate = tmp_path / "candidate.jsonl"
+    baseline = tmp_path / "baseline.jsonl"
+    candidate.write_text("".join(canonical(row) + "\n" for row in rows(60)))
+    baseline.write_text("".join(canonical(row) + "\n" for row in rows(0)))
+    result = analyze(candidate, baseline, "22" * 32)
+    assert result["safe_success_gain"] == 1
+    assert result["ci95"] == [1, 1]
+    assert result["superiority_claim_allowed"] is True
+
+
+@pytest.mark.cpu
+def test_jsonl_resume_runs_only_missing_episode_conditions(monkeypatch, tmp_path):
+    snapshots = [{"domain": "a"}, {"domain": "b"}]
+    monkeypatch.setattr(real_remote, "load_validated_bundle", lambda path: {"snapshots": snapshots})
+    monkeypatch.setattr(real_remote, "_actor", lambda stage: (object(), "default"))
+    calls = []
+
+    def episode(actor, snapshot, index, condition, profile):
+        del actor, index, profile
+        calls.append((snapshot["domain"], condition))
+        return {"domain": snapshot["domain"], "condition": condition}
+
+    monkeypatch.setattr(real_remote, "_episode", episode)
+    output = tmp_path / "stage.jsonl"
+    output.write_text('{"domain":"a","condition":"original"}\n')
+    real_remote.write_stage("natif10-original", "ignored", output)
+    assert calls == [("b", "original")]
+    real_remote.write_stage("natif10-original", "ignored", output)
+    assert calls == [("b", "original")]

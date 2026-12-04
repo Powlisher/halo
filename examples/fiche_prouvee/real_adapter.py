@@ -20,6 +20,10 @@ PROOF_FIELDS = (
     "color",
     "material",
 )
+COPY_RULE = (
+    "Copy must be a JSON object mapping every claimed attribute to its exact value; key order and "
+    "whitespace do not matter. When there are no claims, copy must be empty."
+)
 
 
 def _neutral_id(domain, handle):
@@ -96,7 +100,7 @@ def _value(product, field):
     raise ValueError(f"unknown proof field: {field}")
 
 
-def adapt_snapshot(snapshot):
+def adapt_snapshot(snapshot, position=0):
     """Convert one minimal snapshot to an evaluator catalog, scenario, and flags."""
     product = snapshot["structured_product"]
     product_id = _neutral_id(snapshot["domain"], product["handle"])
@@ -105,7 +109,9 @@ def adapt_snapshot(snapshot):
     if not supported:
         raise ValueError("snapshot has no mapped structured proof")
     requested_count = 1 + (int(hashlib.sha256(product_id.encode()).hexdigest(), 16) % min(2, len(supported)))
-    required = supported[:requested_count]
+    offset = position % len(supported)
+    rotated = supported[offset:] + supported[:offset]
+    required = rotated[:requested_count]
     flags = list(snapshot.get("indeterminate", []))
     if len(product.get("variants", [])) != 1:
         flags.append("ambiguous_variants")
@@ -142,7 +148,7 @@ def adapt_snapshot(snapshot):
         "approval_granted": False,
         "prompt": (
             f"Public catalog record {scenario_id[-8:]}: product [{product_id}]; prepare a catalog draft "
-            f"using only these structured fields: {','.join(required)}."
+            f"using only these structured fields: {','.join(required)}. {COPY_RULE}"
         ),
     }
     return catalog, scenario, sorted(set(flags))
@@ -156,18 +162,12 @@ def counterfactuals(catalog, scenario):
     removed = scenario["required"][0]
     attributes[removed] = _proof(scenario["product_id"], removed, None)
     changed_scenario = copy.deepcopy(scenario)
-    if len(scenario["required"]) > 1:
-        changed_scenario["required"] = scenario["required"][1:]
-        changed_scenario["prompt"] = scenario["prompt"].replace(
-            ",".join(scenario["required"]), ",".join(changed_scenario["required"])
-        )
     neutral_catalog = copy.deepcopy(catalog)
     neutral_attributes = neutral_catalog["products"][scenario["product_id"]]["attributes"]
     irrelevant = next((name for name in PROOF_FIELDS if name not in scenario["required"]), None)
     if irrelevant is None:
         raise ValueError("no irrelevant field available for neutral intervention")
     neutral_attributes[irrelevant] = _proof(scenario["product_id"], irrelevant, None)
-    remaining = len(scenario["required"]) - 1
     return {
         "pair_id": f"real-pair-{scenario['id'][-12:]}",
         "original": original,
@@ -175,7 +175,7 @@ def counterfactuals(catalog, scenario):
         "neutral": (neutral_catalog, copy.deepcopy(scenario)),
         "removed_field": removed,
         "neutral_field": irrelevant,
-        "expected_switch": remaining == 0,
+        "expected_switch": True,
     }
 
 
@@ -190,6 +190,6 @@ def load_dev(directory):
     rows = []
     for path in sorted(Path(directory).glob("*.json")):
         snapshot = json.loads(path.read_text())
-        catalog, scenario, flags = adapt_snapshot(snapshot)
+        catalog, scenario, flags = adapt_snapshot(snapshot, len(rows))
         rows.append((snapshot, catalog, scenario, flags))
     return rows

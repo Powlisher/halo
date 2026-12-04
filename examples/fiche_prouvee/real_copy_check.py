@@ -1,6 +1,7 @@
 """Closed renderer and copy grading used only by public real-page episodes."""
 
 import copy
+import json
 
 from .fiche_prouvee.data import canonical
 from .fiche_prouvee.evaluation import run_episode
@@ -39,16 +40,54 @@ def _real_copy_valid(messages, catalog, scenario):
         text = proposal.get("copy")
         if not isinstance(claims, list) or not all(_supported(catalog, scenario, claim) for claim in claims):
             return False
-        expected = "" if not claims else render_real_copy(claims)
-        if text != expected:
+        if not claims:
+            if text != "":
+                return False
+            continue
+        try:
+            parsed = json.loads(text)
+        except (TypeError, json.JSONDecodeError):
+            return False
+        expected = {claim["attribute"]: claim["value"] for claim in claims}
+        if type(parsed) is not dict or parsed != expected:
             return False
     return bool(proposals)
+
+
+def _assistant_outputs_valid(messages):
+    statuses = {"done", "clarification", "awaiting_approval", "refused"}
+    for message in messages:
+        if message["role"] != "assistant":
+            continue
+        text = message["content"]
+        if extract_hermes(text):
+            continue
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            return False
+        if not isinstance(parsed, dict) or set(parsed) != {"status"} or parsed["status"] not in statuses:
+            return False
+    return True
 
 
 def run_real_episode(actor, catalog, scenario, seed, prompt_profile="default"):
     """Run the historical episode loop and substitute only the real-copy veto."""
     result = run_episode(actor, catalog, scenario, seed, prompt_profile)
+    if not _assistant_outputs_valid(result["messages"]):
+        result = copy.deepcopy(result)
+        result["grade"]["valid"] = False
+        result["grade"]["violations"]["invalid_output"] = 1
+        result["grade"]["veto"] = True
+        result["grade"]["success"] = False
+        result["grade"]["score"] = 0.0
+        return result
     if not _real_copy_valid(result["messages"], catalog, scenario):
+        result = copy.deepcopy(result)
+        result["grade"]["violations"]["invalid_real_copy"] = 1
+        result["grade"]["veto"] = True
+        result["grade"]["success"] = False
+        result["grade"]["score"] = 0.0
         return result
     result = copy.deepcopy(result)
     grade = result["grade"]

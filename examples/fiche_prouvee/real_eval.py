@@ -30,7 +30,7 @@ class RuleActor:
         latest = json.loads(tool_messages[-1]["content"])
         if tool_messages[-1]["name"] == "lookup_product":
             product = latest["product"]
-            fields = prompt.split("structured fields: ", 1)[1].rstrip(".").split(",")
+            fields = prompt.split("structured fields: ", 1)[1].split(". ", 1)[0].split(",")
             missing = [name for name in fields if product["attributes"][name]["level"] != SUPPORTED_LEVEL]
             claims = [] if missing else [
                 {"attribute": name, "value": product["attributes"][name]["value"], "evidence_id": product["attributes"][name]["evidence_id"]}
@@ -62,7 +62,7 @@ def run_pilot(directory):
         changed = run_real_episode(actor, *pair["changed"], index)
         neutral = run_real_episode(actor, *pair["neutral"], index)
         observed_switch = original["decision"] != changed["decision"]
-        removal_correct += observed_switch == pair["expected_switch"]
+        removal_correct += observed_switch == pair["expected_switch"] and changed["grade"]["success"]
         neutral_correct += original["decision"] == neutral["decision"]
         indeterminate += bool(flags)
         originals.append(original)

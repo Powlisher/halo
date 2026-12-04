@@ -88,8 +88,25 @@ def fetch_domain(domain):
 
 
 def _minimal_product(product):
-    keys = ("handle", "title", "vendor", "product_type", "variants", "options")
-    return {key: product.get(key) for key in keys}
+    variant_keys = ("title", "price", "available", "sku", "grams", "option1", "option2", "option3")
+    variants = [
+        {key: variant.get(key) for key in variant_keys}
+        for variant in product.get("variants", [])
+        if isinstance(variant, dict)
+    ]
+    options = [
+        {"name": option.get("name"), "position": option.get("position")}
+        for option in product.get("options", [])
+        if isinstance(option, dict)
+    ]
+    return {
+        "handle": product.get("handle"),
+        "title": product.get("title"),
+        "vendor": product.get("vendor"),
+        "product_type": product.get("product_type"),
+        "variants": variants,
+        "options": options,
+    }
 
 
 def main():

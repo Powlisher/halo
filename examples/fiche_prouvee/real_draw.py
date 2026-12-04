@@ -46,14 +46,15 @@ def sample_indices(randomness, population, count):
 
 def draw(randomness, pool, products_by_domain, count=60):
     """Select shops then one canonical handle-sorted product per shop."""
-    indices, stream = sample_indices(randomness, len(pool["domains"]), count)
+    indices, _ = sample_indices(randomness, len(pool["domains"]), count)
     rows = []
     for pool_index in indices:
         domain = pool["domains"][pool_index]
         products = products_by_domain.get(domain, [])
         products = sorted(products, key=lambda row: (str(row.get("handle", "")), canonical(row)))
         if products:
-            product_index = stream.integer(len(products))
+            product_stream = HashStream(hashlib.sha256(bytes.fromhex(randomness) + b"\0product\0" + domain.encode()).hexdigest())
+            product_index = product_stream.integer(len(products))
             handle = products[product_index].get("handle")
         else:
             product_index = None
@@ -82,12 +83,19 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--fake-randomness", help="64 lowercase hex characters; tests only")
     args = parser.parse_args()
+    simulated = args.fake_randomness is not None
     randomness = args.fake_randomness or fetch_round()
     if len(randomness) != 64 or any(character not in "0123456789abcdef" for character in randomness):
         raise ValueError("randomness must be 32 lowercase hex bytes")
     pool = json.loads(Path(args.pool).read_text())
     products = json.loads(Path(args.products).read_text())
-    Path(args.output).write_text(canonical({"round": ROUND, "randomness": randomness, "rows": draw(randomness, pool, products)}) + "\n")
+    artifact = {
+        "round": None if simulated else ROUND,
+        "simulation": simulated,
+        "randomness": randomness,
+        "rows": draw(randomness, pool, products),
+    }
+    Path(args.output).write_text(canonical(artifact) + "\n")
 
 
 if __name__ == "__main__":
