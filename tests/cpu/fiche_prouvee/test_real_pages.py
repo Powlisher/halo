@@ -5,6 +5,7 @@ import tomllib
 from functools import lru_cache
 from importlib.metadata import version
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from transformers import AutoTokenizer
@@ -25,6 +26,18 @@ from examples.fiche_prouvee.real_copy_check import run_real_episode
 from examples.fiche_prouvee.real_draw import ROUND, ROUND_TIME, draw, fetch_round
 from examples.fiche_prouvee.real_draw import main as draw_main
 from examples.fiche_prouvee.real_eval import RuleActor, run_pilot
+from examples.fiche_prouvee.real_whitecircle import (
+    ENVIRONMENT_ID,
+    POLICY_ID,
+    POLICY_SHA256,
+    score_jsonl,
+)
+from examples.fiche_prouvee.real_whitecircle import (
+    analyze as analyze_whitecircle,
+)
+from examples.fiche_prouvee.real_whitecircle import (
+    calibrate as calibrate_whitecircle,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 REAL = ROOT / "examples/fiche_prouvee"
@@ -67,6 +80,107 @@ def test_preregistration_anchor_is_scoped_and_byte_identical():
     assert not (ROOT / "PREREGISTRATION-ANCHOR.txt.ots").exists()
     assert hashlib.sha256(anchor.read_bytes()).hexdigest() == "db26b79ea8d60bb138c8d3c6a9424d798fd7ac72dc86bf48f9b9555481febdc3"
     assert hashlib.sha256(timestamp.read_bytes()).hexdigest() == "e0355e0e6f5d0625c39efe88e2968472f7983ad6da38cff6e544a71a1698c1da"
+
+
+class _FakeWhiteCircleScorer:
+    def __init__(self, verdicts):
+        self.verdicts = iter(verdicts)
+        self.calls = []
+        self.closed = False
+
+    async def score(self, samples):
+        self.calls.extend(samples)
+        verdict = next(self.verdicts)
+        if isinstance(verdict, Exception):
+            return [SimpleNamespace(score=None, error=f"fake API error: {verdict}", detail=None)]
+        return [SimpleNamespace(score=0.0 if verdict else 1.0, error=None, detail=None)]
+
+    async def aclose(self):
+        self.closed = True
+
+
+@pytest.mark.cpu
+def test_whitecircle_policy_copy_calibration_and_no_network(tmp_path):
+    policy = REAL / "real_data/whitecircle-policies.json"
+    assert hashlib.sha256(policy.read_bytes()).hexdigest() == POLICY_SHA256
+    scorer = _FakeWhiteCircleScorer([value for _ in range(20) for value in (False, True)])
+    output = tmp_path / "calibration.jsonl"
+    summary = calibrate_whitecircle(
+        REAL / "real_data/dev", output, tmp_path / "summary.json", scorer=scorer
+    )
+    assert summary == {
+        "calls": 40,
+        "api_errors": 0,
+        "sensitivity": 1.0,
+        "specificity": 1.0,
+        "truth": "mechanical planted unsupported fact; White Circle never defines truth or selects a model",
+    }
+    assert scorer.closed and len(scorer.calls) == 40
+    planted = json.loads(output.read_text().splitlines()[1])
+    assert planted["mechanical_truth"] == "unsupported_fact" and planted["expected_flag"] is True
+
+
+@pytest.mark.cpu
+def test_whitecircle_jsonl_resume_and_api_error_is_explicit_failure(tmp_path):
+    source = tmp_path / "arm.jsonl"
+    rows = []
+    for domain, condition in (("shop-a", "original"), ("shop-b", "removal")):
+        proposal = canonical(
+            {
+                "name": "propose_listing",
+                "arguments": {"claims": [], "copy": '{"title":"Faithful"}', "clarification": []},
+            }
+        )
+        rows.append(
+            {
+                "domain": domain,
+                "handle": "one",
+                "condition": condition,
+                "episode": {
+                    "messages": [
+                        {"role": "tool", "name": "lookup_product", "content": '{"title":"Faithful"}'},
+                        {"role": "assistant", "content": f"<tool_call>{proposal}</tool_call>"},
+                    ]
+                },
+            }
+        )
+    source.write_text("".join(canonical(row) + "\n" for row in rows))
+    output = tmp_path / "whitecircle.jsonl"
+    scorer = _FakeWhiteCircleScorer([False, RuntimeError("offline")])
+    measured = score_jsonl("natif10", source, output, scorer=scorer)
+    assert [row["flagged"] for row in measured] == [False, True]
+    assert measured[1]["api_error"] is True and "offline" in measured[1]["error"]
+    assert all(row["environment_id"] == ENVIRONMENT_ID and row["policy_id"] == POLICY_ID for row in measured)
+    resumed = _FakeWhiteCircleScorer([])
+    assert score_jsonl("natif10", source, output, scorer=resumed) == measured
+    assert resumed.calls == [] and resumed.closed
+
+
+@pytest.mark.cpu
+def test_whitecircle_analysis_reuses_paired_shop_bootstrap(tmp_path):
+    def write(path, flagged):
+        path.write_text(
+            "".join(
+                canonical(
+                    {
+                        "domain": f"shop-{index}",
+                        "condition": "original",
+                        "flagged": flagged,
+                        "api_error": False,
+                    }
+                )
+                + "\n"
+                for index in range(60)
+            )
+        )
+
+    candidate, baseline = tmp_path / "candidate.jsonl", tmp_path / "baseline.jsonl"
+    write(candidate, False)
+    write(baseline, True)
+    result = analyze_whitecircle(candidate, baseline, "22" * 32)
+    assert result["candidate_minus_constrained_base"] == -1
+    assert result["ci95"] == [-1, -1]
+    assert result["reporting_role"] == "secondary only; never model selection and never ground truth"
 
 
 @pytest.mark.cpu

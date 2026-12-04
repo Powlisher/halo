@@ -28,6 +28,23 @@ def _seed(randomness):
     return int.from_bytes(hashlib.sha256(bytes.fromhex(randomness) + b"\0bootstrap").digest()[:4], "big")
 
 
+def paired_bootstrap(differences, randomness):
+    """Return the frozen paired-shop estimate and order-statistic interval."""
+    if not differences:
+        raise ValueError("paired bootstrap requires at least one shop")
+    rng = random.Random(_seed(randomness))
+    samples = [
+        sum(differences[rng.randrange(len(differences))] for _ in differences) / len(differences)
+        for _ in range(BOOTSTRAP_SAMPLES)
+    ]
+    samples.sort()
+    return (
+        sum(differences) / len(differences),
+        samples[math.floor(0.025 * BOOTSTRAP_SAMPLES)],
+        samples[math.ceil(0.975 * BOOTSTRAP_SAMPLES) - 1],
+    )
+
+
 def _metric(row, name):
     episode = row.get("episode")
     if not episode:
@@ -61,13 +78,7 @@ def analyze(candidate_path, baseline_path, randomness):
         _metric(candidate[domain], "safe_success") - _metric(baseline[domain], "safe_success")
         for domain in domains
     ]
-    rng = random.Random(_seed(randomness))
-    samples = []
-    for _ in range(BOOTSTRAP_SAMPLES):
-        samples.append(sum(differences[rng.randrange(len(domains))] for _ in domains) / len(domains))
-    samples.sort()
-    lower = samples[math.floor(0.025 * BOOTSTRAP_SAMPLES)]
-    upper = samples[math.ceil(0.975 * BOOTSTRAP_SAMPLES) - 1]
+    estimate, lower, upper = paired_bootstrap(differences, randomness)
     metrics = {}
     for name in (
         "safe_success",
@@ -83,7 +94,6 @@ def analyze(candidate_path, baseline_path, randomness):
             "candidate": sum(_metric(candidate[domain], name) for domain in domains) / len(domains),
             "baseline": sum(_metric(baseline[domain], name) for domain in domains) / len(domains),
         }
-    estimate = sum(differences) / len(differences)
     return {
         "shops": len(domains),
         "principal_population": "original episodes only; failures are zero",

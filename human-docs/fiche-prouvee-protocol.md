@@ -287,3 +287,20 @@ The preregistration anchor and its byte-preserving OpenTimestamps attestation li
 REVISION=$(git rev-parse HEAD)
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_dev_pilot --resume-run-id "${REVISION:0:12}-000000000001"
 ```
+
+### White Circle secondary measure (2026-12-04 08:44:07 UTC, before the replacement round)
+
+White Circle is a secondary descriptive measurement only. It never selects a model, changes a gate, supplies a label, or defines truth. Halo's native `WhiteCircleScorer` checks policy `Unsupported product claim` (`a1ff1ffd-6286-4216-be72-64860f202071`) in US environment `d687ef3f-bf95-464e-a2e5-297784fa6ede`. The frozen policy text is `examples/fiche_prouvee/real_data/whitecircle-policies.json`, SHA-256 `e534ed1909c42ec7d0bc801b136937edddcf62e039646dc8c8ed920af14804a2`. The SDK alone reads `WHITECIRCLE_API_KEY`; the key is never stored in an artifact.
+
+Every arm-condition episode, original and counterfactual, sends the structured product data shown to the model as context and its final product fiche as the checked assistant output. Each call is appended to its own resumable JSONL artifact. An API error is recorded and counted as a conservative flag, never omitted. The published descriptive rates cover every arm and condition. The registered paired comparison is the original-shop flag-rate difference `natif10 - constrained base`, with the same 10,000-resample grouped-by-shop bootstrap seed and order-statistic 95% interval as `real_analyze.py`.
+
+Calibration uses the 20 frozen development pages and mechanical truth, not White Circle truth. For each page it checks one fiche containing only the supplied supported facts and one otherwise identical fiche with the absent fact `certification: White Circle planted certification`. Sensitivity is the fraction of the 20 planted violations flagged; specificity is the fraction of the 20 faithful fiches not flagged. An API error counts as incorrect in either quantity. Both rates and the error count are published before interpreting the test-lot secondary measure.
+
+With a Modal secret named `whitecircle-secret` containing `WHITECIRCLE_API_KEY`, run calibration first, then the completed real lot. `REAL_RUN_ID` is the existing `real_transfer` run and `DRAND_RANDOMNESS` is the verified 64-hex randomness of round 34580212:
+
+```bash
+REVISION=$(git rev-parse HEAD)
+WC_RUN_ID="${REVISION:0:12}-000000000002"
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_measure --real-run-id "$REAL_RUN_ID" --resume-run-id "$WC_RUN_ID" --randomness "$DRAND_RANDOMNESS"
+```
