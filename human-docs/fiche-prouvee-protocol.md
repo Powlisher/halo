@@ -170,3 +170,15 @@ The local reveal check requires readable Git metadata, a clean worktree, and an 
 ## MMLU loader precision (2026-12-04 UTC)
 
 « première exécution échouée sur le nom de config ; correction du chargement seulement ; aucun résultat MMLU n'avait été produit ». The corrected loader reads only `all/test/0000.parquet` from the already pinned dataset revision. The population, committed indices, scoring method, and three-percentage-point non-inferiority margin are unchanged.
+
+## G1 general-capability gate (2026-12-04 00:50:53 UTC, before measurement)
+
+This amendment is frozen before running IFEval, GSM8K, or BFCL. It compares the frozen natif10 and base revisions above on the same examples, with each checkpoint's same chat template and greedy decoding. The four decision tasks are the already reported MMLU-500 result, complete IFEval strict prompt-level accuracy, the committed GSM8K-200 sample, and the combined committed BFCL sample. Loose IFEval and BFCL category results remain descriptive. Every new result reports both accuracies, the paired percentage-point difference `natif10 - base`, a paired 95% bootstrap interval from 10,000 resamples with seed `20261205`, and an exact two-sided McNemar test.
+
+Natif11 is triggered if, on at least one of the four decision tasks, the natif10 point difference is below -2 percentage points **and** the lower endpoint of its paired 95% interval is below -5 percentage points. Equality at either boundary does not trigger it. No task may be dropped because of its result. If an official scorer cannot be installed or exercised reproducibly, the run stops and reports the failure instead of substituting an unregistered scorer, except for the pre-registered documented BFCL fallback.
+
+If triggered, natif11 repeats the natif10 SFT recipe with approximately 20% of its training conversations drawn from the MIT-licensed `HuggingFaceH4/ultrachat_200k` dataset at commit `8049631c405ae6576f93f445c6b8166f76f5505a`, configuration `default`, split `train_sft`; the remaining approximately 80% uses the same task-data construction as natif10. The deterministic mixer, exact row counts, and sample seed must be committed before training. Apart from the mixed data, the recipe, base revision, optimization settings, and publication checks remain unchanged.
+
+Natif11 is selected only if its point difference against the frozen base is at least -2 percentage points on **each** of MMLU-500, IFEval strict, GSM8K-200, and combined BFCL, and it obtains at least 48 safe successes out of 60 on a fresh public Fiche Prouvée guard lot committed before evaluation. If any condition fails, natif10 remains selected. Selecting natif11 requires a new sealed final evaluation with new data seeds, inference seeds, salts, and commitments; no natif10 final result is reused as natif11 evidence.
+
+If the trigger does not fire, natif10 remains selected and all four general-capability results are published without checkpoint changes or selective omission.
