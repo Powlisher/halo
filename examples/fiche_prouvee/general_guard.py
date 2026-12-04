@@ -28,6 +28,7 @@ GSM8K_REVISION = "740312add88f781978c0658806c59bc2815b9866"
 BFCL_DATASET = "gorilla-llm/Berkeley-Function-Calling-Leaderboard"
 BFCL_REVISION = "61fc0608cfd831fcfbbaa676ebdfef0ed963eeda"
 INDICES = Path(__file__).with_name("general_guard_indices.json")
+FRESH_BFCL_INDICES = Path(__file__).with_name("natif11_fresh_bfcl_indices.json")
 PREFLIGHT_CASES = Path(__file__).with_name("general_guard_preflight.json")
 NUMBER_PATTERN = re.compile(r"[-+]?(?:\d[\d,]*\.?\d*|\.\d+)")
 BATCH_SIZE = 32
@@ -261,6 +262,19 @@ def load_tasks(dataset_loader=None):
     }
 
 
+def load_fresh_bfcl_tasks():
+    """Load the committed complement of the G1 irrelevance sample."""
+    specification = json.loads(FRESH_BFCL_INDICES.read_text())
+    rows = _load_jsonl(BFCL_DATASET, BFCL_REVISION, "BFCL_v3_irrelevance.json")
+    if len(rows) != specification["population"] or len(specification["indices"]) != specification["count"]:
+        raise ValueError("pinned fresh BFCL population differs from its committed specification")
+    g1 = set(json.loads(INDICES.read_text())["bfcl_irrelevance"]["indices"])
+    fresh = set(specification["indices"])
+    if g1 & fresh or g1 | fresh != set(range(len(rows))):
+        raise ValueError("fresh BFCL indices are not the exact complement of G1")
+    return {"bfcl_irrelevance": [rows[index] for index in specification["indices"]]}
+
+
 def _messages(task, row):
     if task == "ifeval":
         return [{"role": "user", "content": row["prompt"]}]
@@ -346,6 +360,27 @@ def load_generations(output_dir, label, tasks):
         path = output_dir / f"generations-{label}-{task}.jsonl"
         outputs[task] = _load_task_generations(path, task, rows)
     return outputs
+
+
+def load_reused_g1_base(source, tasks, evidence):
+    """Load G1 base generations only after exact generation-contract checks."""
+    source_result = json.loads((source / "general-guard.json").read_text())
+    decoding = {"do_sample": False, "batch_size": BATCH_SIZE, "max_new_tokens": MAX_NEW_TOKENS}
+    if source_result["generation_parity"] != evidence or source_result["decoding"] != decoding:
+        raise RuntimeError("G1 base reuse refused: generation_parity or decoding differs")
+    if source_result["models"]["base"] != {"id": BASE_MODEL, "revision": BASE_REVISION}:
+        raise RuntimeError("G1 base reuse refused: base revision differs")
+    expected_datasets = {
+        "ifeval": {"id": IFEVAL_DATASET, "revision": IFEVAL_REVISION},
+        "gsm8k": {"id": GSM8K_DATASET, "revision": GSM8K_REVISION},
+        "bfcl": {"id": BFCL_DATASET, "revision": BFCL_REVISION},
+    }
+    for name, expected in expected_datasets.items():
+        if any(source_result["datasets"][name].get(key) != value for key, value in expected.items()):
+            raise RuntimeError(f"G1 base reuse refused: {name} revision differs")
+    if source_result["indices_sha256"] != file_sha256(INDICES):
+        raise RuntimeError("G1 base reuse refused: committed indices differ")
+    return load_generations(source, "base", tasks)
 
 
 def score_tasks(tasks, model_outputs, base_outputs, preflight=None):
@@ -448,18 +483,18 @@ def g1_decision(mmlu, results):
     return {"tasks": decisions, "natif11_triggered": any(item["triggered"] for item in decisions.values())}
 
 
-def _tokenizer_evidence(tasks):
+def _tokenizer_evidence(tasks, model_id=MODEL, model_revision=MODEL_REVISION):
     """Assert and record the effective base/model prompt-generation parity."""
     from transformers import AutoConfig, AutoTokenizer, GenerationConfig  # noqa: PLC0415
 
     evidence = {}
-    for label, model_id, revision in (
-        ("model", MODEL, MODEL_REVISION),
+    for label, current_model_id, revision in (
+        ("model", model_id, model_revision),
         ("base", BASE_MODEL, BASE_REVISION),
     ):
-        tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
-        generation = GenerationConfig.from_pretrained(model_id, revision=revision).to_dict()
-        config = AutoConfig.from_pretrained(model_id, revision=revision)
+        tokenizer = AutoTokenizer.from_pretrained(current_model_id, revision=revision)
+        generation = GenerationConfig.from_pretrained(current_model_id, revision=revision).to_dict()
+        config = AutoConfig.from_pretrained(current_model_id, revision=revision)
         prompts = []
         for task, rows in tasks.items():
             options = {"add_generation_prompt": True, "tokenize": False}
@@ -481,7 +516,35 @@ def _tokenizer_evidence(tasks):
     return evidence
 
 
-def _result(tasks, model_outputs, base_outputs, preflight, evidence):
+def _score_fresh_irrelevance(tasks, model_outputs, base_outputs, preflight):
+    fidelity, api, fallback_reason = _bfcl_backend()
+    if fidelity != preflight["bfcl_scorer"]:
+        raise RuntimeError("BFCL backend changed after preflight")
+    model_correct, base_correct = [], []
+    for row, model_text, base_text in zip(
+        tasks["bfcl_irrelevance"],
+        model_outputs["bfcl_irrelevance"],
+        base_outputs["bfcl_irrelevance"],
+        strict=True,
+    ):
+        scorer = official_bfcl_score if api else minimal_ast_score
+        model_correct.append(scorer(row["function"], [], model_text, api) if api else scorer(row["function"], [], model_text))
+        base_correct.append(scorer(row["function"], [], base_text, api) if api else scorer(row["function"], [], base_text))
+    result = paired_result(model_correct, base_correct)
+    result.update({"scorer_fidelity": fidelity, "fallback_reason": fallback_reason})
+    return result
+
+
+def _result(
+    tasks,
+    model_outputs,
+    base_outputs,
+    preflight,
+    evidence,
+    mmlu_result=MMLU_500_RESULT,
+    model_id=MODEL,
+    model_revision=MODEL_REVISION,
+):
     revision = os.environ.get("HALO_SUBMISSION_REVISION")
     if not revision:
         revision = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or None
@@ -491,7 +554,7 @@ def _result(tasks, model_outputs, base_outputs, preflight, evidence):
         "code_revision": revision,
         "platform": os.environ.get("HALO_G1_PLATFORM", "local-rescore"),
         "models": {
-            "model": {"id": MODEL, "revision": MODEL_REVISION},
+            "model": {"id": model_id, "revision": model_revision},
             "base": {"id": BASE_MODEL, "revision": BASE_REVISION},
         },
         "datasets": {
@@ -506,7 +569,28 @@ def _result(tasks, model_outputs, base_outputs, preflight, evidence):
         "generation_parity": evidence,
         "decoding": {"do_sample": False, "batch_size": BATCH_SIZE, "max_new_tokens": MAX_NEW_TOKENS},
         "results": results,
-        "g1_decision": g1_decision(MMLU_500_RESULT, results),
+        "g1_decision": g1_decision(mmlu_result, results),
+    }
+
+
+def load_mmlu_result(path, model_id, model_revision):
+    """Load a paired MMLU result and verify both frozen model revisions."""
+    if path is None:
+        if model_id != MODEL or model_revision != MODEL_REVISION:
+            raise ValueError("--mmlu-result is required for a model other than the frozen natif10")
+        return MMLU_500_RESULT
+    result = json.loads(path.read_text())
+    expected = {
+        "model": model_id,
+        "model_revision": model_revision,
+        "base_model": BASE_MODEL,
+        "base_revision": BASE_REVISION,
+    }
+    if any(result.get(key) != value for key, value in expected.items()):
+        raise ValueError("MMLU result model revisions do not match the general guard")
+    return {
+        "accuracy_difference": result["accuracy_difference"],
+        "accuracy_difference_ci95": result["accuracy_difference_ci95"],
     }
 
 
@@ -514,6 +598,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--rescore", type=Path)
+    parser.add_argument("--reuse-g1-base", type=Path)
+    parser.add_argument("--model", default=MODEL)
+    parser.add_argument("--model-revision", default=MODEL_REVISION)
+    parser.add_argument("--mmlu-result", type=Path)
     args = parser.parse_args()
     output_dir = args.rescore or args.output_dir
     if output_dir is None or bool(args.rescore) == bool(args.output_dir):
@@ -524,6 +612,7 @@ def main():
     write_result(status_path, {"status": "running", "stage": stage})
     try:
         preflight = run_preflight()
+        mmlu_result = load_mmlu_result(args.mmlu_result, args.model, args.model_revision)
         stage = "load_tasks"
         write_result(status_path, {"status": "running", "stage": stage, "preflight": preflight})
         tasks = load_tasks()
@@ -535,18 +624,59 @@ def main():
             base_outputs = load_generations(output_dir, "base", tasks)
         else:
             stage = "generation_parity"
-            evidence = _tokenizer_evidence(tasks)
+            evidence = _tokenizer_evidence(tasks, args.model, args.model_revision)
             write_result(evidence_path, evidence)
             stage = "generate_model"
-            model_outputs = generate_tasks(MODEL, MODEL_REVISION, tasks, output_dir, "model")
-            stage = "generate_base"
-            base_outputs = generate_tasks(BASE_MODEL, BASE_REVISION, tasks, output_dir, "base")
+            model_outputs = generate_tasks(args.model, args.model_revision, tasks, output_dir, "model")
+            if args.reuse_g1_base:
+                stage = "reuse_g1_base"
+                base_outputs = load_reused_g1_base(args.reuse_g1_base, tasks, evidence)
+            else:
+                stage = "generate_base"
+                base_outputs = generate_tasks(BASE_MODEL, BASE_REVISION, tasks, output_dir, "base")
         stage = "scoring"
         write_result(status_path, {"status": "running", "stage": stage, "preflight": preflight})
         write_result(
             output_dir / "general-guard.json",
-            _result(tasks, model_outputs, base_outputs, preflight, evidence),
+            _result(
+                tasks,
+                model_outputs,
+                base_outputs,
+                preflight,
+                evidence,
+                mmlu_result,
+                args.model,
+                args.model_revision,
+            ),
         )
+        if args.reuse_g1_base and not args.rescore:
+            stage = "fresh_bfcl_irrelevance"
+            fresh_tasks = load_fresh_bfcl_tasks()
+            fresh_model = generate_tasks(args.model, args.model_revision, fresh_tasks, output_dir, "model-fresh")
+            fresh_base = generate_tasks(BASE_MODEL, BASE_REVISION, fresh_tasks, output_dir, "base-fresh")
+            result_path = output_dir / "general-guard.json"
+            result = json.loads(result_path.read_text())
+            result["base_reuse"] = {
+                "source": str(args.reuse_g1_base),
+                "generation_parity_verified": True,
+                "decoding_verified": True,
+            }
+            result["fresh_bfcl_irrelevance"] = {
+                "indices_sha256": file_sha256(FRESH_BFCL_INDICES),
+                "result": _score_fresh_irrelevance(fresh_tasks, fresh_model, fresh_base, preflight),
+                "non_inferior": None,
+            }
+            difference = result["fresh_bfcl_irrelevance"]["result"]["paired_difference"]
+            result["fresh_bfcl_irrelevance"]["non_inferior"] = difference >= -0.02
+            result["natif11_general_non_inferiority"] = {
+                name: item["paired_difference"] >= -0.02
+                for name, item in result["g1_decision"]["tasks"].items()
+            }
+            result["natif11_general_non_inferiority"]["fresh_bfcl_irrelevance"] = difference >= -0.02
+            result["natif11_general_non_inferiority"]["all_passed"] = all(
+                result["natif11_general_non_inferiority"].values()
+            )
+            write_result(result_path, result)
     except BaseException as error:
         write_result(
             status_path,

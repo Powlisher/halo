@@ -209,6 +209,37 @@ def test_complete_generation_tasks_are_reused_without_model_loading(tmp_path):
     }
 
 
+def test_g1_base_reuse_requires_exact_parity_decoding_and_revision(tmp_path):
+    tasks = {"ifeval": [{"prompt": "one"}]}
+    evidence = {"base": {"template": "same"}, "model": {"template": "same"}}
+    result = {
+        "generation_parity": evidence,
+        "decoding": {
+            "do_sample": False,
+            "batch_size": 32,
+            "max_new_tokens": general_guard.MAX_NEW_TOKENS,
+        },
+        "models": {
+            "base": {"id": general_guard.BASE_MODEL, "revision": general_guard.BASE_REVISION},
+        },
+        "datasets": {
+            "ifeval": {"id": general_guard.IFEVAL_DATASET, "revision": general_guard.IFEVAL_REVISION},
+            "gsm8k": {"id": general_guard.GSM8K_DATASET, "revision": general_guard.GSM8K_REVISION},
+            "bfcl": {"id": general_guard.BFCL_DATASET, "revision": general_guard.BFCL_REVISION},
+        },
+        "indices_sha256": general_guard.file_sha256(general_guard.INDICES),
+    }
+    (tmp_path / "general-guard.json").write_text(json.dumps(result))
+    (tmp_path / "generations-base-ifeval.jsonl").write_text(
+        json.dumps({"task": "ifeval", "index": 0, "response": "saved"}) + "\n"
+    )
+    assert general_guard.load_reused_g1_base(tmp_path, tasks, evidence) == {"ifeval": ["saved"]}
+    result["decoding"]["batch_size"] = 31
+    (tmp_path / "general-guard.json").write_text(json.dumps(result))
+    with pytest.raises(RuntimeError, match="generation_parity or decoding differs"):
+        general_guard.load_reused_g1_base(tmp_path, tasks, evidence)
+
+
 @pytest.mark.skipif(
     not os.environ.get("HALO_TEST_NETWORK"),
     reason="set HALO_TEST_NETWORK=1 to install the pinned tqdm-multiprocess wheel",
@@ -269,6 +300,28 @@ def test_g1_decision_includes_mmlu_and_uses_strict_registered_thresholds():
     assert set(decision["tasks"]) == {"mmlu_500", "ifeval_strict", "gsm8k_200", "bfcl"}
     assert decision["natif11_triggered"]
     assert not decision["tasks"]["mmlu_500"]["triggered"]
+
+
+def test_natif11_requires_a_matching_mmlu_result(tmp_path):
+    with pytest.raises(ValueError, match="--mmlu-result is required"):
+        general_guard.load_mmlu_result(None, "candidate", "new-revision")
+    path = tmp_path / "mmlu.json"
+    path.write_text(
+        json.dumps(
+            {
+                "model": "candidate",
+                "model_revision": "new-revision",
+                "base_model": general_guard.BASE_MODEL,
+                "base_revision": general_guard.BASE_REVISION,
+                "accuracy_difference": -0.02,
+                "accuracy_difference_ci95": [-0.04, 0.0],
+            }
+        )
+    )
+    assert general_guard.load_mmlu_result(path, "candidate", "new-revision") == {
+        "accuracy_difference": -0.02,
+        "accuracy_difference_ci95": [-0.04, 0.0],
+    }
 
 
 def test_hf_submission_api_has_no_name_and_uses_unique_bucket_directory(monkeypatch):
