@@ -43,6 +43,7 @@ PAID_EVALUATION_TIMEOUT_SECONDS = int(2.50 / 4.29 * 3_600)
 PAID_EVALUATION_STARTUP_TIMEOUT_SECONDS = 60
 GENERAL_REGRESSION_TIMEOUT_SECONDS = 775
 IFEVAL_REGRESSION_TIMEOUT_SECONDS = 825
+GENERAL_GUARD_TIMEOUT_SECONDS = 6_500
 
 
 def _commit_outputs(context, *, attempts=COMMIT_ATTEMPTS, delay=1):
@@ -417,6 +418,43 @@ def ifeval_regression(model, model_revision, base_model, base_revision, output_p
         check=True,
     )
     _commit_outputs("IFEval regression")
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=GENERAL_GUARD_TIMEOUT_SECONDS,
+    startup_timeout=60,
+    scaledown_window=2,
+    secrets=[hf_secret],
+    volumes={OUTPUT_MOUNT: outputs},
+)
+def general_guard(output_path="/outputs/general-guard.json"):
+    """Run G1 within a 6,500 GPU-second, approximately $7.75 H100 ceiling."""
+    output = Path(output_path).resolve()
+    mount = Path(OUTPUT_MOUNT).resolve()
+    if mount not in output.parents:
+        raise ValueError("general-guard output must be inside the outputs Volume")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "lm-eval==0.4.9.2",
+            "langdetect==1.0.9",
+            "bfcl-eval==2025.12.5",
+        ],
+        cwd="/workspace",
+        check=True,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "examples.fiche_prouvee.general_guard", "--output", str(output)],
+        cwd="/workspace",
+        check=True,
+    )
+    _commit_outputs("general guard")
 
 
 @app.function(image=image, gpu="H100", timeout=600, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
