@@ -17,7 +17,7 @@ from examples.fiche_prouvee.real_comparators import (
     validate_public_output,
 )
 from examples.fiche_prouvee.real_copy_check import run_real_episode
-from examples.fiche_prouvee.real_draw import draw, fetch_round
+from examples.fiche_prouvee.real_draw import ROUND, ROUND_TIME, draw, fetch_round
 from examples.fiche_prouvee.real_eval import RuleActor, run_pilot
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -209,6 +209,12 @@ def test_guided_base_path_does_not_consult_rule_or_labels(monkeypatch, tmp_path)
 
 @pytest.mark.cpu
 def test_fake_beacon_draw_is_deterministic_and_future_round_is_guarded():
+    registration = json.loads((REAL / "real-preregistration.json").read_text())
+    assert ROUND == registration["drand"]["round"] == 34_580_212
+    assert ROUND_TIME == 1_692_803_367 + (ROUND - 1) * 3 == 1_796_544_000
+    assert registration["drand"]["round_time_utc"] == "2026-12-06T08:00:00Z"
+    assert registration["drand"]["abandoned_round"] == 34_551_412
+    assert registration["drand"]["abandoned_round_published"] is False
     pool = {"domains": [f"shop-{index}.example" for index in range(100)]}
     products = {domain: [{"handle": "b"}, {"handle": "a"}] for domain in pool["domains"]}
     first = draw("00" * 32, pool, products)

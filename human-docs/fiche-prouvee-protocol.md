@@ -258,3 +258,7 @@ The local CPU constraint test generated 100 complete random-model outputs in 4.8
 ### Secondary-checkpoint clause (2026-12-04 07:24:43 UTC, before the round)
 
 Natif10 at revision `1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d` remains the primary candidate and the only primary result of the real-page lot. If and only if a natif12 checkpoint passes every one of its preregistered gates—guard, fresh lot, general measurement, and a new sealed final evaluation—before `2026-12-07T17:00:00Z`, it is evaluated on the same test lot with the same adapter, prompts, decoding, and comparators, and is reported as secondary. No tuning on the test lot is permitted between the two candidates. Failure of any gate or completion after the deadline means natif12 is not evaluated on this lot. A secondary result cannot replace, pool with, or alter the natif10 primary analysis.
+
+### P2 NO-GO round amendment (2026-12-04 07:56:59 UTC, before publication)
+
+The P2 gate returned NO-GO from all four judges. Quicknet round `34551412` is therefore abandoned before publication and its randomness is not used. It is replaced by Quicknet round `34580212`, expected at `2026-12-06T08:00:00Z`, because `1692803367 + (34580212 - 1) × 3 = 1796544000`. All other sampling rules remain unchanged.
