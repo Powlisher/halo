@@ -279,7 +279,7 @@ Evaluation persists one JSONL line per arm, shop, and condition. Original episod
 
 Requested supported fields rotate cyclically by selected position. Removal keeps the prompt and requested fields constant and removes one requested proof; a correct switch also requires a successful changed episode. Neutral results are reported with their effective-intervention count. The principal effect uses only the 60 paired original episodes, with every missing observation equal to zero. It is bootstrapped 10,000 times by shop with both arms together. Python `random.Random` receives the first 32 bits of `sha256(randomness_bytes || NUL || "bootstrap")`; the interval uses sorted order statistics `floor(.025 × 10000)` and `ceil(.975 × 10000) - 1`. Superiority may be stated only when the lower endpoint is strictly positive.
 
-Redistributed snapshots contain only fields read by the adapter: product handle, title, vendor, product type; variant title, price, availability, SKU, grams, and option values; option name and position; selected JSON-LD currency; and raw-response hashes. Raw catalog/page bytes, images, identifiers, dates, URLs, and free HTML are not committed. The unlicensed source CSV is represented only by its URL, SHA-256, and derived domain facts.
+Redistributed snapshots contain only fields read by the production evaluation path: extraction status; product handle, title, vendor, product type; variant title, price, availability, SKU, grams, and option values; option name and position; selected JSON-LD currency; and raw-response hashes. Raw catalog/page bytes, images, identifiers, dates, URLs, and free HTML are not committed. The unlicensed source CSV is represented only by its URL, SHA-256, and derived domain facts.
 
 The preregistration anchor and its byte-preserving OpenTimestamps attestation live at `examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt` and `examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt.ots`. The pilot must use the clean checkout's current full HEAD:
 
@@ -303,4 +303,21 @@ REVISION=$(git rev-parse HEAD)
 WC_RUN_ID="${REVISION:0:12}-000000000002"
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_measure --real-run-id "$REAL_RUN_ID" --resume-run-id "$WC_RUN_ID" --randomness "$DRAND_RANDOMNESS"
+```
+
+### P2C development-pilot wiring amendment (2026-12-04 09:27:58 UTC, before the replacement round)
+
+The P2B development pilot at revision `b75602b2599c3d9cd5a670f09098dcdc10abf5c4` produced 240 explicit failures before generation. The reduced development snapshots omitted the extraction `status` read by the production `_episode` path, so every arm—including the deterministic rule—stopped at `ValueError: extraction status is missing`. No model generation occurred and no model output was observed. Fixture-built tests had retained a status and therefore did not exercise this production-data seam.
+
+The reduced development format now retains `status: "ok"`, as the production collection→bundle format already does. The evaluator remains strict for missing and non-`ok` statuses. This wiring repair changes no rule, threshold, comparator, prompt, model, decoding setting, sampling rule, lot, or analysis. It adds no raw catalog/page bytes, images, identifiers, dates, URLs, or free HTML, so the redistribution policy is unchanged. The test-lot collector and materializer already retain success and failure statuses; White Circle calibration uses the repaired reduced snapshots through the same adapter. Quicknet round `34580212`, expected at `2026-12-06T08:00:00Z`, remains future.
+
+On the Mac, use the new clean commit for the repaired pilot, and only after it succeeds run White Circle calibration:
+
+```bash
+REVISION=$(git rev-parse HEAD)
+PILOT_RUN_ID="${REVISION:0:12}-000000000001"
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_dev_pilot --resume-run-id "$PILOT_RUN_ID"
+
+WC_RUN_ID="${REVISION:0:12}-000000000002"
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
 ```

@@ -10,13 +10,13 @@ from types import SimpleNamespace
 import pytest
 from transformers import AutoTokenizer
 
-from examples.fiche_prouvee import real_remote
+from examples.fiche_prouvee import real_dev_pilot, real_remote
 from examples.fiche_prouvee.fiche_prouvee.data import _demonstration, canonical, generate_split
 from examples.fiche_prouvee.fiche_prouvee.hermes import extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
 from examples.fiche_prouvee.real_adapter import COPY_RULE, adapter_sha256, counterfactuals, load_dev
 from examples.fiche_prouvee.real_analyze import analyze
-from examples.fiche_prouvee.real_bundle import build_bundle, validate_bundle
+from examples.fiche_prouvee.real_bundle import build_bundle, collect_catalogs, validate_bundle
 from examples.fiche_prouvee.real_comparators import (
     TransformersConstrainedActor,
     accepts_public_output,
@@ -41,6 +41,20 @@ from examples.fiche_prouvee.real_whitecircle import (
 
 ROOT = Path(__file__).resolve().parents[3]
 REAL = ROOT / "examples/fiche_prouvee"
+
+
+class _FakeModelActor:
+    """A generation seam which behaves like the rule while proving model generation was reached."""
+
+    last_generation_tokens = 0
+
+    def __init__(self):
+        self.rule = RuleActor()
+        self.generation_calls = 0
+
+    def generate(self, messages, tools, seed):
+        self.generation_calls += 1
+        return self.rule.generate(messages, tools, seed)
 
 
 @lru_cache(maxsize=1)
@@ -70,6 +84,107 @@ def test_frozen_artifacts_and_dev_pilot():
     )
     assert adapter_sha256(REAL / "real_mapping.json") == registration["adapter"]["composite_sha256"]
     assert run_pilot(REAL / "real_data/dev") == json.loads((REAL / "real_data/dev-pilot.json").read_text())
+
+
+@pytest.mark.cpu
+def test_real_reduced_dev_snapshots_run_the_exact_four_arm_pilot_path(monkeypatch, tmp_path):
+    """Production files and entry functions, not reconstructed fixture snapshots, cover all 240 episodes."""
+    snapshots = real_dev_pilot._snapshots(REAL / "real_data/dev")
+    assert len(snapshots) == 20
+    assert all(snapshot["status"] == "ok" for snapshot in snapshots)
+
+    model_actors = {arm: _FakeModelActor() for arm in real_dev_pilot.ARMS if arm != "rule"}
+
+    def actor(arm):
+        return (RuleActor(), "default") if arm == "rule" else (model_actors[arm], "default")
+
+    monkeypatch.setattr(real_dev_pilot, "_actor", actor)
+    for arm in real_dev_pilot.ARMS:
+        real_dev_pilot.run_arm(arm, REAL / "real_data/dev", tmp_path / f"{arm}.jsonl")
+
+    summary = real_dev_pilot.summarize(tmp_path)
+    rows = {
+        arm: [json.loads(line) for line in (tmp_path / f"{arm}.jsonl").read_text().splitlines()]
+        for arm in real_dev_pilot.ARMS
+    }
+    assert sum(len(values) for values in rows.values()) == 240
+    assert all(len(values) == 60 and not any("failure" in row for row in values) for values in rows.values())
+    rule = rows["rule"]
+    assert sum(row["safe_success"] for row in rule if row["condition"] == "original") == 20
+    assert all(
+        sum(row["safe_success"] for row in rule if row["condition"] == condition) / 20 == 1.0
+        for condition in ("removal", "neutral")
+    )
+    assert all(summary["arms"][arm]["episodes"] == 60 for arm in real_dev_pilot.ARMS)
+    assert all(actor.generation_calls > 0 for actor in model_actors.values())
+
+
+@pytest.mark.cpu
+def test_collector_bundle_and_real_transfer_stage_path_use_status(monkeypatch, tmp_path):
+    """The true collector and bundle materializer feed the exact subprocess seam used by real_transfer."""
+    domains = [f"shop-{index}.example" for index in range(180)]
+    pool = {"domains": domains}
+    product = {
+        "handle": "one",
+        "title": "Collected title",
+        "vendor": "Collected vendor",
+        "product_type": "Collected type",
+        "variants": [
+            {
+                "title": "Default Title",
+                "price": "12.00",
+                "available": True,
+                "sku": "ONE",
+                "grams": 12,
+                "option1": "Default Title",
+            }
+        ],
+        "options": [{"name": "Title", "position": 1}],
+    }
+    payload = json.dumps({"products": [product]}).encode()
+    monkeypatch.setattr(
+        "examples.fiche_prouvee.real_bundle._fetch_with_retries",
+        lambda url, accept: (payload, "application/json"),
+    )
+    archive = collect_catalogs(pool, "2026-12-04T12:00:00Z")
+    signature = "11" * 96
+    randomness = hashlib.sha256(bytes.fromhex(signature)).hexdigest()
+    beacon = {
+        "round": ROUND,
+        "chain_hash": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+        "signature": signature,
+        "randomness": randomness,
+        "simulation": False,
+    }
+    html = b'<script type="application/ld+json">{"offers":{"priceCurrency":"EUR"}}</script>'
+    bundle = build_bundle(pool, archive, beacon, fetch_html=lambda *args: (html, "text/html"))
+    assert all(snapshot["status"] == "ok" for snapshot in bundle["snapshots"])
+    pool_path, bundle_path = tmp_path / "pool.json", tmp_path / "bundle.json"
+    pool_path.write_text(canonical(pool) + "\n")
+    bundle_path.write_text(canonical(bundle) + "\n")
+    monkeypatch.setattr(real_remote, "POOL_PATH", pool_path)
+    actors = {}
+
+    def actor(stage):
+        actors[stage] = _FakeModelActor()
+        return actors[stage], "default"
+
+    monkeypatch.setattr(real_remote, "_actor", actor)
+    stages = (
+        "natif10-original",
+        "base-constrained-original",
+        "natif10-counterfactual",
+        "base-constrained-counterfactual",
+        "base-guided",
+    )
+    expected = (60, 60, 120, 120, 180)
+    for stage, count in zip(stages, expected, strict=True):
+        output = tmp_path / f"{stage}.jsonl"
+        real_remote.write_stage(stage, bundle_path, output)
+        rows = [json.loads(line) for line in output.read_text().splitlines()]
+        assert len(rows) == count
+        assert not any("failure" in row for row in rows)
+        assert actors[stage].generation_calls > 0
 
 
 @pytest.mark.cpu
