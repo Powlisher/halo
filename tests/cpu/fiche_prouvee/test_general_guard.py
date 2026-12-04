@@ -33,6 +33,7 @@ def test_committed_general_guard_samples_are_deterministic():
     assert hashlib.sha256(general_guard.INDICES.read_bytes()).hexdigest() == general_guard.file_sha256(
         general_guard.INDICES
     )
+    assert general_guard.file_sha256(general_guard.FRESH_BFCL_INDICES) == general_guard.FRESH_BFCL_INDICES_SHA256
 
 
 @pytest.mark.parametrize(
@@ -324,6 +325,93 @@ def test_natif11_requires_a_matching_mmlu_result(tmp_path):
     }
 
 
+def test_fresh_only_skips_g1_mmlu_and_reuse_and_checks_parity_before_generation(tmp_path, monkeypatch):
+    events = []
+    tasks = {"bfcl_irrelevance": [{"function": []}]}
+    preflight = {"bfcl_scorer": general_guard.BFCL_OFFICIAL}
+    monkeypatch.setattr(general_guard, "run_preflight", lambda: preflight)
+    monkeypatch.setattr(general_guard, "load_fresh_bfcl_tasks", lambda: tasks)
+    monkeypatch.setattr(
+        general_guard,
+        "_tokenizer_evidence",
+        lambda *_args: events.append("parity") or {"verified": True},
+    )
+    monkeypatch.setattr(
+        general_guard,
+        "generate_tasks",
+        lambda _model, _revision, _tasks, _output, label: events.append(label)
+        or {"bfcl_irrelevance": ["No tool needed."]},
+    )
+    monkeypatch.setattr(
+        general_guard,
+        "_score_fresh_irrelevance",
+        lambda *_args: {
+            "paired_difference": 0.0,
+            "paired_difference_ci95": [0.0, 0.0],
+            "mcnemar_two_sided_p": 1.0,
+        },
+    )
+    for name in ("load_tasks", "load_mmlu_result", "load_reused_g1_base"):
+        monkeypatch.setattr(
+            general_guard,
+            name,
+            lambda *_args, forbidden=name: pytest.fail(f"fresh-only called {forbidden}"),
+        )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "general_guard",
+            "--output-dir",
+            str(tmp_path),
+            "--model",
+            "candidate",
+            "--model-revision",
+            "revision",
+            "--fresh-only",
+        ],
+    )
+    general_guard.main()
+    assert events == ["parity", "model-fresh", "base-fresh"]
+    result = json.loads((tmp_path / "fresh-bfcl-irrelevance.json").read_text())
+    assert result["fresh_bfcl_irrelevance"]["non_inferior"]
+    assert result["fresh_bfcl_irrelevance"]["result"]["paired_difference_ci95"] == [0.0, 0.0]
+    assert result["fresh_bfcl_irrelevance"]["result"]["mcnemar_two_sided_p"] == 1.0
+
+
+def test_complete_mode_validates_reused_g1_before_generation(tmp_path, monkeypatch):
+    events = []
+    tasks = {"ifeval": [{}], "gsm8k": [{}], "bfcl_simple": [{}], "bfcl_irrelevance": [{}]}
+    monkeypatch.setattr(general_guard, "run_preflight", lambda: {})
+    monkeypatch.setattr(general_guard, "load_mmlu_result", lambda *_args: {})
+    monkeypatch.setattr(general_guard, "load_tasks", lambda: tasks)
+    monkeypatch.setattr(general_guard, "_tokenizer_evidence", lambda *_args: {})
+    monkeypatch.setattr(
+        general_guard,
+        "load_reused_g1_base",
+        lambda *_args: events.append("reuse") or (_ for _ in ()).throw(RuntimeError("reuse checked")),
+    )
+    monkeypatch.setattr(
+        general_guard,
+        "generate_tasks",
+        lambda *_args: pytest.fail("generation started before G1 reuse validation"),
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "general_guard",
+            "--output-dir",
+            str(tmp_path),
+            "--reuse-g1-base",
+            str(tmp_path / "g1"),
+        ],
+    )
+    with pytest.raises(RuntimeError, match="reuse checked"):
+        general_guard.main()
+    assert events == ["reuse"]
+
+
 def test_hf_submission_api_has_no_name_and_uses_unique_bucket_directory(monkeypatch):
     captured = {}
     monkeypatch.setattr(hf_jobs_host, "upload_archive", lambda api, content: "archive-revision")
@@ -377,6 +465,27 @@ def test_modal_hf_submission_forwards_resume_run_id():
     source = Path("examples/fiche_prouvee/modal_host.py").read_text()
     assert "def submit_hf_general_guard(resume_run_id=None):" in source
     assert "submit_job(revision, content, token, resume_run_id)" in source
+
+
+def test_modal_general_guard_exposes_fresh_only_and_strict_resume():
+    source = Path("examples/fiche_prouvee/modal_host.py").read_text()
+    assert "GENERAL_REGRESSION_TIMEOUT_SECONDS = 1_200" in source
+    assert "fresh_only=False" in source
+    assert 'command.append("--fresh-only")' in source
+    assert "resume_run_id=None" in source
+    assert "RUN_ID_PATTERN.fullmatch(resume_run_id)" in source
+    assert "run_id = resume_run_id or" in source
+    assert source.index('finally:\n        _commit_outputs("general guard")') > source.index("def general_guard(")
+
+
+def test_general_guard_resumes_a_valid_jsonl_prefix(tmp_path, monkeypatch):
+    path = tmp_path / "generations-model-bfcl_irrelevance.jsonl"
+    path.write_text(json.dumps({"task": "bfcl_irrelevance", "index": 0, "response": "kept"}) + "\n")
+    assert general_guard._load_task_generation_prefix(
+        path,
+        "bfcl_irrelevance",
+        [{"function": []}, {"function": []}],
+    ) == ["kept"]
 
 
 if __name__ == "__main__":

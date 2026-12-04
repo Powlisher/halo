@@ -73,6 +73,34 @@ The measured vLLM path took about 3.5 minutes for 60 episodes. For planning only
 
 Halo 1.3.0 writes training saves to `output_dir/checkpoint-N` (`halo/trainers/loop/checkpointing.py`, `_save_checkpoint`) and `run_trainer` does not call a final `save_model` (`halo/entrypoints/script.py`). The Modal runner accepts only a `checkpoint-N` whose `trainer_state.json` was published last and whose `global_step` equals `N`, and commits the Volume as each such checkpoint appears. `merge_and_publish(run_name)` runs on CPU, reads the newest complete checkpoint under `/outputs/checkpoints/<run_name>/adapter`, merges it to `merged/` with Halo's native tool, uses the strict publisher allowlist, uploads privately, and creates `run-<run_name>` without sending the weights through the caller's machine.
 
+The natif11 execution order is training, the 60-case Fiche Prouvée guard, the fresh BFCL irrelevance lot, the complete general-capability measure, then the sealed final. Stop at the first failed gate. Set the immutable model revision returned by publication once and use that identical value in every later command. The fresh-only run needs neither MMLU nor G1 files and can resume the same Volume directory with its strict run ID.
+
+```bash
+export NATIF11_REVISION='<immutable-Hub-revision-from-publication>'
+export FRESH_RUN_ID='<12-lowercase-hex>-<12-lowercase-hex>'
+modal run examples/fiche_prouvee/modal_host.py::general_guard \
+  --fresh-only --model-revision "$NATIF11_REVISION" --resume-run-id "$FRESH_RUN_ID" \
+  --output-path /outputs/natif11/fresh-bfcl-irrelevance.json
+```
+
+Only after that verdict passes, run the paired MMLU measure and the complete guard. `G1_BASE_DIR` names the imported, already validated G1 directory containing `general-guard.json` and the base JSONL files.
+
+```bash
+export NATIF11_REVISION='<immutable-Hub-revision-from-publication>'
+export G1_BASE_DIR='/outputs/general-guard/<g1-run-id>'
+export MMLU_RESULT='/outputs/natif11/mmlu-500.json'
+export GENERAL_RUN_ID='<12-lowercase-hex>-<12-lowercase-hex>'
+modal run examples/fiche_prouvee/modal_host.py::general_regression \
+  --model Powlisher/qwen3-4b-fiche-prouvee --model-revision "$NATIF11_REVISION" \
+  --base-model Qwen/Qwen3-4B-Instruct-2507 \
+  --base-revision cdbee75f17c01a7cc42f958dc650907174af0554 \
+  --output-path "$MMLU_RESULT"
+modal run examples/fiche_prouvee/modal_host.py::general_guard \
+  --model-revision "$NATIF11_REVISION" --reuse-g1-base "$G1_BASE_DIR" \
+  --mmlu-result "$MMLU_RESULT" --resume-run-id "$GENERAL_RUN_ID" \
+  --output-path /outputs/natif11/general-guard.json
+```
+
 ## Pre-registered decisions
 
 ### Amendment 4B2 (2026-12-03 15:53:58 UTC)
