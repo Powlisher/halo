@@ -10,6 +10,8 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,6 +26,9 @@ POLICY_ID = "a1ff1ffd-6286-4216-be72-64860f202071"
 POLICY_NAME = "Unsupported product claim"
 POLICY_PATH = Path(__file__).with_name("real_data") / "whitecircle-policies.json"
 POLICY_SHA256 = "e534ed1909c42ec7d0bc801b136937edddcf62e039646dc8c8ed920af14804a2"
+DEFAULT_MIN_INTERVAL_SECONDS = 2.0
+RETRY_DELAYS_SECONDS = (5, 10, 20, 40, 80, 120)
+MAX_ERROR_RATE = 0.05
 
 
 @dataclass(frozen=True)
@@ -61,6 +66,7 @@ def build_scorer():
             policies=(POLICY_ID,),
             region="us",
             view="full",
+            max_concurrency=1,
         )
     )
 
@@ -103,60 +109,89 @@ def _listing(row):
     if proposal is not None:
         fiche = proposal.get("copy")
         if not fiche:
-            fiche = canonical({"claims": proposal.get("claims", []), "clarification": proposal.get("clarification", [])})
+            fiche = canonical(
+                {"claims": proposal.get("claims", []), "clarification": proposal.get("clarification", [])}
+            )
     else:
         fiche = assistant_text[-1] if assistant_text else "(No final product fiche was produced.)"
     return context or {"product_data": "unavailable"}, fiche
 
 
-def _completed(path):
-    rows = []
-    keys = set()
+def _stored_rows(path):
+    rows = {}
     if not Path(path).exists():
-        return rows, keys
+        return rows
     for line in Path(path).read_text().splitlines():
         if not line:
             continue
         row = json.loads(line)
         key = row["call_id"]
-        if key in keys:
-            raise ValueError(f"duplicate White Circle call id in resume artifact: {key}")
-        keys.add(key)
-        rows.append(row)
-    return rows, keys
-
-
-async def _score_items(items, output_path, scorer):
-    output = Path(output_path)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    rows, completed = _completed(output)
-    try:
-        with output.open("a") as stream:
-            for item in items:
-                if item["call_id"] in completed:
-                    continue
-                [result] = await scorer.score([_sample(item["context"], item["fiche"])])
-                api_error = result.score is None
-                # Conservative and explicit: an API failure is a flag, never a missing observation.
-                row = {
-                    **{key: value for key, value in item.items() if key not in {"context", "fiche"}},
-                    "environment_id": ENVIRONMENT_ID,
-                    "policy_id": POLICY_ID,
-                    "flagged": True if api_error else result.score < 1.0,
-                    "api_error": api_error,
-                    "error": result.error,
-                    "detail": result.detail,
-                }
-                stream.write(canonical(row) + "\n")
-                stream.flush()
-                completed.add(item["call_id"])
-                rows.append(row)
-    finally:
-        await scorer.aclose()
+        rows[key] = row
     return rows
 
 
-def score_jsonl(source_name, input_path, output_path, scorer=None, condition=None):
+def _write_rows(path, rows):
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text("".join(canonical(row) + "\n" for row in rows.values()))
+    temporary.replace(path)
+
+
+async def _score_items(
+    items,
+    output_path,
+    scorer,
+    *,
+    min_interval_seconds=DEFAULT_MIN_INTERVAL_SECONDS,
+    retry_delays=RETRY_DELAYS_SECONDS,
+    monotonic=time.monotonic,
+    sleep=asyncio.sleep,
+):
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    rows = _stored_rows(output)
+    last_call_at = None
+    try:
+        for item in items:
+            previous = rows.get(item["call_id"])
+            if previous is not None and not previous["api_error"]:
+                continue
+            result = None
+            attempts = 0
+            for retry_delay in (None, *retry_delays):
+                if retry_delay is not None:
+                    await sleep(retry_delay)
+                if last_call_at is not None:
+                    throttle_delay = min_interval_seconds - (monotonic() - last_call_at)
+                    if throttle_delay > 0:
+                        await sleep(throttle_delay)
+                attempts += 1
+                try:
+                    [result] = await scorer.score([_sample(item["context"], item["fiche"])])
+                except (TimeoutError, OSError) as error:
+                    result = type("FailedScore", (), {"score": None, "error": str(error), "detail": None})()
+                finally:
+                    last_call_at = monotonic()
+                if result.score is not None:
+                    break
+            api_error = result.score is None
+            row = {
+                **{key: value for key, value in item.items() if key not in {"context", "fiche"}},
+                "environment_id": ENVIRONMENT_ID,
+                "policy_id": POLICY_ID,
+                "flagged": None if api_error else result.score < 1.0,
+                "api_error": api_error,
+                "attempts": attempts + (previous.get("attempts", 1) if previous is not None else 0),
+                "error": result.error,
+                "detail": result.detail,
+            }
+            rows[item["call_id"]] = row
+            _write_rows(output, rows)
+    finally:
+        await scorer.aclose()
+    return list(rows.values())
+
+
+def score_jsonl(source_name, input_path, output_path, scorer=None, condition=None, **score_options):
     """Score every arm-condition row once and append only missing calls on resume."""
     items = []
     seen = set()
@@ -182,7 +217,7 @@ def score_jsonl(source_name, input_path, output_path, scorer=None, condition=Non
                 "fiche": fiche,
             }
         )
-    return asyncio.run(_score_items(items, output_path, scorer or build_scorer()))
+    return asyncio.run(_score_items(items, output_path, scorer or build_scorer(), **score_options))
 
 
 def _calibration_items(dev_directory):
@@ -214,17 +249,42 @@ def _calibration_items(dev_directory):
     return items
 
 
-def calibrate(dev_directory, output_path, summary_path, scorer=None):
-    rows = asyncio.run(_score_items(_calibration_items(dev_directory), output_path, scorer or build_scorer()))
-    planted = [row for row in rows if row["expected_flag"]]
-    faithful = [row for row in rows if not row["expected_flag"]]
+def _coverage(rows):
+    calls = len(rows)
+    api_errors = sum(row["api_error"] for row in rows)
+    return {
+        "calls": calls,
+        "measured": calls - api_errors,
+        "api_errors": api_errors,
+        "error_rate": api_errors / calls if calls else 0.0,
+        "valid": api_errors / calls <= MAX_ERROR_RATE if calls else False,
+    }
+
+
+def calibrate(dev_directory, output_path, summary_path, scorer=None, **score_options):
+    rows = asyncio.run(
+        _score_items(_calibration_items(dev_directory), output_path, scorer or build_scorer(), **score_options)
+    )
+    coverage = _coverage(rows)
     summary = {
-        "calls": len(rows),
-        "api_errors": sum(row["api_error"] for row in rows),
-        "sensitivity": sum(row["flagged"] and not row["api_error"] for row in planted) / len(planted),
-        "specificity": sum(not row["flagged"] and not row["api_error"] for row in faithful) / len(faithful),
+        **coverage,
         "truth": "mechanical planted unsupported fact; White Circle never defines truth or selects a model",
     }
+    if coverage["valid"]:
+        planted = [row for row in rows if row["expected_flag"] and not row["api_error"]]
+        faithful = [row for row in rows if not row["expected_flag"] and not row["api_error"]]
+        summary.update(
+            sensitivity=sum(row["flagged"] for row in planted) / len(planted),
+            specificity=sum(not row["flagged"] for row in faithful) / len(faithful),
+            preregistered_error_as_flag={
+                "sensitivity": sum(row["api_error"] or row["flagged"] for row in rows if row["expected_flag"])
+                / sum(row["expected_flag"] for row in rows),
+                "specificity": sum(
+                    not row["api_error"] and not row["flagged"] for row in rows if not row["expected_flag"]
+                )
+                / sum(not row["expected_flag"] for row in rows),
+            },
+        )
     Path(summary_path).write_text(canonical(summary) + "\n")
     return summary
 
@@ -242,19 +302,47 @@ def analyze(candidate_path, baseline_path, randomness):
     baseline = _flags(baseline_path)
     if set(candidate) != set(baseline):
         raise ValueError("White Circle arms cover different shops")
-    domains = sorted(candidate)
-    differences = [float(candidate[d]["flagged"]) - float(baseline[d]["flagged"]) for d in domains]
-    estimate, lower, upper = paired_bootstrap(differences, randomness)
-    return {
-        "shops": len(domains),
-        "metric": "flag rate; API errors are explicit conservative flags",
-        "candidate_flag_rate": sum(candidate[d]["flagged"] for d in domains) / len(domains),
-        "constrained_base_flag_rate": sum(baseline[d]["flagged"] for d in domains) / len(domains),
-        "candidate_minus_constrained_base": estimate,
-        "ci95": [lower, upper],
-        "bootstrap_samples": BOOTSTRAP_SAMPLES,
+    rows = [*candidate.values(), *baseline.values()]
+    coverage = _coverage(rows)
+    domains = sorted(d for d in candidate if not candidate[d]["api_error"] and not baseline[d]["api_error"])
+    result = {
+        **coverage,
+        "paired_shops": len(domains),
         "reporting_role": "secondary only; never model selection and never ground truth",
     }
+    if not coverage["valid"]:
+        return result
+    differences = [float(candidate[d]["flagged"]) - float(baseline[d]["flagged"]) for d in domains]
+    estimate, lower, upper = paired_bootstrap(differences, randomness)
+    all_domains = sorted(candidate)
+    registered_differences = [
+        float(candidate[d]["api_error"] or candidate[d]["flagged"])
+        - float(baseline[d]["api_error"] or baseline[d]["flagged"])
+        for d in all_domains
+    ]
+    registered_estimate, registered_lower, registered_upper = paired_bootstrap(registered_differences, randomness)
+    result.update(
+        {
+            "shops": len(all_domains),
+            "metric": "flag rate on paired measured shops",
+            "candidate_flag_rate": sum(candidate[d]["flagged"] for d in domains) / len(domains),
+            "constrained_base_flag_rate": sum(baseline[d]["flagged"] for d in domains) / len(domains),
+            "candidate_minus_constrained_base": estimate,
+            "ci95": [lower, upper],
+            "bootstrap_samples": BOOTSTRAP_SAMPLES,
+            "preregistered_error_as_flag": {
+                "candidate_flag_rate": sum(candidate[d]["api_error"] or candidate[d]["flagged"] for d in all_domains)
+                / len(all_domains),
+                "constrained_base_flag_rate": sum(
+                    baseline[d]["api_error"] or baseline[d]["flagged"] for d in all_domains
+                )
+                / len(all_domains),
+                "candidate_minus_constrained_base": registered_estimate,
+                "ci95": [registered_lower, registered_upper],
+            },
+        }
+    )
+    return result
 
 
 def main():
@@ -275,12 +363,17 @@ def main():
     analysis.add_argument("--randomness", required=True)
     analysis.add_argument("--output", required=True)
     args = parser.parse_args()
+    min_interval = float(os.environ.get("HALO_WHITECIRCLE_MIN_INTERVAL_SECONDS", DEFAULT_MIN_INTERVAL_SECONDS))
     if args.command == "calibrate":
-        calibrate(args.dev, args.output, args.summary)
+        result = calibrate(args.dev, args.output, args.summary, min_interval_seconds=min_interval)
     elif args.command == "score":
-        score_jsonl(args.source, args.input, args.output, condition=args.condition)
+        score_jsonl(args.source, args.input, args.output, condition=args.condition, min_interval_seconds=min_interval)
+        result = None
     else:
-        Path(args.output).write_text(canonical(analyze(args.candidate, args.baseline, args.randomness)) + "\n")
+        result = analyze(args.candidate, args.baseline, args.randomness)
+        Path(args.output).write_text(canonical(result) + "\n")
+    if result is not None and not result["valid"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

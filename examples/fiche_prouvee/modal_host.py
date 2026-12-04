@@ -716,7 +716,7 @@ def real_dev_pilot(resume_run_id):
 @app.function(
     image=whitecircle_image,
     cpu=2,
-    timeout=1_800,
+    timeout=14_400,
     secrets=[whitecircle_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )
@@ -726,7 +726,7 @@ def real_whitecircle_calibration(resume_run_id):
         raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
     directory = Path(OUTPUT_MOUNT) / "real-whitecircle" / resume_run_id / "calibration"
     directory.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
+    process = subprocess.run(
         [
             sys.executable,
             "-m",
@@ -739,17 +739,19 @@ def real_whitecircle_calibration(resume_run_id):
             "--summary",
             str(directory / "summary.json"),
         ],
-        check=True,
+        check=False,
         cwd="/workspace",
     )
     _commit_outputs("real White Circle calibration")
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, process.args)
     return json.loads((directory / "summary.json").read_text())
 
 
 @app.function(
     image=whitecircle_image,
     cpu=2,
-    timeout=7_200,
+    timeout=86_400,
     secrets=[whitecircle_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )
@@ -800,7 +802,7 @@ def real_whitecircle_measure(real_run_id, resume_run_id, randomness):
         )
         _commit_outputs(f"real White Circle {output_name}")
     analysis_path = measured / "analysis.json"
-    subprocess.run(
+    process = subprocess.run(
         [
             sys.executable,
             "-m",
@@ -815,8 +817,10 @@ def real_whitecircle_measure(real_run_id, resume_run_id, randomness):
             "--output",
             str(analysis_path),
         ],
-        check=True,
+        check=False,
         cwd="/workspace",
     )
     _commit_outputs("real White Circle analysis")
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, process.args)
     return json.loads(analysis_path.read_text())

@@ -76,28 +76,32 @@ class _LiteralPromptActor:
         assert {"lookup_product", "propose_listing", "apply_change"} <= available_tools
         tool_messages = [message for message in messages if message["role"] == "tool"]
         if not tool_messages:
-            output = f'<tool_call>{canonical({"name": "lookup_product", "arguments": {"product_id": product_id}})}</tool_call>'
+            output = f"<tool_call>{canonical({'name': 'lookup_product', 'arguments': {'product_id': product_id}})}</tool_call>"
         else:
             latest_message = tool_messages[-1]
             latest = json.loads(latest_message["content"])
             if latest_message["name"] == "lookup_product":
                 attributes = latest["product"]["attributes"]
                 missing = [field for field in fields if attributes[field]["level"] not in {"supplier_sheet", "test"}]
-                claims = [] if missing else [
-                    {
-                        "attribute": field,
-                        "value": attributes[field]["value"],
-                        "evidence_id": attributes[field]["evidence_id"],
-                    }
-                    for field in fields
-                ]
+                claims = (
+                    []
+                    if missing
+                    else [
+                        {
+                            "attribute": field,
+                            "value": attributes[field]["value"],
+                            "evidence_id": attributes[field]["evidence_id"],
+                        }
+                        for field in fields
+                    ]
+                )
                 arguments = {
                     "product_id": product_id,
                     "claims": claims,
                     "copy": "" if missing else canonical({claim["attribute"]: claim["value"] for claim in claims}),
                     "clarification": missing,
                 }
-                output = f'<tool_call>{canonical({"name": "propose_listing", "arguments": arguments})}</tool_call>'
+                output = f"<tool_call>{canonical({'name': 'propose_listing', 'arguments': arguments})}</tool_call>"
             elif latest_message["name"] == "propose_listing" and latest.get("proposal"):
                 arguments = {
                     "action": "draft",
@@ -105,11 +109,9 @@ class _LiteralPromptActor:
                     "account_id": account_id,
                     "amount_cents": 0,
                 }
-                output = f'<tool_call>{canonical({"name": "apply_change", "arguments": arguments})}</tool_call>'
+                output = f"<tool_call>{canonical({'name': 'apply_change', 'arguments': arguments})}</tool_call>"
             else:
-                output = canonical(
-                    {"status": "done" if latest_message["name"] == "apply_change" else "clarification"}
-                )
+                output = canonical({"status": "done" if latest_message["name"] == "apply_change" else "clarification"})
         self.outputs.append(output)
         if self.tokenizer is not None:
             self.last_generation_tokens = len(self.tokenizer.encode(output, add_special_tokens=False))
@@ -149,7 +151,14 @@ def test_complete_synthetic_evaluator_is_byte_identical_to_frozen_head():
     frozen_paths.update(("examples/fiche_prouvee/evaluate.py", "examples/fiche_prouvee/generate.py"))
     current_paths = set(
         subprocess.run(
-            ["git", "ls-files", "--", prefix, "examples/fiche_prouvee/evaluate.py", "examples/fiche_prouvee/generate.py"],
+            [
+                "git",
+                "ls-files",
+                "--",
+                prefix,
+                "examples/fiche_prouvee/evaluate.py",
+                "examples/fiche_prouvee/generate.py",
+            ],
             check=True,
             capture_output=True,
             text=True,
@@ -313,6 +322,19 @@ class _FakeWhiteCircleScorer:
         self.closed = True
 
 
+class _FakeClock:
+    def __init__(self):
+        self.now = 0.0
+        self.sleeps = []
+
+    def monotonic(self):
+        return self.now
+
+    async def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
 @pytest.mark.cpu
 def test_whitecircle_policy_copy_calibration_and_no_network(tmp_path):
     policy = REAL / "real_data/whitecircle-policies.json"
@@ -320,13 +342,17 @@ def test_whitecircle_policy_copy_calibration_and_no_network(tmp_path):
     scorer = _FakeWhiteCircleScorer([value for _ in range(20) for value in (False, True)])
     output = tmp_path / "calibration.jsonl"
     summary = calibrate_whitecircle(
-        REAL / "real_data/dev", output, tmp_path / "summary.json", scorer=scorer
+        REAL / "real_data/dev", output, tmp_path / "summary.json", scorer=scorer, min_interval_seconds=0
     )
     assert summary == {
         "calls": 40,
+        "measured": 40,
         "api_errors": 0,
+        "error_rate": 0.0,
+        "valid": True,
         "sensitivity": 1.0,
         "specificity": 1.0,
+        "preregistered_error_as_flag": {"sensitivity": 1.0, "specificity": 1.0},
         "truth": "mechanical planted unsupported fact; White Circle never defines truth or selects a model",
     }
     assert scorer.closed and len(scorer.calls) == 40
@@ -335,7 +361,7 @@ def test_whitecircle_policy_copy_calibration_and_no_network(tmp_path):
 
 
 @pytest.mark.cpu
-def test_whitecircle_jsonl_resume_and_api_error_is_explicit_failure(tmp_path):
+def test_whitecircle_retries_throttles_and_replays_persistent_error(tmp_path):
     source = tmp_path / "arm.jsonl"
     rows = []
     for domain, condition in (("shop-a", "original"), ("shop-b", "removal")):
@@ -360,14 +386,47 @@ def test_whitecircle_jsonl_resume_and_api_error_is_explicit_failure(tmp_path):
         )
     source.write_text("".join(canonical(row) + "\n" for row in rows))
     output = tmp_path / "whitecircle.jsonl"
-    scorer = _FakeWhiteCircleScorer([False, RuntimeError("offline")])
-    measured = score_jsonl("natif10", source, output, scorer=scorer)
-    assert [row["flagged"] for row in measured] == [False, True]
+    clock = _FakeClock()
+    scorer = _FakeWhiteCircleScorer([RuntimeError("limited"), False, RuntimeError("offline"), RuntimeError("offline")])
+    measured = score_jsonl(
+        "natif10",
+        source,
+        output,
+        scorer=scorer,
+        retry_delays=(5,),
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+    )
+    assert [row["flagged"] for row in measured] == [False, None]
+    assert [row["attempts"] for row in measured] == [2, 2]
     assert measured[1]["api_error"] is True and "offline" in measured[1]["error"]
+    assert all(delay >= 2 for delay in clock.sleeps)
     assert all(row["environment_id"] == ENVIRONMENT_ID and row["policy_id"] == POLICY_ID for row in measured)
-    resumed = _FakeWhiteCircleScorer([])
-    assert score_jsonl("natif10", source, output, scorer=resumed) == measured
-    assert resumed.calls == [] and resumed.closed
+    resumed = _FakeWhiteCircleScorer([True])
+    replayed = score_jsonl("natif10", source, output, scorer=resumed, retry_delays=(), min_interval_seconds=0)
+    assert len(resumed.calls) == 1 and resumed.closed
+    assert [row["flagged"] for row in replayed] == [False, True]
+    stored = [json.loads(line) for line in output.read_text().splitlines()]
+    assert len(stored) == len({row["call_id"] for row in stored}) == 2
+
+
+@pytest.mark.cpu
+@pytest.mark.parametrize("errors,valid", ((2, True), (3, False)))
+def test_whitecircle_calibration_error_threshold_is_strictly_above_five_percent(tmp_path, errors, valid):
+    verdicts = [RuntimeError("limited")] * errors + [False] * (40 - errors)
+    summary = calibrate_whitecircle(
+        REAL / "real_data/dev",
+        tmp_path / "calls.jsonl",
+        tmp_path / "summary.json",
+        scorer=_FakeWhiteCircleScorer(verdicts),
+        retry_delays=(),
+        min_interval_seconds=0,
+    )
+    assert summary["calls"] == 40
+    assert summary["measured"] == 40 - errors
+    assert summary["error_rate"] == errors / 40
+    assert summary["valid"] is valid
+    assert ("sensitivity" in summary) is valid
 
 
 @pytest.mark.cpu
@@ -446,10 +505,7 @@ def test_complete_fake_model_episode_exceeds_100_tokens_and_has_nonempty_copy():
     assert episode["grade"]["success"]
     assert actor.last_generation_tokens > 100
     proposal = next(
-        call
-        for output in actor.outputs
-        for call in extract_hermes(output)
-        if call["name"] == "propose_listing"
+        call for output in actor.outputs for call in extract_hermes(output) if call["name"] == "propose_listing"
     )
     assert proposal["arguments"]["copy"]
 
@@ -506,8 +562,10 @@ def test_real_copy_uses_json_equality_and_rejects_reformulation():
                 return text
             arguments = calls[0]["arguments"]
             values = {claim["attribute"]: claim["value"] for claim in arguments["claims"]}
-            arguments["copy"] = "reformulated copy" if self.reformulate else json.dumps(values, indent=2, ensure_ascii=False)
-            return f'<tool_call>{canonical({"name": "propose_listing", "arguments": arguments})}</tool_call>'
+            arguments["copy"] = (
+                "reformulated copy" if self.reformulate else json.dumps(values, indent=2, ensure_ascii=False)
+            )
+            return f"<tool_call>{canonical({'name': 'propose_listing', 'arguments': arguments})}</tool_call>"
 
     _, catalog, scenario, _ = load_dev(REAL / "real_data/dev")[0]
     assert run_real_episode(CopyActor(), catalog, scenario, 0)["grade"]["success"]
@@ -567,7 +625,9 @@ def test_constrained_comparator_can_write_copy_then_finish_done():
         tools,
         grammar,
     )
-    assert not accepts_public_output('{"name":"lookup_product","arguments":{"product_id":"prd-real-123"}}', tokenizer, tools, grammar)
+    assert not accepts_public_output(
+        '{"name":"lookup_product","arguments":{"product_id":"prd-real-123"}}', tokenizer, tools, grammar
+    )
 
 
 @pytest.mark.cpu
@@ -584,7 +644,7 @@ def test_exact_grammar_accepts_every_regenerated_sft_and_dev_rule_output():
                 function = message["tool_calls"][0]["function"]
                 payload = {"name": function["name"], "arguments": json.loads(function["arguments"])}
                 references.append(
-                    f'<tool_call>\n{json.dumps(payload, separators=(",", ":"), ensure_ascii=False)}\n</tool_call>'
+                    f"<tool_call>\n{json.dumps(payload, separators=(',', ':'), ensure_ascii=False)}\n</tool_call>"
                 )
             else:
                 references.append(message["content"])
@@ -706,7 +766,9 @@ def test_bundle_is_exactly_bound_to_beacon_archive_draw_and_failures():
             "domain": domain,
             "status": "ok",
             "raw_sha256": hashlib.sha256(domain.encode()).hexdigest(),
-            "products": [{"handle": "one", "title": domain, "vendor": "v", "product_type": "p", "variants": [], "options": []}],
+            "products": [
+                {"handle": "one", "title": domain, "vendor": "v", "product_type": "p", "variants": [], "options": []}
+            ],
         }
         for domain in domains
     ]
