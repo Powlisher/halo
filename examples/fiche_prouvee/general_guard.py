@@ -683,7 +683,7 @@ def main():
             {"status": "failed", "stage": stage, "error_type": type(error).__name__, "error": str(error)},
         )
         raise
-    write_result(status_path, {"status": "completed", "stage": "scoring"})
+    write_result(status_path, {"status": "completed", "stage": stage})
 
 
 if __name__ == "__main__":
