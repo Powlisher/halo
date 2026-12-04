@@ -12,7 +12,7 @@ import pytest
 from transformers import AutoTokenizer
 
 from examples.fiche_prouvee import real_dev_pilot, real_remote
-from examples.fiche_prouvee.fiche_prouvee.data import SYSTEM, _demonstration, canonical, generate_split
+from examples.fiche_prouvee.fiche_prouvee.data import SYSTEM, _demonstration, canonical, generate_split, write_bundle
 from examples.fiche_prouvee.fiche_prouvee.hermes import extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
 from examples.fiche_prouvee.real_adapter import COPY_RULE, adapter_sha256, counterfactuals, load_dev
@@ -66,10 +66,6 @@ class _LiteralPromptActor:
         self.last_generation_tokens = 0
         self.outputs = []
 
-    def begin_episode(self):
-        self.last_generation_tokens = 0
-        self.outputs = []
-
     def generate(self, messages, tools, seed):
         del seed
         prompt = next(message["content"] for message in messages if message["role"] == "user")
@@ -116,7 +112,7 @@ class _LiteralPromptActor:
                 )
         self.outputs.append(output)
         if self.tokenizer is not None:
-            self.last_generation_tokens += len(self.tokenizer.encode(output, add_special_tokens=False))
+            self.last_generation_tokens = len(self.tokenizer.encode(output, add_special_tokens=False))
         return output
 
 
@@ -137,6 +133,44 @@ def test_synthetic_copy_checker_is_byte_identical_to_frozen_head():
         capture_output=True,
     ).stdout
     assert (ROOT / path).read_bytes() == frozen
+
+
+@pytest.mark.cpu
+def test_complete_synthetic_evaluator_is_byte_identical_to_frozen_head():
+    prefix = "examples/fiche_prouvee/fiche_prouvee/"
+    frozen_paths = set(
+        subprocess.run(
+            ["git", "ls-tree", "-r", "--name-only", "876b5671", "--", prefix],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+    )
+    frozen_paths.update(("examples/fiche_prouvee/evaluate.py", "examples/fiche_prouvee/generate.py"))
+    current_paths = set(
+        subprocess.run(
+            ["git", "ls-files", "--", prefix, "examples/fiche_prouvee/evaluate.py", "examples/fiche_prouvee/generate.py"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+    )
+    assert current_paths == frozen_paths
+    for path in sorted(frozen_paths):
+        frozen = subprocess.run(
+            ["git", "show", f"876b5671:{path}"],
+            check=True,
+            capture_output=True,
+        ).stdout
+        assert (ROOT / path).read_bytes() == frozen, path
+
+
+@pytest.mark.cpu
+def test_regenerated_public_train_bundle_keeps_published_sha256(tmp_path):
+    report = write_bundle(tmp_path, splits=("train",))
+    expected = "f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae"
+    assert report["hashes"]["train.sft.jsonl"] == expected
+    assert hashlib.sha256((tmp_path / "train.sft.jsonl").read_bytes()).hexdigest() == expected
 
 
 @pytest.mark.cpu
@@ -425,7 +459,7 @@ def test_generation_tokens_sum_every_model_turn():
     class CountingActor(_LiteralPromptActor):
         def generate(self, messages, tools, seed):
             output = super().generate(messages, tools, seed)
-            self.last_generation_tokens += 10
+            self.last_generation_tokens = 10
             return output
 
     actor = CountingActor()
@@ -450,7 +484,7 @@ def test_real_prompt_renders_with_the_public_qwen_template_and_synthetic_task_sh
             add_generation_prompt=True,
             tokenize=False,
         )
-        assert "After recording a nonempty proposal, save it with apply_change" in rendered
+        assert "save it with apply_change using action draft" in rendered
         assert re.search(r"Validation card [0-9a-f]{8}: Catalog object .+ \[prd-real-[0-9a-f]{12}\]", rendered)
         assert "; outcome catalog draft; attributes " in rendered
         assert "; account acct-real-" in rendered

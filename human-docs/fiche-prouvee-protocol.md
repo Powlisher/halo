@@ -322,6 +322,14 @@ WC_RUN_ID="${REVISION:0:12}-000000000002"
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
 ```
 
+### P2D synthetic-freeze correction (2026-12-04 10:43:18 UTC, before the replacement round)
+
+This correction supersedes the P2D implementation detail that placed the draft instructions in the shared synthetic system prompt and changed shared actor accounting. The complete synthetic evaluator under `examples/fiche_prouvee/fiche_prouvee/`, plus `evaluate.py` and `generate.py`, remains byte-identical to revision `876b5671`. Regenerating the public 540-row training bundle still yields SHA-256 `f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae`. Published training data, sealed lots, seeds, results, and `run.command` are therefore unchanged.
+
+The explicit draft instructions are appended only to the real-page user prompt built by `real_adapter.py`, identically for all four arms. The prompt says to claim only named attributes, record a nonempty proposal, save it with `apply_change(action="draft")` using the displayed product, account, and amount, then finish `done`; when named evidence is missing it says to submit empty claims and copy, not apply, and finish `clarification`.
+
+Generated-token repair is also real-only. `real_copy_check.py` wraps one real episode, sums the existing per-call `last_generation_tokens` values, and publishes the episode total back to `real_remote.py`. The frozen synthetic `TransformersActor`, episode loop, and `MeasuredActor` retain their original per-call accounting contract.
+
 ### P2D development-floor amendment (2026-12-04 10:30:49 UTC, before the replacement round)
 
 This amendment is explicitly limited to the prompt and real-page adapter after inspecting the P2C development pilot. The pilot showed a floor effect: all three model arms scored 0/20 originals while the rule scored 20/20. Comparators, checkpoints, decoding, thresholds, statistics, sampling, and the future Quicknet round `34580212` are unchanged. No test-lot output has been observed.

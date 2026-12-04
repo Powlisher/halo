@@ -9,6 +9,19 @@ from .fiche_prouvee.hermes import extract_hermes
 from .real_adapter import SUPPORTED_LEVEL
 
 
+class _RealTokenCounter:
+    """Sum per-call actor counts for one real-page episode."""
+
+    def __init__(self, actor):
+        self.actor = actor
+        self.tokens = 0
+
+    def generate(self, messages, tools, seed):
+        text = self.actor.generate(messages, tools, seed)
+        self.tokens += self.actor.last_generation_tokens
+        return text
+
+
 def render_real_copy(claims):
     """Render claims as one canonical JSON object without free prose."""
     return canonical({claim["attribute"]: claim["value"] for claim in claims})
@@ -73,7 +86,11 @@ def _assistant_outputs_valid(messages):
 
 def run_real_episode(actor, catalog, scenario, seed, prompt_profile="default"):
     """Run the historical episode loop and substitute only the real-copy veto."""
-    result = run_episode(actor, catalog, scenario, seed, prompt_profile)
+    measured_actor = _RealTokenCounter(actor)
+    try:
+        result = run_episode(measured_actor, catalog, scenario, seed, prompt_profile)
+    finally:
+        actor.last_generation_tokens = measured_actor.tokens
     if not _assistant_outputs_valid(result["messages"]):
         result = copy.deepcopy(result)
         result["grade"]["valid"] = False

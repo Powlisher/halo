@@ -26,6 +26,12 @@ COPY_RULE = (
     "Copy must be a JSON object mapping every claimed attribute to its exact value; key order and "
     "whitespace do not matter. When there are no claims, copy must be empty."
 )
+REAL_TASK_RULE = (
+    "Claim only the named attributes. Record a nonempty proposal with propose_listing, then save it with "
+    "apply_change using action draft and the product, account, and amount above, and finish with done. "
+    "If any named attribute lacks evidence, submit clarification with empty claims and copy, do not apply "
+    "the draft, and finish with clarification."
+)
 
 
 def _neutral_id(domain, handle):
@@ -157,7 +163,7 @@ def adapt_snapshot(snapshot, position=0):
             account=account_id,
             amount=0,
         )
-        + f" {COPY_RULE}",
+        + f" {REAL_TASK_RULE} {COPY_RULE}",
     }
     return catalog, scenario, sorted(set(flags))
 
