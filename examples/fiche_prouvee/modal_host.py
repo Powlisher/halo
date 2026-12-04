@@ -233,14 +233,24 @@ def whoami():
 
 
 @app.function(image=image, gpu="H100", timeout=7_200, secrets=[hf_secret], volumes={OUTPUT_MOUNT: outputs})
-def train(run_name="sft", max_steps=None):
-    _verify_training_dataset()
+def train(run_name="sft", max_steps=None, mode="natif10"):
+    if mode not in {"natif10", "natif11"}:
+        raise ValueError("mode must be natif10 or natif11")
+    if mode == "natif10":
+        _verify_training_dataset()
+    else:
+        subprocess.run(
+            [sys.executable, "-m", "examples.fiche_prouvee.prepare_training_data", "--mode", "natif11"],
+            cwd="/workspace",
+            check=True,
+        )
     adapter_dir = f"{OUTPUT_MOUNT}/checkpoints/{run_name}/adapter"
+    recipe = f"examples/sft/qwen3/qwen3-4b-fiche-prouvee{'-natif11' if mode == 'natif11' else ''}-lora.yaml"
     command = [
         "halo",
         "launch",
         "sft",
-        "examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml",
+        recipe,
         "-n",
         "1",
         "--report_to=none",
@@ -430,7 +440,13 @@ def ifeval_regression(model, model_revision, base_model, base_revision, output_p
     secrets=[hf_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )
-def general_guard(output_path="/outputs/general-guard.json"):
+def general_guard(
+    output_path="/outputs/general-guard.json",
+    model="Powlisher/qwen3-4b-fiche-prouvee",
+    model_revision="1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d",
+    reuse_g1_base=None,
+    mmlu_result=None,
+):
     """Run G1 within a 6,500 GPU-second, approximately $7.75 H100 ceiling."""
     output = Path(output_path).resolve()
     mount = Path(OUTPUT_MOUNT).resolve()
@@ -455,8 +471,26 @@ def general_guard(output_path="/outputs/general-guard.json"):
         run_id = f"{_host_revision()[:12]}-{uuid.uuid4().hex[:12]}"
         run_dir = output.parent / "general-guard" / run_id
         environment = {**os.environ, "PYTHONPATH": "/workspace/examples"}
+        command = [sys.executable, "-m", "fiche_prouvee.general_guard",
+            "--output-dir",
+            str(run_dir),
+            "--model",
+            model,
+            "--model-revision",
+            model_revision,
+        ]
+        if reuse_g1_base:
+            source = Path(reuse_g1_base).resolve()
+            if mount not in source.parents:
+                raise ValueError("G1 reuse directory must be inside the outputs Volume")
+            command.extend(("--reuse-g1-base", str(source)))
+        if mmlu_result:
+            mmlu_path = Path(mmlu_result).resolve()
+            if mount not in mmlu_path.parents:
+                raise ValueError("MMLU result must be inside the outputs Volume")
+            command.extend(("--mmlu-result", str(mmlu_path)))
         subprocess.run(
-            [sys.executable, "-m", "fiche_prouvee.general_guard", "--output-dir", str(run_dir)],
+            command,
             cwd="/workspace",
             env=environment,
             check=True,
