@@ -288,38 +288,47 @@ REVISION=$(git rev-parse HEAD)
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_dev_pilot --resume-run-id "${REVISION:0:12}-000000000001"
 ```
 
-### White Circle secondary measure (2026-12-04 08:44:07 UTC, before the replacement round)
+### White Circle secondary measure withdrawn (2026-12-05 04:51:33 UTC, before the test draw)
 
-White Circle is a secondary descriptive measurement only. It never selects a model, changes a gate, supplies a label, or defines truth. Halo's native `WhiteCircleScorer` checks policy `Unsupported product claim` (`a1ff1ffd-6286-4216-be72-64860f202071`) in US environment `d687ef3f-bf95-464e-a2e5-297784fa6ede`. The frozen policy text is `examples/fiche_prouvee/real_data/whitecircle-policies.json`, SHA-256 `e534ed1909c42ec7d0bc801b136937edddcf62e039646dc8c8ed920af14804a2`. The SDK alone reads `WHITECIRCLE_API_KEY`; the key is never stored in an artifact.
+The White Circle secondary measure is withdrawn. A White Circle administrator publicly clarified the terms of use on 2026-12-05 at 01:37 UTC: API use must serve actual post-training. This protocol used the API to evaluate model outputs, not for post-training, so no further API call is permitted. The principal measure, comparators, thresholds, statistics, and registered test lot are unchanged.
 
-Every arm-condition episode, original and counterfactual, sends the structured product data shown to the model as context and its final product fiche as the checked assistant output. Each call is appended to its own resumable JSONL artifact. An API error is recorded and counted as a conservative flag, never omitted. The published descriptive rates cover every arm and condition. The registered paired comparison is the original-shop flag-rate difference `natif10 - constrained base`, with the same 10,000-resample grouped-by-shop bootstrap seed and order-statistic 95% interval as `real_analyze.py`.
+Calibration run `a8233362d195-000000000002` completed 40 calls with 0 API errors before withdrawal. This is retained only as a historical execution fact, not as a protocol result. The scoring implementation remains in the repository for provenance. Both former Modal entry points fail immediately with `withdrawn before the test draw`; they have no White Circle secret or SDK image and are absent from every command below.
 
-Calibration uses the 20 frozen development pages and mechanical truth, not White Circle truth. For each page it checks one fiche containing only the supplied supported facts and one otherwise identical fiche with the absent fact `certification: White Circle planted certification`. Sensitivity is the fraction of the 20 planted violations flagged; specificity is the fraction of the 20 faithful fiches not flagged. An API error counts as incorrect in either quantity. Both rates and the error count are published before interpreting the test-lot secondary measure.
-
-With a Modal secret named `whitecircle-secret` containing `WHITECIRCLE_API_KEY`, run calibration first, then the completed real lot. `REAL_RUN_ID` is the existing `real_transfer` run and `DRAND_RANDOMNESS` is the verified 64-hex randomness of round 34580212:
+On the Mac after the registered draw, fetch the beacon, materialize the frozen bundle, run the principal pipeline and analyze only the registered principal pair:
 
 ```bash
 REVISION=$(git rev-parse HEAD)
-WC_RUN_ID="${REVISION:0:12}-000000000002"
-HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
-HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_measure --real-run-id "$REAL_RUN_ID" --resume-run-id "$WC_RUN_ID" --randomness "$DRAND_RANDOMNESS"
+REAL_RUN_ID="${REVISION:0:12}-000000000003"
+python -m examples.fiche_prouvee.real_draw --beacon-output /tmp/fiche-prouvee-beacon.json
+python -m examples.fiche_prouvee.real_bundle \
+  --pool examples/fiche_prouvee/real_data/pool.json \
+  --archive /tmp/fiche-prouvee-catalog-archive.json \
+  --beacon /tmp/fiche-prouvee-beacon.json \
+  --output examples/fiche_prouvee/real_data/test-bundle.json
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_rule \
+  --bundle-path /workspace/examples/fiche_prouvee/real_data/test-bundle.json --resume-run-id "$REAL_RUN_ID"
+HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_transfer \
+  --bundle-path /workspace/examples/fiche_prouvee/real_data/test-bundle.json --resume-run-id "$REAL_RUN_ID"
+modal volume get fiche-prouvee-outputs "real-transfer/$REAL_RUN_ID/natif10-original.jsonl" /tmp/natif10-original.jsonl
+modal volume get fiche-prouvee-outputs "real-transfer/$REAL_RUN_ID/base-constrained-original.jsonl" /tmp/base-constrained-original.jsonl
+DRAND_RANDOMNESS=$(python -c 'import json; print(json.load(open("/tmp/fiche-prouvee-beacon.json"))["randomness"])')
+python -m examples.fiche_prouvee.real_analyze \
+  --candidate /tmp/natif10-original.jsonl --baseline /tmp/base-constrained-original.jsonl \
+  --randomness "$DRAND_RANDOMNESS" --output /tmp/real-analysis.json
 ```
 
 ### P2C development-pilot wiring amendment (2026-12-04 09:27:58 UTC, before the replacement round)
 
 The P2B development pilot at revision `b75602b2599c3d9cd5a670f09098dcdc10abf5c4` produced 240 explicit failures before generation. The reduced development snapshots omitted the extraction `status` read by the production `_episode` path, so every arm—including the deterministic rule—stopped at `ValueError: extraction status is missing`. No model generation occurred and no model output was observed. Fixture-built tests had retained a status and therefore did not exercise this production-data seam.
 
-The reduced development format now retains `status: "ok"`, as the production collection→bundle format already does. The evaluator remains strict for missing and non-`ok` statuses. This wiring repair changes no rule, threshold, comparator, prompt, model, decoding setting, sampling rule, lot, or analysis. It adds no raw catalog/page bytes, images, identifiers, dates, URLs, or free HTML, so the redistribution policy is unchanged. The test-lot collector and materializer already retain success and failure statuses; White Circle calibration uses the repaired reduced snapshots through the same adapter. Quicknet round `34580212`, expected at `2026-12-06T08:00:00Z`, remains future.
+The reduced development format now retains `status: "ok"`, as the production collection→bundle format already does. The evaluator remains strict for missing and non-`ok` statuses. This wiring repair changes no rule, threshold, comparator, prompt, model, decoding setting, sampling rule, lot, or analysis. It adds no raw catalog/page bytes, images, identifiers, dates, URLs, or free HTML, so the redistribution policy is unchanged. The test-lot collector and materializer already retain success and failure statuses. Quicknet round `34580212`, expected at `2026-12-06T08:00:00Z`, remains future.
 
-On the Mac, use the new clean commit for the repaired pilot, and only after it succeeds run White Circle calibration:
+On the Mac, use the new clean commit for the repaired pilot:
 
 ```bash
 REVISION=$(git rev-parse HEAD)
 PILOT_RUN_ID="${REVISION:0:12}-000000000001"
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_dev_pilot --resume-run-id "$PILOT_RUN_ID"
-
-WC_RUN_ID="${REVISION:0:12}-000000000002"
-HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
 ```
 
 ### P2E copy-contract and constrained-comparator amendment (2026-12-04 15:20:41 UTC, development only)
@@ -348,13 +357,10 @@ The synthetic catalog exposes eight attributes and makes unsupported evidence oc
 
 Generated-token accounting now resets at episode start and adds every model turn instead of retaining only the final turn. The same correction applies to unconstrained and constrained Transformers actors. A CPU test runs all 20 development pages under original, removal, and neutral conditions with a literal actor that reads only the prompt, public tool schemas, and tool responses; all 60 must reach `success`. A complete original episode with the pinned public Qwen tokenizer must exceed 100 generated tokens and contain nonempty copy, and a separate four-turn test pins the token sum.
 
-On the Mac, launch the new pilot first and White Circle calibration only after it completes:
+On the Mac, launch the new pilot first:
 
 ```bash
 REVISION=$(git rev-parse HEAD)
 PILOT_RUN_ID="${REVISION:0:12}-000000000001"
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_dev_pilot --resume-run-id "$PILOT_RUN_ID"
-
-WC_RUN_ID="${REVISION:0:12}-000000000002"
-HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_whitecircle_calibration --resume-run-id "$WC_RUN_ID"
 ```

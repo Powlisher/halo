@@ -305,6 +305,32 @@ def test_preregistration_anchor_is_scoped_and_byte_identical():
     assert timestamp.stat().st_size > 0
 
 
+@pytest.mark.cpu
+def test_whitecircle_secondary_was_withdrawn_before_the_test_draw():
+    registration = json.loads((REAL / "real-preregistration.json").read_text())
+    secondary = registration["whitecircle_secondary"]
+    assert secondary["status"] == "withdrawn before the test draw; no further API calls"
+    assert secondary["withdrawn_at_utc"] == "2026-12-05T04:51:33Z"
+    assert secondary["withdrawal_reason"] == (
+        "public clarification of the terms of use by a White Circle administrator on 2026-12-05 01:37 UTC; "
+        "our use was evaluation, not post-training"
+    )
+    assert secondary["calibration_history"] == {
+        "run_id": "a8233362d195-000000000002",
+        "calls": 40,
+        "api_errors": 0,
+        "status": "completed before withdrawal; historical fact only, not a protocol result",
+    }
+
+
+@pytest.mark.cpu
+def test_principal_pipeline_has_no_whitecircle_artifact_dependency():
+    host = (REAL / "modal_host.py").read_text()
+    transfer = host[host.index("def real_transfer(") : host.index("def real_dev_pilot(")]
+    assert "whitecircle" not in transfer.lower()
+    assert "real-whitecircle" not in (REAL / "real_analyze.py").read_text().lower()
+
+
 class _FakeWhiteCircleScorer:
     def __init__(self, verdicts):
         self.verdicts = iter(verdicts)
