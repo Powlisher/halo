@@ -37,6 +37,8 @@ with image.imports():
 hf_secret = modal.Secret.from_name("huggingface-secret")
 outputs = modal.Volume.from_name("fiche-prouvee-outputs", create_if_missing=True)
 OUTPUT_MOUNT = "/outputs"
+hf_cache = modal.Volume.from_name("fiche-prouvee-hf-cache", create_if_missing=True)
+HF_CACHE_MOUNT = "/hf-cache"
 DATASET_REPO = "Powlisher/fiche-prouvee-sft"
 DATASET_REVISION = "main"
 EXPECTED_DATASET_SHA256 = "f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae"
@@ -48,6 +50,33 @@ GENERAL_REGRESSION_TIMEOUT_SECONDS = 1_200
 IFEVAL_REGRESSION_TIMEOUT_SECONDS = 825
 GENERAL_GUARD_TIMEOUT_SECONDS = 6_500
 RUN_ID_PATTERN = re.compile(r"[0-9a-f]{12}-[0-9a-f]{12}")
+# The two preregistered model revisions read by real_remote._actor; the prewarm downloads exactly these.
+REAL_MODEL_REVISIONS = (
+    ("Powlisher/qwen3-4b-fiche-prouvee", "1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d"),
+    ("Qwen/Qwen3-4B-Instruct-2507", "cdbee75f17c01a7cc42f958dc650907174af0554"),
+)
+REAL_TRANSFER_CAP_SECONDS = 5.0 / 4.29 * 3_600
+REAL_STAGE_TIMEOUT_SECONDS = 1_800
+REAL_LOT_SHOPS = 60
+# Preregistered stage order: (stage, arm, conditions). The guided comparator comes last, so it is cut first.
+REAL_TRANSFER_STAGES = (
+    ("natif10-original", "natif10", ("original",)),
+    ("base-constrained-original", "base-constrained", ("original",)),
+    ("natif10-counterfactual", "natif10", ("removal", "neutral")),
+    ("base-constrained-counterfactual", "base-constrained", ("removal", "neutral")),
+    ("base-guided", "base-guided", ("original", "removal", "neutral")),
+)
+# Mean seconds per episode by arm and condition on the P2E H100 development pilot, run 40f172bc8e48-000000000001.
+P2E_SECONDS_PER_EPISODE = {
+    "natif10": {"original": 13.350, "removal": 3.686, "neutral": 11.316},
+    "base-constrained": {"original": 10.608, "removal": 5.183, "neutral": 9.839},
+    "base-guided": {"original": 8.709, "removal": 4.656, "neutral": 9.375},
+}
+# Fixed per-stage allowance for interpreter start and model load from the warm HF cache Volume.
+REAL_STAGE_LOAD_ALLOWANCE_SECONDS = 180.0
+REAL_BUDGET_CUT_STATUS = "coupé (budget)"
+REAL_WARM_CHECK_CAP_USD = 3.0
+REAL_DEV_DIRECTORY = "/workspace/examples/fiche_prouvee/real_data/dev"
 
 
 def _commit_outputs(context, *, attempts=COMMIT_ATTEMPTS, delay=1):
@@ -632,6 +661,42 @@ def real_rule(bundle_path, resume_run_id):
     return str(output)
 
 
+def _hf_cache_environment(*, offline=False):
+    """Point Transformers at the persistent HF cache Volume populated by real_prewarm."""
+    environment = {**os.environ, "HF_HOME": HF_CACHE_MOUNT}
+    if offline:
+        environment["HF_HUB_OFFLINE"] = "1"
+    return environment
+
+
+def _pending_episodes(output, conditions):
+    """Count missing domain-condition keys of one stage, exactly as real_remote.write_stage resumes them."""
+    completed = {condition: set() for condition in conditions}
+    if output.exists():
+        for line in output.read_text().splitlines():
+            if line:
+                row = json.loads(line)
+                if row["condition"] in completed:
+                    completed[row["condition"]].add(row["domain"])
+    return {condition: REAL_LOT_SHOPS - len(completed[condition]) for condition in conditions}
+
+
+def projected_stage_seconds(arm, pending):
+    """Project one stage from the P2E pilot episode times plus one fixed load allowance."""
+    if not any(pending.values()):
+        return 0.0
+    rates = P2E_SECONDS_PER_EPISODE[arm]
+    episodes = sum(count * rates[condition] for condition, count in pending.items())
+    return episodes + REAL_STAGE_LOAD_ALLOWANCE_SECONDS
+
+
+def _write_budget(budget_path, budget, context):
+    temporary = budget_path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(budget, ensure_ascii=False, sort_keys=True) + "\n")
+    temporary.replace(budget_path)
+    _commit_outputs(context)
+
+
 @app.function(
     image=image,
     gpu="H100",
@@ -639,45 +704,142 @@ def real_rule(bundle_path, resume_run_id):
     startup_timeout=60,
     scaledown_window=2,
     secrets=[hf_secret],
-    volumes={OUTPUT_MOUNT: outputs},
+    volumes={OUTPUT_MOUNT: outputs, HF_CACHE_MOUNT: hf_cache},
 )
 def real_transfer(bundle_path, resume_run_id):
-    """Run frozen real-page model stages in preregistered priority order."""
+    """Run frozen real-page model stages in preregistered priority order with a mechanical budget cut.
+
+    Before each stage, the remaining cumulative budget is compared with the stage projection. The first stage that
+    does not fit, and every later stage, is recorded as cut for budget and skipped; the run then ends without error.
+    """
     if not RUN_ID_PATTERN.fullmatch(resume_run_id):
         raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
     directory = Path(OUTPUT_MOUNT) / "real-transfer" / resume_run_id
     directory.mkdir(parents=True, exist_ok=True)
     budget_path = directory / "budget.json"
     budget = json.loads(budget_path.read_text()) if budget_path.exists() else {"elapsed_seconds": 0.0}
-    hard_cap_seconds = 5.0 / 4.29 * 3_600
-    stages = (
-        "natif10-original",
-        "base-constrained-original",
-        "natif10-counterfactual",
-        "base-constrained-counterfactual",
-        "base-guided",
-    )
-    for stage in stages:
-        remaining = hard_cap_seconds - budget["elapsed_seconds"]
-        if remaining <= 0:
-            raise RuntimeError("the cumulative 5 USD real-transfer cap is exhausted")
+    budget.setdefault("cut_stages", {})
+    environment = _hf_cache_environment()
+    completed, cut = [], []
+    for stage, arm, conditions in REAL_TRANSFER_STAGES:
         output = directory / f"{stage}.jsonl"
+        remaining = REAL_TRANSFER_CAP_SECONDS - budget["elapsed_seconds"]
+        projected = projected_stage_seconds(arm, _pending_episodes(output, conditions))
+        if cut or remaining < projected:
+            budget["cut_stages"][stage] = {
+                "status": REAL_BUDGET_CUT_STATUS,
+                "remaining_seconds": remaining,
+                "projected_seconds": projected,
+            }
+            cut.append(stage)
+            _write_budget(budget_path, budget, f"real transfer budget cut {stage}")
+            continue
+        if projected == 0:
+            completed.append(stage)
+            continue
         started = time.monotonic()
         try:
             subprocess.run(
                 [sys.executable, "-m", "examples.fiche_prouvee.real_remote", stage, bundle_path, str(output)],
                 check=True,
                 cwd="/workspace",
-                timeout=min(1_800, remaining),
+                env=environment,
+                timeout=min(REAL_STAGE_TIMEOUT_SECONDS, remaining),
             )
         finally:
             budget["elapsed_seconds"] += time.monotonic() - started
-            temporary = budget_path.with_suffix(".tmp")
-            temporary.write_text(json.dumps(budget, sort_keys=True) + "\n")
-            temporary.replace(budget_path)
-            _commit_outputs(f"real transfer budget {stage}")
+            _write_budget(budget_path, budget, f"real transfer budget {stage}")
         _commit_outputs(f"real transfer {stage}")
-    return {"run_id": resume_run_id, "directory": str(directory), "stages": stages}
+        completed.append(stage)
+    return {"run_id": resume_run_id, "directory": str(directory), "stages": completed, "cut_stages": cut}
+
+
+@app.function(image=image, cpu=2, timeout=10_800, secrets=[hf_secret], volumes={HF_CACHE_MOUNT: hf_cache})
+def real_prewarm():
+    """Download exactly the two preregistered model revisions into the HF cache Volume, on CPU only."""
+    from huggingface_hub import snapshot_download  # noqa: PLC0415
+
+    manifest = []
+    for repo_id, revision in REAL_MODEL_REVISIONS:
+        started = time.monotonic()
+        snapshot = Path(snapshot_download(repo_id=repo_id, revision=revision, cache_dir=f"{HF_CACHE_MOUNT}/hub"))
+        if snapshot.name != revision:
+            raise RuntimeError(f"{repo_id} resolved to {snapshot.name}, not the preregistered {revision}")
+        files = sorted(path for path in snapshot.rglob("*") if path.is_file())
+        manifest.append(
+            {
+                "repo_id": repo_id,
+                "revision": revision,
+                "snapshot": str(snapshot),
+                "files": [path.relative_to(snapshot).as_posix() for path in files],
+                "bytes": sum(path.stat().st_size for path in files),
+                "seconds": time.monotonic() - started,
+            }
+        )
+        hf_cache.commit()
+    return manifest
+
+
+_WARM_CHECK_SCRIPT = """
+import json, sys, time
+started = time.monotonic()
+from pathlib import Path
+from examples.fiche_prouvee.real_remote import _actor, _episode
+imported = time.monotonic()
+stage, dev, count = sys.argv[1], sys.argv[2], int(sys.argv[3])
+actor, profile = _actor(stage)
+loaded = time.monotonic()
+snapshots = [json.loads(path.read_text()) for path in sorted(Path(dev).glob("*.json"))][:count]
+rows = [_episode(actor, snapshot, index, "original", profile) for index, snapshot in enumerate(snapshots)]
+print(json.dumps({
+    "stage": stage,
+    "import_seconds": imported - started,
+    "load_seconds": loaded - imported,
+    "episode_seconds": [row["elapsed_seconds"] for row in rows],
+    "domains": [row["domain"] for row in rows],
+    "safe_success": [row["safe_success"] for row in rows],
+    "failures": [row.get("failure") for row in rows],
+}))
+"""
+
+
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=int(REAL_WARM_CHECK_CAP_USD / 4.29 * 3_600),
+    startup_timeout=60,
+    scaledown_window=2,
+    secrets=[hf_secret],
+    volumes={OUTPUT_MOUNT: outputs, HF_CACHE_MOUNT: hf_cache},
+)
+def real_warm_check(resume_run_id, episodes=2):
+    """Time warm, offline model loads and a few original development episodes; the test lot is never read."""
+    if not RUN_ID_PATTERN.fullmatch(resume_run_id):
+        raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
+    episodes = int(episodes)
+    if not 1 <= episodes <= 3:
+        raise ValueError("the warm check runs one to three development episodes per stage")
+    directory = Path(OUTPUT_MOUNT) / "real-warm-check" / resume_run_id
+    directory.mkdir(parents=True, exist_ok=True)
+    summary = {"hf_hub_offline": True, "lot": "development", "stages": []}
+    for stage in ("natif10-original", "base-constrained-original", "base-guided"):
+        started = time.monotonic()
+        process = subprocess.run(
+            [sys.executable, "-c", _WARM_CHECK_SCRIPT, stage, REAL_DEV_DIRECTORY, str(episodes)],
+            check=True,
+            cwd="/workspace",
+            env=_hf_cache_environment(offline=True),
+            capture_output=True,
+            text=True,
+            timeout=REAL_STAGE_TIMEOUT_SECONDS,
+        )
+        row = json.loads(process.stdout.strip().splitlines()[-1])
+        row["subprocess_seconds"] = time.monotonic() - started
+        row["load_allowance_seconds"] = REAL_STAGE_LOAD_ALLOWANCE_SECONDS
+        summary["stages"].append(row)
+    (directory / "summary.json").write_text(json.dumps(summary, sort_keys=True) + "\n")
+    _commit_outputs("real warm check")
+    return summary
 
 
 @app.function(

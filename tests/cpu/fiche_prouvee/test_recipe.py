@@ -167,6 +167,8 @@ def test_modal_host_imports_without_huggingface_hub_and_declares_exact_secrets(m
         "submit_hf_general_guard": ["huggingface-secret"],
         "real_rule": [],
         "real_transfer": ["huggingface-secret"],
+        "real_prewarm": ["huggingface-secret"],
+        "real_warm_check": ["huggingface-secret"],
         "real_dev_pilot": ["huggingface-secret"],
         "real_whitecircle_calibration": [],
         "real_whitecircle_measure": [],
