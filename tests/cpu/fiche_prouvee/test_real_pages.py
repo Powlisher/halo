@@ -3,18 +3,20 @@ import hashlib
 import inspect
 import io
 import json
+import os
 import re
 import subprocess
+import sys
 import tomllib
 from functools import lru_cache
 from importlib.metadata import version
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 from transformers import AutoTokenizer
 
-from examples.fiche_prouvee import real_bundle, real_dev_pilot, real_draw, real_remote
+from examples.fiche_prouvee import real_bundle, real_dev_pilot, real_draw, real_remote, real_whitecircle
 from examples.fiche_prouvee.fiche_prouvee.data import SYSTEM, _demonstration, canonical, generate_split, write_bundle
 from examples.fiche_prouvee.fiche_prouvee.hermes import extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
@@ -1000,3 +1002,75 @@ def test_jsonl_resume_runs_only_missing_episode_conditions(monkeypatch, tmp_path
     assert calls == [("b", "original")]
     real_remote.write_stage("natif10-original", "ignored", output)
     assert calls == [("b", "original")]
+
+
+class _WithdrawnSentinelModule(ModuleType):
+    def __getattr__(self, name):
+        raise AssertionError(f"withdrawn White Circle entry point reached {self.__name__}.{name}")
+
+
+def _install_whitecircle_sentinels(monkeypatch):
+    for name in ("halo.rewards.scorers.whitecircle", "halo.rewards.terms", "whitecircle"):
+        monkeypatch.setitem(sys.modules, name, _WithdrawnSentinelModule(name))
+    monkeypatch.setenv("WHITECIRCLE_API_KEY", "sentinel-never-read")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("withdrawn White Circle entry point read inputs or reached the scorer")
+
+    for helper in ("_calibration_items", "_listing", "_score_items", "_assert_policy_file"):
+        monkeypatch.setattr(f"examples.fiche_prouvee.real_whitecircle.{helper}", forbidden)
+
+
+@pytest.mark.cpu
+def test_withdrawn_whitecircle_python_entry_points_refuse_before_sdk_key_or_input(monkeypatch, tmp_path):
+    _install_whitecircle_sentinels(monkeypatch)
+    missing = tmp_path / "missing"
+    with pytest.raises(RuntimeError, match="withdrawn before the test draw"):
+        real_whitecircle.build_scorer()
+    with pytest.raises(RuntimeError, match="withdrawn before the test draw"):
+        real_whitecircle.calibrate(missing, tmp_path / "out.jsonl", tmp_path / "summary.json")
+    with pytest.raises(RuntimeError, match="withdrawn before the test draw"):
+        real_whitecircle.score_jsonl("natif10", missing, tmp_path / "scored.jsonl")
+    assert not any(tmp_path.iterdir())
+    assert "build_scorer()" not in inspect.getsource(real_whitecircle.calibrate)
+    assert "build_scorer()" not in inspect.getsource(real_whitecircle.score_jsonl)
+
+
+@pytest.mark.cpu
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["calibrate", "--dev", "missing", "--output", "out.jsonl", "--summary", "summary.json"],
+        ["score", "--source", "natif10", "--input", "missing.jsonl", "--output", "scored.jsonl"],
+    ],
+)
+def test_withdrawn_whitecircle_cli_commands_refuse_in_process_and_in_a_fresh_interpreter(
+    monkeypatch, tmp_path, arguments
+):
+    monkeypatch.chdir(tmp_path)
+    _install_whitecircle_sentinels(monkeypatch)
+    monkeypatch.setattr("sys.argv", ["real_whitecircle", *arguments])
+    with pytest.raises(RuntimeError, match="withdrawn before the test draw"):
+        real_whitecircle.main()
+    assert not any(tmp_path.iterdir())
+
+    script = (
+        "import runpy, sys, types\n"
+        "import examples\n"
+        f"examples.__path__.insert(0, {str(ROOT / 'examples')!r})\n"
+        "class Sentinel(types.ModuleType):\n"
+        "    def __getattr__(self, name):\n"
+        "        raise SystemExit(f'sentinel reached {self.__name__}.{name}')\n"
+        "for name in ('halo.rewards.scorers.whitecircle', 'halo.rewards.terms', 'whitecircle'):\n"
+        "    sys.modules[name] = Sentinel(name)\n"
+        f"sys.argv = ['real_whitecircle', *{arguments!r}]\n"
+        "runpy.run_module('examples.fiche_prouvee.real_whitecircle', run_name='__main__')\n"
+    )
+    environment = {**os.environ, "WHITECIRCLE_API_KEY": "sentinel-never-read", "PYTHONPATH": str(ROOT)}
+    completed = subprocess.run(
+        [sys.executable, "-c", script], cwd=tmp_path, env=environment, capture_output=True, text=True, check=False
+    )
+    assert completed.returncode != 0
+    assert "withdrawn before the test draw" in completed.stderr
+    assert "sentinel reached" not in completed.stderr + completed.stdout
+    assert not any(tmp_path.iterdir())

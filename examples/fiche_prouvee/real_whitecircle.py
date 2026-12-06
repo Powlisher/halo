@@ -1,7 +1,8 @@
-"""Secondary White Circle measurement for frozen real-page JSONL artifacts.
+"""Withdrawn secondary White Circle measurement for frozen real-page JSONL artifacts.
 
-This module uses Halo's native :class:`WhiteCircleScorer`; it never implements or calls the API directly. White
-Circle is descriptive only: it never defines truth, selects a model, or changes the principal analysis.
+The measure was withdrawn before the test draw. ``build_scorer``, ``calibrate``, ``score_jsonl`` and the
+``calibrate`` and ``score`` commands refuse before any SDK import, API key read, or input read; only an explicitly
+injected test scorer reaches the scoring loop. ``analyze`` and the pure helpers remain for provenance.
 """
 
 from __future__ import annotations
@@ -53,22 +54,19 @@ def _assert_policy_file():
         raise ValueError("White Circle policy name differs from preregistration")
 
 
-def build_scorer():
-    """Build Halo's native SDK-backed scorer; the native client alone reads the API key."""
-    from halo.rewards.scorers.whitecircle import WhiteCircleScorer  # noqa: PLC0415
-    from halo.rewards.terms import WhiteCircleTerm  # noqa: PLC0415
+WITHDRAWN = "White Circle secondary measure was withdrawn before the test draw; no further API calls"
 
-    _assert_policy_file()
-    return WhiteCircleScorer(
-        WhiteCircleTerm(
-            name="unsupported_claims",
-            environment_id=ENVIRONMENT_ID,
-            policies=(POLICY_ID,),
-            region="us",
-            view="full",
-            max_concurrency=1,
-        )
-    )
+
+def _refuse_withdrawn():
+    raise RuntimeError(WITHDRAWN)
+
+
+def build_scorer():
+    """Refuse: the measure was withdrawn before the test draw, so no SDK is imported and no API key is read.
+
+    The native scorer construction used for the historical P2F calibration remains in Git history at a8233362.
+    """
+    _refuse_withdrawn()
 
 
 def _sample(context, fiche):
@@ -192,7 +190,9 @@ async def _score_items(
 
 
 def score_jsonl(source_name, input_path, output_path, scorer=None, condition=None, **score_options):
-    """Score every arm-condition row once and append only missing calls on resume."""
+    """Score rows with an explicitly injected test scorer; without one, refuse before reading any input."""
+    if scorer is None:
+        _refuse_withdrawn()
     items = []
     seen = set()
     for line in Path(input_path).read_text().splitlines():
@@ -217,7 +217,7 @@ def score_jsonl(source_name, input_path, output_path, scorer=None, condition=Non
                 "fiche": fiche,
             }
         )
-    return asyncio.run(_score_items(items, output_path, scorer or build_scorer(), **score_options))
+    return asyncio.run(_score_items(items, output_path, scorer, **score_options))
 
 
 def _calibration_items(dev_directory):
@@ -262,9 +262,10 @@ def _coverage(rows):
 
 
 def calibrate(dev_directory, output_path, summary_path, scorer=None, **score_options):
-    rows = asyncio.run(
-        _score_items(_calibration_items(dev_directory), output_path, scorer or build_scorer(), **score_options)
-    )
+    """Calibrate with an explicitly injected test scorer; without one, refuse before reading any input."""
+    if scorer is None:
+        _refuse_withdrawn()
+    rows = asyncio.run(_score_items(_calibration_items(dev_directory), output_path, scorer, **score_options))
     coverage = _coverage(rows)
     summary = {
         **coverage,
@@ -363,6 +364,8 @@ def main():
     analysis.add_argument("--randomness", required=True)
     analysis.add_argument("--output", required=True)
     args = parser.parse_args()
+    if args.command in {"calibrate", "score"}:
+        _refuse_withdrawn()
     min_interval = float(os.environ.get("HALO_WHITECIRCLE_MIN_INTERVAL_SECONDS", DEFAULT_MIN_INTERVAL_SECONDS))
     if args.command == "calibrate":
         result = calibrate(args.dev, args.output, args.summary, min_interval_seconds=min_interval)
