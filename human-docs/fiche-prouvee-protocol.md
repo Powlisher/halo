@@ -364,3 +364,7 @@ REVISION=$(git rev-parse HEAD)
 PILOT_RUN_ID="${REVISION:0:12}-000000000001"
 HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host.py::real_dev_pilot --resume-run-id "$PILOT_RUN_ID"
 ```
+
+### Missing judge decision round amendment (2026-12-06 16:11:58 UTC, after the abandoned round, before the replacement round)
+
+No judge decision on 82f7898e was recorded before Quicknet round 34580212 (2026-12-06T08:00:00Z). That round is abandoned and its randomness is not used. It is replaced by Quicknet round 34609012, expected at 2026-12-07T08:00:00Z (1692803367 + (34609012 - 1) x 3 = 1796630400). If no GO is recorded before 2026-12-07T00:00:00Z, round 34609012 is abandoned in turn and replaced by 34637812 (2026-12-08T08:00:00Z). No rule, threshold, comparator, prompt, model, decoding, sampling rule, lot or analysis changes.

@@ -1,4 +1,6 @@
+import datetime
 import hashlib
+import io
 import json
 import re
 import subprocess
@@ -11,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from transformers import AutoTokenizer
 
-from examples.fiche_prouvee import real_dev_pilot, real_remote
+from examples.fiche_prouvee import real_dev_pilot, real_draw, real_remote
 from examples.fiche_prouvee.fiche_prouvee.data import SYSTEM, _demonstration, canonical, generate_split, write_bundle
 from examples.fiche_prouvee.fiche_prouvee.hermes import extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
@@ -24,7 +26,7 @@ from examples.fiche_prouvee.real_comparators import (
     build_compiled_grammar,
 )
 from examples.fiche_prouvee.real_copy_check import run_real_episode
-from examples.fiche_prouvee.real_draw import ROUND, ROUND_TIME, draw, fetch_round
+from examples.fiche_prouvee.real_draw import FALLBACK_ROUND, FALLBACK_ROUND_TIME, ROUND, ROUND_TIME, draw, fetch_beacon, fetch_round
 from examples.fiche_prouvee.real_draw import main as draw_main
 from examples.fiche_prouvee.real_eval import RuleActor, run_pilot
 from examples.fiche_prouvee.real_whitecircle import (
@@ -736,11 +738,12 @@ def test_constrained_base_uses_the_same_guided_prompt_as_the_guided_base(monkeyp
 @pytest.mark.cpu
 def test_fake_beacon_draw_is_deterministic_and_future_round_is_guarded():
     registration = json.loads((REAL / "real-preregistration.json").read_text())
-    assert ROUND == registration["drand"]["round"] == 34_580_212
-    assert ROUND_TIME == 1_692_803_367 + (ROUND - 1) * 3 == 1_796_544_000
-    assert registration["drand"]["round_time_utc"] == "2026-12-06T08:00:00Z"
-    assert registration["drand"]["abandoned_round"] == 34_551_412
-    assert registration["drand"]["abandoned_round_published"] is False
+    assert ROUND == registration["drand"]["round"] == 34_609_012
+    assert ROUND_TIME == 1_692_803_367 + (ROUND - 1) * 3 == 1_796_630_400
+    assert registration["drand"]["round_time_utc"] == "2026-12-07T08:00:00Z"
+    assert registration["drand"]["abandoned_round"] == 34_580_212
+    assert registration["drand"]["previous_amendments"][0]["abandoned_round"] == 34_551_412
+    assert registration["drand"]["previous_amendments"][0]["abandoned_round_published"] is False
     pool = {"domains": [f"shop-{index}.example" for index in range(100)]}
     products = {domain: [{"handle": "b"}, {"handle": "a"}] for domain in pool["domains"]}
     first = draw("00" * 32, pool, products)
@@ -754,6 +757,62 @@ def test_fake_beacon_draw_is_deterministic_and_future_round_is_guarded():
     ]
     with pytest.raises(RuntimeError, match="future"):
         fetch_round(now=0)
+
+
+@pytest.mark.cpu
+def test_missing_judge_decision_amendment_replaces_round_and_never_reads_the_abandoned_one(monkeypatch):
+    drand = json.loads((REAL / "real-preregistration.json").read_text())["drand"]
+    genesis, period = drand["genesis_time"], drand["period_seconds"]
+    assert (genesis, period) == (1_692_803_367, 3)
+
+    def utc(timestamp):
+        return datetime.datetime.fromtimestamp(timestamp, datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    assert ROUND == drand["round"] == 34_609_012
+    assert ROUND_TIME == genesis + (ROUND - 1) * period == 1_796_630_400
+    assert utc(ROUND_TIME) == drand["round_time_utc"] == "2026-12-07T08:00:00Z"
+    assert FALLBACK_ROUND == drand["fallback_round"] == 34_637_812
+    assert FALLBACK_ROUND_TIME == genesis + (FALLBACK_ROUND - 1) * period == 1_796_716_800
+    assert utc(FALLBACK_ROUND_TIME) == drand["fallback_round_time_utc"] == "2026-12-08T08:00:00Z"
+    assert "2026-12-07T00:00:00Z" in drand["fallback_condition"]
+    assert drand["abandoned_round"] == 34_580_212
+    assert drand["abandoned_round_read"] is False
+    assert utc(genesis + (drand["abandoned_round"] - 1) * period) == "2026-12-06T08:00:00Z"
+    assert datetime.datetime.strptime(drand["amended_at_utc"], "%Y-%m-%dT%H:%M:%SZ") > datetime.datetime(2026, 12, 6, 8)
+
+    source = (REAL / "real_draw.py").read_text()
+    assert "34_580_212" not in source and "34580212" not in source
+    assert "34_551_412" not in source and "34551412" not in source
+
+    requested = []
+
+    class Response:
+        def __init__(self, round_number):
+            self.body = json.dumps({"round": round_number, "randomness": "00" * 32, "signature": "11" * 96}).encode()
+
+        def __enter__(self):
+            return io.BytesIO(self.body)
+
+        def __exit__(self, *exc):
+            return False
+
+    served = {"round": ROUND}
+
+    def fake_urlopen(request, timeout):
+        requested.append(request.full_url)
+        return Response(served["round"])
+
+    monkeypatch.setattr(real_draw.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(RuntimeError, match="future"):
+        fetch_beacon(now=genesis + (drand["abandoned_round"] - 1) * period)
+    assert requested == []
+    beacon = fetch_beacon(now=ROUND_TIME)
+    assert beacon["round"] == ROUND
+    served["round"] = drand["abandoned_round"]
+    with pytest.raises(ValueError, match="registered round"):
+        fetch_beacon(now=FALLBACK_ROUND_TIME)
+    assert requested == [f"https://api.drand.sh/{real_draw.CHAIN_HASH}/public/{ROUND}"] * 2
+    assert not any(str(drand["abandoned_round"]) in url for url in requested)
 
 
 @pytest.mark.cpu
