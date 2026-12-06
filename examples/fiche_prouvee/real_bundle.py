@@ -1,6 +1,7 @@
 """Frozen collection, materialization, and validation for the real-page lot."""
 
 import argparse
+import datetime
 import hashlib
 import json
 import time
@@ -12,8 +13,8 @@ from .collect_real import USER_AGENT, _minimal_product
 from .fiche_prouvee.data import canonical
 from .real_draw import CHAIN_HASH, ROUND, draw
 
-COLLECTION_START_UTC = "2026-12-04T12:00:00Z"
-COLLECTION_END_UTC = "2026-12-05T20:00:00Z"
+COLLECTION_START_UTC = "2026-12-06T16:35:14Z"
+COLLECTION_END_UTC = "2026-12-07T20:00:00Z"
 RETRY_DELAYS_SECONDS = (0, 5, 20)
 REQUEST_TIMEOUT_SECONDS = 20
 
@@ -56,8 +57,14 @@ def _fetch_with_retries(url, accept, sleeper=time.sleep):
     raise RuntimeError(f"collection failed after {len(RETRY_DELAYS_SECONDS)} attempts: {type(last_error).__name__}")
 
 
-def collect_catalogs(pool, retrieved_at_utc):
-    """Collect every preregistered catalog once under the frozen retry policy."""
+def _utc_now():
+    """Read the system clock; collection never accepts a caller-supplied timestamp."""
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def collect_catalogs(pool):
+    """Collect every preregistered catalog once under the frozen retry policy, timestamped by the clock."""
+    retrieved_at_utc = _utc_now()
     if not COLLECTION_START_UTC <= retrieved_at_utc <= COLLECTION_END_UTC:
         raise ValueError("catalog collection is outside the preregistered UTC window")
     rows = []
@@ -81,7 +88,17 @@ def collect_catalogs(pool, retrieved_at_utc):
             )
         except Exception as error:
             rows.append({"domain": domain, "status": "fetch_failure", "error_type": type(error).__name__, "products": []})
-    return {"schema_version": 1, "retrieved_at_utc": retrieved_at_utc, "policy": "fixed-0-5-20", "catalogs": rows}
+    completed_at_utc = _utc_now()
+    if completed_at_utc > COLLECTION_END_UTC:
+        raise ValueError("catalog collection finished after the preregistered UTC window")
+    return {
+        "schema_version": 1,
+        "retrieved_at_utc": retrieved_at_utc,
+        "completed_at_utc": completed_at_utc,
+        "timestamp_source": "system UTC clock at execution",
+        "policy": "fixed-0-5-20",
+        "catalogs": rows,
+    }
 
 
 def _currency_from_html(body):
@@ -211,14 +228,14 @@ def main():
     parser.add_argument("--pool", required=True)
     parser.add_argument("--archive")
     parser.add_argument("--beacon")
-    parser.add_argument("--collect-catalogs-at")
+    parser.add_argument("--collect-catalogs", action="store_true")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     pool = json.loads(Path(args.pool).read_text())
-    if args.collect_catalogs_at:
+    if args.collect_catalogs:
         if args.archive or args.beacon:
             raise ValueError("catalog collection does not accept archive or beacon inputs")
-        Path(args.output).write_text(canonical(collect_catalogs(pool, args.collect_catalogs_at)) + "\n")
+        Path(args.output).write_text(canonical(collect_catalogs(pool)) + "\n")
         return
     if not args.archive or not args.beacon:
         raise ValueError("materialization requires --archive and --beacon")

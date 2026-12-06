@@ -1,5 +1,6 @@
 import datetime
 import hashlib
+import inspect
 import io
 import json
 import re
@@ -13,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from transformers import AutoTokenizer
 
-from examples.fiche_prouvee import real_dev_pilot, real_draw, real_remote
+from examples.fiche_prouvee import real_bundle, real_dev_pilot, real_draw, real_remote
 from examples.fiche_prouvee.fiche_prouvee.data import SYSTEM, _demonstration, canonical, generate_split, write_bundle
 from examples.fiche_prouvee.fiche_prouvee.hermes import extract_hermes
 from examples.fiche_prouvee.fiche_prouvee.tools import tool_specs
@@ -254,7 +255,8 @@ def test_collector_bundle_and_real_transfer_stage_path_use_status(monkeypatch, t
         "examples.fiche_prouvee.real_bundle._fetch_with_retries",
         lambda url, accept: (payload, "application/json"),
     )
-    archive = collect_catalogs(pool, "2026-12-04T12:00:00Z")
+    monkeypatch.setattr(real_bundle, "_utc_now", lambda: real_bundle.COLLECTION_START_UTC)
+    archive = collect_catalogs(pool)
     signature = "11" * 96
     randomness = hashlib.sha256(bytes.fromhex(signature)).hexdigest()
     beacon = {
@@ -293,6 +295,64 @@ def test_collector_bundle_and_real_transfer_stage_path_use_status(monkeypatch, t
         assert len(rows) == count
         assert not any("failure" in row for row in rows)
         assert actors[stage].generation_calls > 0
+
+
+@pytest.mark.cpu
+def test_catalog_collection_reads_the_clock_and_refuses_outside_the_amended_window(monkeypatch, tmp_path):
+    registration = json.loads((REAL / "real-preregistration.json").read_text())["data"]
+    assert registration["catalog_collection_window_utc"] == [
+        real_bundle.COLLECTION_START_UTC,
+        real_bundle.COLLECTION_END_UTC,
+    ]
+    assert real_bundle.COLLECTION_END_UTC == "2026-12-07T20:00:00Z"
+    amendment = registration["catalog_collection_amendment"]
+    assert amendment["amended_at_utc"] == real_bundle.COLLECTION_START_UTC
+    assert amendment["previous_window_utc"] == ["2026-12-04T12:00:00Z", "2026-12-05T20:00:00Z"]
+    assert list(inspect.signature(collect_catalogs).parameters) == ["pool"]
+    fetched = []
+
+    def fetch(url, accept):
+        fetched.append(url)
+        return json.dumps({"products": []}).encode(), "application/json"
+
+    monkeypatch.setattr(real_bundle, "_fetch_with_retries", fetch)
+    pool = {"domains": ["a.example", "b.example"]}
+    for outside in ("2026-12-05T20:00:00Z", "2026-12-04T12:00:00Z", "2026-12-07T20:00:01Z"):
+        monkeypatch.setattr(real_bundle, "_utc_now", lambda value=outside: value)
+        with pytest.raises(ValueError, match="outside the preregistered UTC window"):
+            collect_catalogs(pool)
+    assert fetched == []
+
+    ticks = iter(("2026-12-07T19:59:00Z", "2026-12-07T20:00:01Z"))
+    monkeypatch.setattr(real_bundle, "_utc_now", lambda: next(ticks))
+    with pytest.raises(ValueError, match="finished after"):
+        collect_catalogs(pool)
+
+    ticks = iter((real_bundle.COLLECTION_START_UTC, "2026-12-07T20:00:00Z"))
+    monkeypatch.setattr(real_bundle, "_utc_now", lambda: next(ticks))
+    archive = collect_catalogs(pool)
+    assert archive["retrieved_at_utc"] == real_bundle.COLLECTION_START_UTC
+    assert archive["completed_at_utc"] == "2026-12-07T20:00:00Z"
+    assert archive["timestamp_source"] == "system UTC clock at execution"
+    assert [row["domain"] for row in archive["catalogs"]] == pool["domains"]
+
+    pool_path = tmp_path / "pool.json"
+    pool_path.write_text(json.dumps(pool))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "real_bundle",
+            "--pool",
+            str(pool_path),
+            "--collect-catalogs-at",
+            "2026-12-05T00:00:00Z",
+            "--output",
+            str(tmp_path / "a.json"),
+        ],
+    )
+    with pytest.raises(SystemExit):
+        real_bundle.main()
+    assert not (tmp_path / "a.json").exists()
 
 
 @pytest.mark.cpu
