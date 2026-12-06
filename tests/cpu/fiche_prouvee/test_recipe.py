@@ -165,12 +165,21 @@ def test_modal_host_imports_without_huggingface_hub_and_declares_exact_secrets(m
         "ifeval_regression": ["huggingface-secret"],
         "general_guard": ["huggingface-secret"],
         "submit_hf_general_guard": ["huggingface-secret"],
-            "real_rule": [],
-            "real_transfer": ["huggingface-secret"],
-            "real_dev_pilot": ["huggingface-secret"],
-            "real_whitecircle_calibration": ["whitecircle-secret"],
-            "real_whitecircle_measure": ["whitecircle-secret"],
+        "real_rule": [],
+        "real_transfer": ["huggingface-secret"],
+        "real_dev_pilot": ["huggingface-secret"],
+        "real_whitecircle_calibration": [],
+        "real_whitecircle_measure": [],
     }
+
+    def forbidden_subprocess(*args, **kwargs):
+        raise AssertionError("withdrawn entry point attempted to launch a scorer")
+
+    monkeypatch.setattr(module.subprocess, "run", forbidden_subprocess)
+    with pytest.raises(RuntimeError, match="withdrawn before the test draw"):
+        module.real_whitecircle_calibration("invalid")
+    with pytest.raises(RuntimeError, match="withdrawn before the test draw"):
+        module.real_whitecircle_measure("invalid", "invalid", "invalid")
 
 
 def test_native_training_data_preparation_pins_revision_and_hash(tmp_path, monkeypatch):

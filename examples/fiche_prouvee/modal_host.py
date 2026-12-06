@@ -30,13 +30,11 @@ def _host_revision():
 
 
 image = image.env({"HALO_SUBMISSION_REVISION": _host_revision()})
-whitecircle_image = image.pip_install("whitecircle==0.1.0") if hasattr(image, "pip_install") else image
 
 with image.imports():
     from huggingface_hub import HfApi, hf_hub_download
 
 hf_secret = modal.Secret.from_name("huggingface-secret")
-whitecircle_secret = modal.Secret.from_name("whitecircle-secret")
 outputs = modal.Volume.from_name("fiche-prouvee-outputs", create_if_missing=True)
 OUTPUT_MOUNT = "/outputs"
 DATASET_REPO = "Powlisher/fiche-prouvee-sft"
@@ -714,113 +712,24 @@ def real_dev_pilot(resume_run_id):
 
 
 @app.function(
-    image=whitecircle_image,
+    image=image,
     cpu=2,
     timeout=14_400,
-    secrets=[whitecircle_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )
 def real_whitecircle_calibration(resume_run_id):
-    """Run the frozen 40-call planted-fact calibration on CPU with JSONL resume."""
-    if not RUN_ID_PATTERN.fullmatch(resume_run_id):
-        raise ValueError("resume_run_id must match the frozen 12-hex-12-hex form")
-    directory = Path(OUTPUT_MOUNT) / "real-whitecircle" / resume_run_id / "calibration"
-    directory.mkdir(parents=True, exist_ok=True)
-    process = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "examples.fiche_prouvee.real_whitecircle",
-            "calibrate",
-            "--dev",
-            "/workspace/examples/fiche_prouvee/real_data/dev",
-            "--output",
-            str(directory / "calls.jsonl"),
-            "--summary",
-            str(directory / "summary.json"),
-        ],
-        check=False,
-        cwd="/workspace",
-    )
-    _commit_outputs("real White Circle calibration")
-    if process.returncode:
-        raise subprocess.CalledProcessError(process.returncode, process.args)
-    return json.loads((directory / "summary.json").read_text())
+    """Refuse the withdrawn White Circle calibration entry point."""
+    del resume_run_id
+    raise RuntimeError("White Circle secondary measure was withdrawn before the test draw; no further API calls")
 
 
 @app.function(
-    image=whitecircle_image,
+    image=image,
     cpu=2,
     timeout=86_400,
-    secrets=[whitecircle_secret],
     volumes={OUTPUT_MOUNT: outputs},
 )
 def real_whitecircle_measure(real_run_id, resume_run_id, randomness):
-    """Score every real-transfer arm-condition artifact on CPU, then analyze paired originals."""
-    if not RUN_ID_PATTERN.fullmatch(real_run_id) or not RUN_ID_PATTERN.fullmatch(resume_run_id):
-        raise ValueError("run ids must match the frozen 12-hex-12-hex form")
-    if not re.fullmatch(r"[0-9a-f]{64}", randomness):
-        raise ValueError("randomness must be 32 lowercase hexadecimal bytes")
-    root = Path(OUTPUT_MOUNT) / "real-whitecircle" / resume_run_id
-    if not (root / "calibration/summary.json").exists():
-        raise RuntimeError("White Circle development calibration must complete before the real lot")
-    source = Path(OUTPUT_MOUNT) / "real-transfer" / real_run_id
-    measured = root / "real"
-    measured.mkdir(parents=True, exist_ok=True)
-    measurements = (
-        ("natif10-original", "natif10-original", "original"),
-        ("base-constrained-original", "base-constrained-original", "original"),
-        ("natif10-removal", "natif10-counterfactual", "removal"),
-        ("natif10-neutral", "natif10-counterfactual", "neutral"),
-        ("base-constrained-removal", "base-constrained-counterfactual", "removal"),
-        ("base-constrained-neutral", "base-constrained-counterfactual", "neutral"),
-        ("base-guided-original", "base-guided", "original"),
-        ("base-guided-removal", "base-guided", "removal"),
-        ("base-guided-neutral", "base-guided", "neutral"),
-    )
-    for output_name, input_name, condition in measurements:
-        input_path = source / f"{input_name}.jsonl"
-        if not input_path.exists():
-            raise FileNotFoundError(f"missing real-transfer stage: {input_path}")
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "examples.fiche_prouvee.real_whitecircle",
-                "score",
-                "--source",
-                output_name,
-                "--input",
-                str(input_path),
-                "--output",
-                str(measured / f"{output_name}.jsonl"),
-                "--condition",
-                condition,
-            ],
-            check=True,
-            cwd="/workspace",
-        )
-        _commit_outputs(f"real White Circle {output_name}")
-    analysis_path = measured / "analysis.json"
-    process = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "examples.fiche_prouvee.real_whitecircle",
-            "analyze",
-            "--candidate",
-            str(measured / "natif10-original.jsonl"),
-            "--baseline",
-            str(measured / "base-constrained-original.jsonl"),
-            "--randomness",
-            randomness,
-            "--output",
-            str(analysis_path),
-        ],
-        check=False,
-        cwd="/workspace",
-    )
-    _commit_outputs("real White Circle analysis")
-    if process.returncode:
-        raise subprocess.CalledProcessError(process.returncode, process.args)
-    return json.loads(analysis_path.read_text())
+    """Refuse the withdrawn White Circle test-lot entry point."""
+    del real_run_id, resume_run_id, randomness
+    raise RuntimeError("White Circle secondary measure was withdrawn before the test draw; no further API calls")
