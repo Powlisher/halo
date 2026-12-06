@@ -368,3 +368,7 @@ HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host
 ### Missing judge decision round amendment (2026-12-06 16:11:58 UTC, after the abandoned round, before the replacement round)
 
 No judge decision on 82f7898e was recorded before Quicknet round 34580212 (2026-12-06T08:00:00Z). That round is abandoned and its randomness is not used. It is replaced by Quicknet round 34609012, expected at 2026-12-07T08:00:00Z (1692803367 + (34609012 - 1) x 3 = 1796630400). If no GO is recorded before 2026-12-07T00:00:00Z, round 34609012 is abandoned in turn and replaced by 34637812 (2026-12-08T08:00:00Z). No rule, threshold, comparator, prompt, model, decoding, sampling rule, lot or analysis changes.
+
+### P2I fallback round activation (2026-12-06 16:33:30 UTC, before both rounds)
+
+The four judges returned NO-GO on 2249e4af. P2I lifts their blocking findings with new code and a new anchor, so no GO on round 34609012 can be recorded before 2026-12-07T00:00:00Z. The fallback predeclared in P2H is therefore activated now, by this commit. Quicknet round 34609012 (2026-12-07T08:00:00Z) is abandoned before publication and was never read. It is replaced by Quicknet round 34637812, expected at 2026-12-08T08:00:00Z (1692803367 + (34637812 - 1) x 3 = 1796716800). No other fallback remains. No rule, threshold, comparator, prompt, model, decoding, sampling rule, lot or analysis changes.

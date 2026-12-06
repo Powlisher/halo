@@ -10,10 +10,8 @@ from pathlib import Path
 from .fiche_prouvee.data import canonical
 
 CHAIN_HASH = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"
-ROUND = 34_609_012
-ROUND_TIME = 1_796_630_400
-FALLBACK_ROUND = 34_637_812
-FALLBACK_ROUND_TIME = 1_796_716_800
+ROUND = 34_637_812
+ROUND_TIME = 1_796_716_800
 USER_AGENT = "HaloFicheProuveeResearch/1.0 (public benchmark; contact Powlisher@users.noreply.github.com)"
 
 
