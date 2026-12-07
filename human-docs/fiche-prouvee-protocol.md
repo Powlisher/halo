@@ -388,3 +388,16 @@ The function `real_warm_check` proves the cache is warm before the round: with `
 ### P2I remaining White Circle entry points closed (2026-12-06 16:41:20 UTC, before the round)
 
 The P2G withdrawal closed the two Modal entry points, but the module `real_whitecircle.py` could still reach White Circle from a local command with a key. `build_scorer`, `calibrate` and `score_jsonl`, and the `calibrate` and `score` commands, now refuse with `withdrawn before the test draw` before any SDK import, API key read, or input read. Only a test scorer injected explicitly reaches the scoring loop. `analyze` and the pure helpers remain for provenance. Forty calls were made during the P2F calibration, before the withdrawal; none has been made since.
+
+### P2I rate-limit collection amendment (2026-12-07 07:30:34 UTC, before anchoring and before the round)
+
+The first collection under the amended window ran from 2026-12-06T16:35:52Z to 2026-12-06T17:40:36Z with the fixed-0-5-20 policy. It returned 108 fetch failures out of 180 catalogs. Re-requesting failing domains afterwards returned HTTP 429 Too Many Requests: the shared Shopify edge rate-limited the collecting IP, which says nothing about the shops. The archive recorded only `RuntimeError`, hiding that status. This first archive is kept and published, with SHA-256 `e682e084c95a769323e98355422139650fecc989e6d6afd7b3ca52047b7cd088` (11,359,491 bytes); it is never used for the draw.
+
+These conditions are committed before the new collection starts:
+
+1. Policy: one sequential collection paced at one catalog request every 3 seconds. Ordinary errors are retried after 5 and 20 seconds; HTTP 429 is backed off 60, 120 and 240 seconds. The archive records the HTTP status or error type of every attempt, and the UTC start and end times read from the clock.
+2. Exactly one new collection, with no partial retry of remaining failures, 429 included.
+3. Selection rule: the second archive is used in full for all 180 shops. No shop is taken from the first archive, even one that succeeded there and failed in the second. Its failures stay in the 60-shop denominator.
+4. Threshold: if more than 20% of the 180 catalogs (more than 36) fail in the second archive, it is not anchored, the measure does not proceed on it, and the outcome is reported to the judges before any further decision.
+
+If the threshold holds, both archive SHA-256 values and the second archive's failure count are committed in the preregistration anchor before the round. No rule, threshold, comparator, prompt, model, decoding, sampling rule, lot or analysis changes.

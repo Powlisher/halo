@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tomllib
+import urllib.error
 from functools import lru_cache
 from importlib.metadata import version
 from pathlib import Path
@@ -255,8 +256,9 @@ def test_collector_bundle_and_real_transfer_stage_path_use_status(monkeypatch, t
     payload = json.dumps({"products": [product]}).encode()
     monkeypatch.setattr(
         "examples.fiche_prouvee.real_bundle._fetch_with_retries",
-        lambda url, accept: (payload, "application/json"),
+        lambda url, accept: (payload, "application/json", [200]),
     )
+    monkeypatch.setattr(real_bundle, "_sleep", lambda seconds: None)
     monkeypatch.setattr(real_bundle, "_utc_now", lambda: real_bundle.COLLECTION_START_UTC)
     archive = collect_catalogs(pool)
     signature = "11" * 96
@@ -315,9 +317,10 @@ def test_catalog_collection_reads_the_clock_and_refuses_outside_the_amended_wind
 
     def fetch(url, accept):
         fetched.append(url)
-        return json.dumps({"products": []}).encode(), "application/json"
+        return json.dumps({"products": []}).encode(), "application/json", [200]
 
     monkeypatch.setattr(real_bundle, "_fetch_with_retries", fetch)
+    monkeypatch.setattr(real_bundle, "_sleep", lambda seconds: None)
     pool = {"domains": ["a.example", "b.example"]}
     for outside in ("2026-12-05T20:00:00Z", "2026-12-04T12:00:00Z", "2026-12-07T20:00:01Z"):
         monkeypatch.setattr(real_bundle, "_utc_now", lambda value=outside: value)
@@ -355,6 +358,51 @@ def test_catalog_collection_reads_the_clock_and_refuses_outside_the_amended_wind
     with pytest.raises(SystemExit):
         real_bundle.main()
     assert not (tmp_path / "a.json").exists()
+
+
+@pytest.mark.cpu
+def test_paced_collection_backs_off_on_rate_limits_and_records_every_http_attempt(monkeypatch):
+    registration = json.loads((REAL / "real-preregistration.json").read_text())["data"]
+    assert registration["catalog_pacing_seconds"] == real_bundle.PACING_SECONDS == 3
+    assert registration["catalog_retry_delays_seconds"] == list(real_bundle.RETRY_DELAYS_SECONDS)
+    assert registration["catalog_rate_limit_delays_seconds"] == list(real_bundle.RATE_LIMIT_DELAYS_SECONDS)
+    first = registration["catalog_collection_amendment"]["first_archive"]
+    assert first["sha256"] == "e682e084c95a769323e98355422139650fecc989e6d6afd7b3ca52047b7cd088"
+    assert first["fetch_failures"] == 108
+    conditions = registration["catalog_collection_amendment"]["rate_limit_amendment"]
+    assert "used in full for all 180 shops" in conditions["selection_rule"]
+    assert "no shop-by-shop mixing" in conditions["selection_rule"]
+    assert "more than 20%" in conditions["failure_threshold"] and "not anchored" in conditions["failure_threshold"]
+    assert "exactly one new collection" in conditions["single_collection"]
+    sleeps = []
+    script = {
+        "limited.example": [429, 429, 200],
+        "ordinary.example": ["timeout", "timeout", "timeout"],
+        "hopeless.example": [429, 429, 429, 429],
+    }
+
+    def request(url, accept):
+        domain = url.split("/")[2]
+        outcome = script[domain].pop(0)
+        if outcome == 200:
+            return json.dumps({"products": [{"handle": "one"}]}).encode(), "application/json"
+        if outcome == 429:
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(real_bundle, "_request", request)
+    monkeypatch.setattr(real_bundle, "_sleep", sleeps.append)
+    monkeypatch.setattr(real_bundle, "_utc_now", lambda: real_bundle.COLLECTION_START_UTC)
+    archive = collect_catalogs({"domains": list(script)})
+    rows = {row["domain"]: row for row in archive["catalogs"]}
+    assert archive["policy"] == real_bundle.COLLECTION_POLICY
+    assert rows["limited.example"]["status"] == "ok"
+    assert rows["limited.example"]["http_attempts"] == [429, 429, 200]
+    assert rows["ordinary.example"]["status"] == "fetch_failure"
+    assert rows["ordinary.example"]["http_attempts"] == ["TimeoutError"] * 3
+    assert rows["hopeless.example"]["http_attempts"] == [429, 429, 429, 429]
+    assert rows["hopeless.example"]["error_type"] == "CollectionFailure"
+    assert sleeps == [60, 120, 3, 5, 20, 3, 60, 120, 240]
 
 
 @pytest.mark.cpu

@@ -16,7 +16,11 @@ from .real_draw import CHAIN_HASH, ROUND, draw
 COLLECTION_START_UTC = "2026-12-06T16:35:14Z"
 COLLECTION_END_UTC = "2026-12-07T20:00:00Z"
 RETRY_DELAYS_SECONDS = (0, 5, 20)
+RATE_LIMIT_DELAYS_SECONDS = (60, 120, 240)
+PACING_SECONDS = 3
 REQUEST_TIMEOUT_SECONDS = 20
+COLLECTION_POLICY = "paced-3s; retry 0-5-20; HTTP 429 backoff 60-120-240"
+_sleep = time.sleep
 
 
 class _JsonLdParser(HTMLParser):
@@ -46,15 +50,37 @@ def _request(url, accept):
         return response.read(), response.headers.get_content_type()
 
 
-def _fetch_with_retries(url, accept, sleeper=time.sleep):
-    last_error = None
-    for delay in RETRY_DELAYS_SECONDS:
-        sleeper(delay)
+class CollectionFailure(RuntimeError):
+    """A catalog fetch that exhausted its retries, with the HTTP status or error type of every attempt."""
+
+    def __init__(self, attempts):
+        super().__init__(f"collection failed after {len(attempts)} attempts: {attempts}")
+        self.attempts = attempts
+
+
+def _attempt_label(error):
+    code = getattr(error, "code", None)
+    return code if isinstance(code, int) else type(error).__name__
+
+
+def _fetch_with_retries(url, accept, sleeper=None):
+    """Fetch once, retry other errors after 5 and 20 s, and back off 60, 120 and 240 s on HTTP 429."""
+    sleeper = sleeper or _sleep
+    ordinary = iter(RETRY_DELAYS_SECONDS[1:])
+    rate_limited = iter(RATE_LIMIT_DELAYS_SECONDS)
+    attempts = []
+    while True:
         try:
-            return _request(url, accept)
+            body, content_type = _request(url, accept)
         except Exception as error:
-            last_error = error
-    raise RuntimeError(f"collection failed after {len(RETRY_DELAYS_SECONDS)} attempts: {type(last_error).__name__}")
+            attempts.append(_attempt_label(error))
+            delay = next(rate_limited if attempts[-1] == 429 else ordinary, None)
+            if delay is None:
+                raise CollectionFailure(attempts) from error
+            sleeper(delay)
+            continue
+        attempts.append(200)
+        return body, content_type, attempts
 
 
 def _utc_now():
@@ -68,9 +94,12 @@ def collect_catalogs(pool):
     if not COLLECTION_START_UTC <= retrieved_at_utc <= COLLECTION_END_UTC:
         raise ValueError("catalog collection is outside the preregistered UTC window")
     rows = []
-    for domain in pool["domains"]:
+    for position, domain in enumerate(pool["domains"]):
+        if position:
+            _sleep(PACING_SECONDS)
+        attempts = None
         try:
-            body, content_type = _fetch_with_retries(
+            body, content_type, attempts = _fetch_with_retries(
                 f"https://{domain}/products.json?limit=250", "application/json,*/*"
             )
             payload = json.loads(body)
@@ -83,11 +112,22 @@ def collect_catalogs(pool):
                     "status": "ok",
                     "raw_sha256": hashlib.sha256(body).hexdigest(),
                     "content_type": content_type,
+                    "http_attempts": attempts,
                     "products": [_minimal_product(product) for product in products if isinstance(product, dict)],
                 }
             )
         except Exception as error:
-            rows.append({"domain": domain, "status": "fetch_failure", "error_type": type(error).__name__, "products": []})
+            if isinstance(error, CollectionFailure):
+                attempts = error.attempts
+            rows.append(
+                {
+                    "domain": domain,
+                    "status": "fetch_failure",
+                    "error_type": type(error).__name__,
+                    "http_attempts": attempts,
+                    "products": [],
+                }
+            )
     completed_at_utc = _utc_now()
     if completed_at_utc > COLLECTION_END_UTC:
         raise ValueError("catalog collection finished after the preregistered UTC window")
@@ -96,7 +136,7 @@ def collect_catalogs(pool):
         "retrieved_at_utc": retrieved_at_utc,
         "completed_at_utc": completed_at_utc,
         "timestamp_source": "system UTC clock at execution",
-        "policy": "fixed-0-5-20",
+        "policy": COLLECTION_POLICY,
         "catalogs": rows,
     }
 
