@@ -427,12 +427,22 @@ def test_whitecircle_secondary_was_withdrawn_before_the_test_draw():
         "public clarification of the terms of use by a White Circle administrator on 2026-12-05 01:37 UTC; "
         "our use was evaluation, not post-training"
     )
-    assert secondary["calibration_history"] == {
-        "run_id": "a8233362d195-000000000002",
-        "calls": 40,
-        "api_errors": 0,
-        "status": "completed before withdrawal; historical fact only, not a protocol result",
-    }
+    runs = secondary["calibration_history"]
+    assert [(run["run_id"], run["calls"], run["api_errors"], run["measured"]) for run in runs] == [
+        ("dd34632ec65c-000000000002", 40, 33, 7),
+        ("a8233362d195-000000000002", 40, 0, 40),
+    ]
+    assert all(
+        run["status"] == "completed before withdrawal; historical fact only, not a protocol result" for run in runs
+    )
+    totals = secondary["calibration_totals"]
+    assert (totals["requests"], totals["refused_429"], totals["verdicts"]) == (80, 33, 47)
+    assert totals["requests"] == sum(run["calls"] for run in runs)
+    assert totals["refused_429"] == sum(run["api_errors"] for run in runs)
+    assert totals["verdicts"] == sum(run["measured"] for run in runs)
+    assert "dd34632ec65c-000000000002" in secondary["amendment_reason_run"]
+    protocol = (ROOT / "human-docs/fiche-prouvee-protocol.md").read_text()
+    assert "80 evaluation requests" in protocol and "dd34632ec65c-000000000002" in protocol
 
 
 @pytest.mark.cpu

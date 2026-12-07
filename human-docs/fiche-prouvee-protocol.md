@@ -292,7 +292,7 @@ HALO_SUBMISSION_REVISION="$REVISION" modal run examples/fiche_prouvee/modal_host
 
 The White Circle secondary measure is withdrawn. A White Circle administrator publicly clarified the terms of use on 2026-12-05 at 01:37 UTC: API use must serve actual post-training. This protocol used the API to evaluate model outputs, not for post-training, so no further API call is permitted. The principal measure, comparators, thresholds, statistics, and registered test lot are unchanged.
 
-Calibration run `a8233362d195-000000000002` completed 40 calls with 0 API errors before withdrawal. This is retained only as a historical execution fact, not as a protocol result. The scoring implementation remains in the repository for provenance. Both former Modal entry points fail immediately with `withdrawn before the test draw`; they have no White Circle secret or SDK image and are absent from every command below.
+Two development calibration runs called the White Circle API before withdrawal: run `dd34632ec65c-000000000002` (P2D, 2026-12-04T15:16:08Z) made 40 calls, of which 33 were refused with HTTP 429 `Rate limit exceeded` and 7 returned a verdict; run `a8233362d195-000000000002` (P2F, 2026-12-04T16:06:26Z) made 40 calls with 0 API errors and 40 verdicts. In total: 80 evaluation requests, 33 refused with 429, 47 verdicts (full count completed in P2I). Separate management calls created environment `d687ef3f-bf95-464e-a2e5-297784fa6ede` and policy `a1ff1ffd-6286-4216-be72-64860f202071`; they were not evaluation requests and their exact number is not recorded. These runs are retained only as historical execution facts, not as protocol results. The scoring implementation remains in the repository for provenance. Both former Modal entry points fail immediately with `withdrawn before the test draw`; they have no White Circle secret or SDK image and are absent from every command below.
 
 On the Mac after the registered draw, fetch the beacon, materialize the frozen bundle, run the principal pipeline and analyze only the registered principal pair:
 
@@ -387,7 +387,7 @@ The function `real_warm_check` proves the cache is warm before the round: with `
 
 ### P2I remaining White Circle entry points closed (2026-12-06 16:41:20 UTC, before the round)
 
-The P2G withdrawal closed the two Modal entry points, but the module `real_whitecircle.py` could still reach White Circle from a local command with a key. `build_scorer`, `calibrate` and `score_jsonl`, and the `calibrate` and `score` commands, now refuse with `withdrawn before the test draw` before any SDK import, API key read, or input read. Only a test scorer injected explicitly reaches the scoring loop. `analyze` and the pure helpers remain for provenance. Forty calls were made during the P2F calibration, before the withdrawal; none has been made since.
+The P2G withdrawal closed the two Modal entry points, but the module `real_whitecircle.py` could still reach White Circle from a local command with a key. `build_scorer`, `calibrate` and `score_jsonl`, and the `calibrate` and `score` commands, now refuse with `withdrawn before the test draw` before any SDK import, API key read, or input read. Only a test scorer injected explicitly reaches the scoring loop. `analyze` and the pure helpers remain for provenance. Before the withdrawal, 80 evaluation requests were made during the P2D and P2F calibrations (33 refused with HTTP 429, 47 verdicts), plus configuration calls of unrecorded number; none has been made since.
 
 ### P2I rate-limit collection amendment (2026-12-07 07:30:34 UTC, before anchoring and before the round)
 
@@ -401,3 +401,7 @@ These conditions are committed before the new collection starts:
 4. Threshold: if more than 20% of the 180 catalogs (more than 36) fail in the second archive, it is not anchored, the measure does not proceed on it, and the outcome is reported to the judges before any further decision.
 
 If the threshold holds, both archive SHA-256 values and the second archive's failure count are committed in the preregistration anchor before the round. No rule, threshold, comparator, prompt, model, decoding, sampling rule, lot or analysis changes.
+
+### P2I complete White Circle call count (before the round)
+
+The earlier P2G and P2I text named only the P2F calibration run. The complete count, read from the Modal volume `fiche-prouvee-outputs/real-whitecircle/`, is two runs: `dd34632ec65c-000000000002` (P2D, 40 calls, 33 refused with HTTP 429 `Rate limit exceeded`, 7 verdicts) and `a8233362d195-000000000002` (P2F, 40 calls, 0 errors, 40 verdicts), so 80 evaluation requests, 33 refused, 47 verdicts. The rate-limit amendment of 2026-12-04T15:45:20Z was motivated by run `dd34632ec65c-000000000002`. Smoke and pilot logs show no other White Circle call. The management calls that created the White Circle environment and policy are not evaluation requests; their exact number is not recorded. No rule, threshold, comparator, prompt, model, decoding, sampling rule, lot or analysis changes.
