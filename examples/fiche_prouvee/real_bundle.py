@@ -20,6 +20,12 @@ RATE_LIMIT_DELAYS_SECONDS = (60, 120, 240)
 PACING_SECONDS = 3
 REQUEST_TIMEOUT_SECONDS = 20
 COLLECTION_POLICY = "paced-3s; retry 0-5-20; HTTP 429 backoff 60-120-240"
+# P2J network guard: two independent third parties, each tried twice with a 5-second timeout.
+PROBE_URLS = ("https://www.google.com/generate_204", "https://cp.cloudflare.com/generate_204")
+PROBE_ATTEMPTS = 2
+PROBE_TIMEOUT_SECONDS = 5
+PROBE_EVERY_REQUESTS = 20
+PROBE_AFTER_CONSECUTIVE_URLERRORS = 3
 _sleep = time.sleep
 
 
@@ -83,20 +89,77 @@ def _fetch_with_retries(url, accept, sleeper=None):
         return body, content_type, attempts
 
 
+class NetworkGuardFailure(RuntimeError):
+    """Both independent third parties failed: the collection stops and writes no archive."""
+
+    def __init__(self, entry):
+        super().__init__(f"network guard failed at {entry['at_utc']} ({entry['reason']}); no archive is written")
+        self.entry = entry
+
+
+def _probe_request(url):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=PROBE_TIMEOUT_SECONDS) as response:
+        return response.status
+
+
+def _probe_third_party(url):
+    attempts = []
+    for _ in range(PROBE_ATTEMPTS):
+        try:
+            status = _probe_request(url)
+        except Exception as error:
+            attempts.append(_attempt_label(error))
+            continue
+        attempts.append(status)
+        if 200 <= status < 300:
+            return {"url": url, "ok": True, "attempts": attempts}
+    return {"url": url, "ok": False, "attempts": attempts}
+
+
+def network_probe(reason, log):
+    """Probe both third parties; fail only when both fail, after logging the time and every result."""
+    results = [_probe_third_party(url) for url in PROBE_URLS]
+    entry = {"at_utc": _utc_now(), "reason": reason, "ok": any(row["ok"] for row in results), "third_parties": results}
+    log(entry)
+    if not entry["ok"]:
+        raise NetworkGuardFailure(entry)
+    return entry
+
+
 def _utc_now():
     """Read the system clock; collection never accepts a caller-supplied timestamp."""
     return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def collect_catalogs(pool):
-    """Collect every preregistered catalog once under the frozen retry policy, timestamped by the clock."""
+def collect_catalogs(pool, probe_log_path=None):
+    """Collect every preregistered catalog once under the frozen retry policy and network guard.
+
+    The guard probes at start, before the next catalog once 20 catalog requests have been made since the last
+    probe, and after 3 consecutive URLError attempts. If both third parties fail, NetworkGuardFailure stops the
+    collection and no archive is returned. Every probe's time and result is appended to probe_log_path.
+    """
     retrieved_at_utc = _utc_now()
     if not COLLECTION_START_UTC <= retrieved_at_utc <= COLLECTION_END_UTC:
         raise ValueError("catalog collection is outside the preregistered UTC window")
+    probes = []
+
+    def log(entry):
+        probes.append(entry)
+        if probe_log_path is not None:
+            with Path(probe_log_path).open("a") as stream:
+                stream.write(json.dumps(entry, sort_keys=True) + "\n")
+
+    network_probe("start", log)
     rows = []
+    requests_since_probe = 0
+    urlerror_streak = 0
     for position, domain in enumerate(pool["domains"]):
         if position:
             _sleep(PACING_SECONDS)
+        if requests_since_probe >= PROBE_EVERY_REQUESTS:
+            network_probe(f"every {PROBE_EVERY_REQUESTS} requests", log)
+            requests_since_probe = 0
         attempts = None
         try:
             body, content_type, attempts = _fetch_with_retries(
@@ -128,6 +191,13 @@ def collect_catalogs(pool):
                     "products": [],
                 }
             )
+        labels = attempts or ["unrecorded"]
+        requests_since_probe += len(labels)
+        for label in labels:
+            urlerror_streak = urlerror_streak + 1 if label == "URLError" else 0
+        if urlerror_streak >= PROBE_AFTER_CONSECUTIVE_URLERRORS:
+            network_probe(f"{PROBE_AFTER_CONSECUTIVE_URLERRORS} consecutive URLError", log)
+            urlerror_streak = 0
     completed_at_utc = _utc_now()
     if completed_at_utc > COLLECTION_END_UTC:
         raise ValueError("catalog collection finished after the preregistered UTC window")
@@ -137,6 +207,7 @@ def collect_catalogs(pool):
         "completed_at_utc": completed_at_utc,
         "timestamp_source": "system UTC clock at execution",
         "policy": COLLECTION_POLICY,
+        "network_guard": {"probe_urls": list(PROBE_URLS), "probes": probes},
         "catalogs": rows,
     }
 
@@ -269,13 +340,17 @@ def main():
     parser.add_argument("--archive")
     parser.add_argument("--beacon")
     parser.add_argument("--collect-catalogs", action="store_true")
+    parser.add_argument("--probe-log")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     pool = json.loads(Path(args.pool).read_text())
     if args.collect_catalogs:
         if args.archive or args.beacon:
             raise ValueError("catalog collection does not accept archive or beacon inputs")
-        Path(args.output).write_text(canonical(collect_catalogs(pool)) + "\n")
+        if not args.probe_log:
+            raise ValueError("catalog collection requires --probe-log for the network guard")
+        archive = collect_catalogs(pool, probe_log_path=args.probe_log)
+        Path(args.output).write_text(canonical(archive) + "\n")
         return
     if not args.archive or not args.beacon:
         raise ValueError("materialization requires --archive and --beacon")

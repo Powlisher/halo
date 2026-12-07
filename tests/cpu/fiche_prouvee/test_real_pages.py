@@ -259,6 +259,7 @@ def test_collector_bundle_and_real_transfer_stage_path_use_status(monkeypatch, t
         lambda url, accept: (payload, "application/json", [200]),
     )
     monkeypatch.setattr(real_bundle, "_sleep", lambda seconds: None)
+    monkeypatch.setattr(real_bundle, "_probe_request", lambda url: 204)
     monkeypatch.setattr(real_bundle, "_utc_now", lambda: real_bundle.COLLECTION_START_UTC)
     archive = collect_catalogs(pool)
     signature = "11" * 96
@@ -312,7 +313,7 @@ def test_catalog_collection_reads_the_clock_and_refuses_outside_the_amended_wind
     amendment = registration["catalog_collection_amendment"]
     assert amendment["amended_at_utc"] == real_bundle.COLLECTION_START_UTC
     assert amendment["previous_window_utc"] == ["2026-12-04T12:00:00Z", "2026-12-05T20:00:00Z"]
-    assert list(inspect.signature(collect_catalogs).parameters) == ["pool"]
+    assert list(inspect.signature(collect_catalogs).parameters) == ["pool", "probe_log_path"]
     fetched = []
 
     def fetch(url, accept):
@@ -321,6 +322,7 @@ def test_catalog_collection_reads_the_clock_and_refuses_outside_the_amended_wind
 
     monkeypatch.setattr(real_bundle, "_fetch_with_retries", fetch)
     monkeypatch.setattr(real_bundle, "_sleep", lambda seconds: None)
+    monkeypatch.setattr(real_bundle, "network_probe", lambda reason, log: None)
     pool = {"domains": ["a.example", "b.example"]}
     for outside in ("2026-12-05T20:00:00Z", "2026-12-04T12:00:00Z", "2026-12-07T20:00:01Z"):
         monkeypatch.setattr(real_bundle, "_utc_now", lambda value=outside: value)
@@ -382,6 +384,15 @@ def test_paced_collection_backs_off_on_rate_limits_and_records_every_http_attemp
     second = registration["catalog_collection_amendment"]["second_archive"]
     assert second["sha256"] in third["earlier_archives"] and "never used for the draw" in second["status"]
     assert "PushEvent" in third["third_party_proof"] and "OpenTimestamps" in third["third_party_proof"]
+    fourth = registration["catalog_collection_amendment"]["archive4_amendment"]
+    archive3 = registration["catalog_collection_amendment"]["third_archive"]
+    assert archive3["sha256"] in fourth["earlier_archives"] and archive3["fetch_failures"] == 55
+    assert "VPS" in fourth["origin"] and "IP address is never recorded" in fourth["origin"]
+    for url in real_bundle.PROBE_URLS:
+        assert url in fourth["network_guard"]
+    assert "only acceptance criterion" in fourth["failure_threshold"]
+    assert "no fifth archive for round 34637812" in fourth["if_archive4_fails"]
+    assert registration["bundle_module_sha256"] == hashlib.sha256((REAL / "real_bundle.py").read_bytes()).hexdigest()
     sleeps = []
     script = {
         "limited.example": [429, 429, 200],
@@ -399,6 +410,7 @@ def test_paced_collection_backs_off_on_rate_limits_and_records_every_http_attemp
         raise TimeoutError("timed out")
 
     monkeypatch.setattr(real_bundle, "_request", request)
+    monkeypatch.setattr(real_bundle, "_probe_request", lambda url: 204)
     monkeypatch.setattr(real_bundle, "_sleep", sleeps.append)
     monkeypatch.setattr(real_bundle, "_utc_now", lambda: real_bundle.COLLECTION_START_UTC)
     archive = collect_catalogs({"domains": list(script)})
@@ -411,6 +423,108 @@ def test_paced_collection_backs_off_on_rate_limits_and_records_every_http_attemp
     assert rows["hopeless.example"]["http_attempts"] == [429, 429, 429, 429]
     assert rows["hopeless.example"]["error_type"] == "CollectionFailure"
     assert sleeps == [60, 120, 3, 5, 20, 3, 60, 120, 240]
+
+
+def _guarded_collection(monkeypatch, probe_outcomes, catalog_outcome):
+    """Run the real collector with scripted third-party probes and catalog responses."""
+    probes, catalogs = [], []
+
+    def probe(url):
+        probes.append(url)
+        outcome = probe_outcomes(url, len(probes))
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    def request(url, accept):
+        catalogs.append(url)
+        outcome = catalog_outcome(url)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return json.dumps({"products": [{"handle": "one"}]}).encode(), "application/json"
+
+    monkeypatch.setattr(real_bundle, "_probe_request", probe)
+    monkeypatch.setattr(real_bundle, "_request", request)
+    monkeypatch.setattr(real_bundle, "_sleep", lambda seconds: None)
+    monkeypatch.setattr(real_bundle, "_utc_now", lambda: real_bundle.COLLECTION_START_UTC)
+    return probes, catalogs
+
+
+@pytest.mark.cpu
+def test_network_guard_stops_when_both_third_parties_fail_and_writes_no_archive(monkeypatch, tmp_path):
+    assert real_bundle.PROBE_URLS == ("https://www.google.com/generate_204", "https://cp.cloudflare.com/generate_204")
+    assert (real_bundle.PROBE_ATTEMPTS, real_bundle.PROBE_TIMEOUT_SECONDS) == (2, 5)
+    probes, catalogs = _guarded_collection(
+        monkeypatch, lambda url, count: urllib.error.URLError("down"), lambda url: (b"", "")
+    )
+    pool_path, output, log = tmp_path / "pool.json", tmp_path / "archive.json", tmp_path / "probes.jsonl"
+    pool_path.write_text(json.dumps({"domains": [f"shop-{index}.example" for index in range(5)]}))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "real_bundle",
+            "--pool",
+            str(pool_path),
+            "--collect-catalogs",
+            "--probe-log",
+            str(log),
+            "--output",
+            str(output),
+        ],
+    )
+    with pytest.raises(real_bundle.NetworkGuardFailure, match="no archive is written"):
+        real_bundle.main()
+    assert catalogs == [] and not output.exists()
+    assert len(probes) == 4
+    [entry] = [json.loads(line) for line in log.read_text().splitlines()]
+    assert entry["reason"] == "start" and entry["ok"] is False and entry["at_utc"] == real_bundle.COLLECTION_START_UTC
+    assert [row["attempts"] for row in entry["third_parties"]] == [["URLError", "URLError"]] * 2
+
+
+@pytest.mark.cpu
+def test_network_guard_continues_when_one_third_party_answers_and_probes_every_20_requests(monkeypatch, tmp_path):
+    def probe(url, count):
+        return 204 if "cloudflare" in url else urllib.error.URLError("google blocked")
+
+    _guarded_collection(monkeypatch, probe, lambda url: None)
+    log = tmp_path / "probes.jsonl"
+    archive = collect_catalogs({"domains": [f"shop-{index}.example" for index in range(45)]}, probe_log_path=log)
+    assert all(row["status"] == "ok" for row in archive["catalogs"])
+    reasons = [entry["reason"] for entry in archive["network_guard"]["probes"]]
+    assert reasons == ["start", "every 20 requests", "every 20 requests"]
+    assert all(entry["ok"] for entry in archive["network_guard"]["probes"])
+    assert [json.loads(line) for line in log.read_text().splitlines()] == archive["network_guard"]["probes"]
+
+
+@pytest.mark.cpu
+def test_three_consecutive_urlerrors_trigger_a_probe_that_stops_a_dead_network(monkeypatch, tmp_path):
+    def probe(url, count):
+        return 204 if count <= 2 else urllib.error.URLError("network down")
+
+    def catalog(url):
+        return urllib.error.URLError("unreachable") if "shop-1." in url else None
+
+    probes, catalogs = _guarded_collection(monkeypatch, probe, catalog)
+    log = tmp_path / "probes.jsonl"
+    with pytest.raises(real_bundle.NetworkGuardFailure):
+        collect_catalogs({"domains": [f"shop-{index}.example" for index in range(5)]}, probe_log_path=log)
+    entries = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [entry["reason"] for entry in entries] == ["start", "3 consecutive URLError"]
+    assert [entry["ok"] for entry in entries] == [True, False]
+    assert sum("shop-1." in url for url in catalogs) == 3
+    assert not any("shop-2." in url for url in catalogs)
+
+
+@pytest.mark.cpu
+def test_three_consecutive_urlerrors_probe_and_continue_when_the_network_answers(monkeypatch):
+    probes, catalogs = _guarded_collection(
+        monkeypatch,
+        lambda url, count: 204,
+        lambda url: urllib.error.URLError("unreachable") if "shop-1." in url else None,
+    )
+    archive = collect_catalogs({"domains": [f"shop-{index}.example" for index in range(3)]})
+    assert [entry["reason"] for entry in archive["network_guard"]["probes"]] == ["start", "3 consecutive URLError"]
+    assert [row["status"] for row in archive["catalogs"]] == ["ok", "fetch_failure", "ok"]
 
 
 @pytest.mark.cpu
