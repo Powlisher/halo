@@ -55,7 +55,8 @@ REAL_MODEL_REVISIONS = (
     ("Powlisher/qwen3-4b-fiche-prouvee", "1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d"),
     ("Qwen/Qwen3-4B-Instruct-2507", "cdbee75f17c01a7cc42f958dc650907174af0554"),
 )
-REAL_TRANSFER_CAP_SECONDS = 5.0 / 4.29 * 3_600
+# P2J: two hours, 8.58 USD at 4.29 USD/h, so the five projected stages (5,503.3 s) fit.
+REAL_TRANSFER_CAP_SECONDS = 7_200.0
 REAL_STAGE_TIMEOUT_SECONDS = 1_800
 REAL_LOT_SHOPS = 60
 # Preregistered stage order: (stage, arm, conditions). The guided comparator comes last, so it is cut first.
@@ -700,7 +701,7 @@ def _write_budget(budget_path, budget, context):
 @app.function(
     image=image,
     gpu="H100",
-    timeout=int(5.0 / 4.29 * 3_600),
+    timeout=7_200,
     startup_timeout=60,
     scaledown_window=2,
     secrets=[hf_secret],

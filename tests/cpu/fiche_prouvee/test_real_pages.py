@@ -374,6 +374,14 @@ def test_paced_collection_backs_off_on_rate_limits_and_records_every_http_attemp
     assert "no shop-by-shop mixing" in conditions["selection_rule"]
     assert "more than 20%" in conditions["failure_threshold"] and "not anchored" in conditions["failure_threshold"]
     assert "exactly one new collection" in conditions["single_collection"]
+    third = registration["catalog_collection_amendment"]["archive3_amendment"]
+    assert "used in full for all 180 shops" in third["selection_rule"]
+    assert "more than 20%" in third["failure_threshold"] and "not anchored" in third["failure_threshold"]
+    assert "exactly one third collection" in third["single_collection"]
+    assert first["sha256"] in third["earlier_archives"]
+    second = registration["catalog_collection_amendment"]["second_archive"]
+    assert second["sha256"] in third["earlier_archives"] and "never used for the draw" in second["status"]
+    assert "PushEvent" in third["third_party_proof"] and "OpenTimestamps" in third["third_party_proof"]
     sleeps = []
     script = {
         "limited.example": [429, 429, 200],

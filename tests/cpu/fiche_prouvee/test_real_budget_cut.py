@@ -109,6 +109,8 @@ def test_stage_order_projection_constants_and_cache_are_registered(monkeypatch):
     assert module.REAL_STAGE_TIMEOUT_SECONDS == registration["stage_timeout_seconds"] == 1_800
     expected_cap = registration["hard_cap_usd"] / 4.29 * 3_600
     assert pytest.approx(expected_cap) == module.REAL_TRANSFER_CAP_SECONDS
+    assert registration["hard_cap_usd"] == 8.58 and registration["hard_cap_seconds"] == 7_200
+    assert "five stages fit" in registration["mechanical_cut"]["expected_nominal_outcome"]
     remote = (ROOT / "examples/fiche_prouvee/real_remote.py").read_text()
     for repo_id, revision in module.REAL_MODEL_REVISIONS:
         assert repo_id in remote and revision in remote
@@ -122,38 +124,35 @@ def test_stage_order_projection_constants_and_cache_are_registered(monkeypatch):
 
 
 @pytest.mark.cpu
-def test_nominal_run_cuts_the_guided_comparator_mechanically_and_ends_cleanly(monkeypatch, tmp_path):
-    module, _ = _load_host(monkeypatch)
+def test_nominal_run_keeps_all_five_stages_under_the_two_hour_cap(monkeypatch, tmp_path):
+    module, functions = _load_host(monkeypatch)
     clock, calls = _Clock(), []
     monkeypatch.setattr(module, "OUTPUT_MOUNT", str(tmp_path))
     monkeypatch.setattr(module.time, "monotonic", clock.monotonic)
+    assert module.REAL_TRANSFER_CAP_SECONDS == 7_200.0 == functions["real_transfer"]["timeout"]
 
     def at_projection(stage):
         arm, conditions = next((arm, conds) for name, arm, conds in module.REAL_TRANSFER_STAGES if name == stage)
         return module.projected_stage_seconds(arm, {condition: 60 for condition in conditions})
 
+    assert sum(at_projection(stage) for stage, _, _ in module.REAL_TRANSFER_STAGES) == pytest.approx(
+        5_503.32, abs=0.01
+    )
     monkeypatch.setattr(module.subprocess, "run", _fake_stage_runner(module, clock, calls, at_projection))
     result = module.real_transfer("/workspace/bundle.json", "aaaaaaaaaaaa-000000000003")
-    ran = [
-        "natif10-original",
-        "base-constrained-original",
-        "natif10-counterfactual",
-        "base-constrained-counterfactual",
-    ]
+    ran = [stage for stage, _, _ in module.REAL_TRANSFER_STAGES]
     assert [call["stage"] for call in calls] == ran == result["stages"]
-    assert result["cut_stages"] == ["base-guided"]
+    assert result["cut_stages"] == []
     assert all(call["env"]["HF_HOME"] == module.HF_CACHE_MOUNT for call in calls)
     assert all("HF_HUB_OFFLINE" not in call["env"] for call in calls)
     assert all(call["timeout"] <= 1_800 for call in calls)
     budget = json.loads((tmp_path / "real-transfer/aaaaaaaaaaaa-000000000003/budget.json").read_text())
-    cut = budget["cut_stages"]["base-guided"]
-    assert cut["status"] == "coupé (budget)"
-    assert cut["remaining_seconds"] < cut["projected_seconds"]
-    assert not (tmp_path / "real-transfer/aaaaaaaaaaaa-000000000003/base-guided.jsonl").exists()
+    assert budget["cut_stages"] == {}
+    assert budget["elapsed_seconds"] == pytest.approx(5_503.32, abs=0.01)
 
     calls.clear()
     again = module.real_transfer("/workspace/bundle.json", "aaaaaaaaaaaa-000000000003")
-    assert calls == [] and again["cut_stages"] == ["base-guided"] and again["stages"] == ran
+    assert calls == [] and again["cut_stages"] == [] and again["stages"] == ran
 
 
 @pytest.mark.cpu
@@ -162,12 +161,13 @@ def test_first_stage_that_does_not_fit_cuts_every_later_stage_without_error(monk
     clock, calls = _Clock(), []
     monkeypatch.setattr(module, "OUTPUT_MOUNT", str(tmp_path))
     monkeypatch.setattr(module.time, "monotonic", clock.monotonic)
-    monkeypatch.setattr(module.subprocess, "run", _fake_stage_runner(module, clock, calls, lambda stage: 1_700.0))
+    monkeypatch.setattr(module.subprocess, "run", _fake_stage_runner(module, clock, calls, lambda stage: 3_500.0))
     result = module.real_transfer("/workspace/bundle.json", "aaaaaaaaaaaa-000000000003")
     assert result["stages"] == ["natif10-original", "base-constrained-original"]
     assert result["cut_stages"] == ["natif10-counterfactual", "base-constrained-counterfactual", "base-guided"]
     budget = json.loads((tmp_path / "real-transfer/aaaaaaaaaaaa-000000000003/budget.json").read_text())
-    assert budget["elapsed_seconds"] == 3_400.0
+    assert budget["elapsed_seconds"] == 7_000.0
+    assert budget["cut_stages"]["natif10-counterfactual"]["status"] == "coupé (budget)"
     assert set(budget["cut_stages"]) == set(result["cut_stages"])
 
 
