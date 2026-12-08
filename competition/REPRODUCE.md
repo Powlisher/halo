@@ -135,6 +135,7 @@ From a clean checkout with no credential file, a host with whitehalo can inspect
 this plan without starting a container:
 
 ```bash
+mkdir -p /tmp/fiche-prouvee-scratch
 whitehalo launch sft examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml \
   --dry-run --arch hopper --env-file none --aws none --scratch /tmp/fiche-prouvee-scratch \
   -n 1 -- --report_to=none --seed=42 \
