@@ -1,0 +1,25 @@
+{
+  "kind": "historical-provenance-extract; not a new training run",
+  "training_git_revision": "1e3e5c7f7f2461531ed58f7f224ad8a5d3a9d269",
+  "model_revision": "1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d",
+  "base_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "training_job": "ap-l79RG2P3TgeagfXxeP5crW",
+  "merge_job": "ap-RGRYZjMpt7bWJbBPOmmWub",
+  "eval_job": "ap-Ws0tq3zSIYHpMsU5X0l9Wk",
+  "optimizer_steps": 69,
+  "packed_rows": 184,
+  "training_loop_seconds": 141,
+  "total_job_seconds": null,
+  "seed": 42,
+  "seed_evidence": "Configuration-derived, not logged: historical modal_host command has no seed override; unchanged recipe; TRL 1.14.2 SFTConfig/_BaseConfig do not override Transformers 5.24.1 TrainingArguments.seed=42; Halo calls set_seed and defaults data_seed to seed.",
+  "sources": {
+    "natif10.log.train": "lines 3,20,42,647-655,2032-2046",
+    "natif10.log.merge": "lines 2,17",
+    "natif10.log.eval": "line 2"
+  },
+  "raw_log_sha256": {
+    "natif10.log.train": "6ab7f23eced201684c96531060d085f8c01c12317dade491e969fdc2b6387a02",
+    "natif10.log.merge": "844163eca477e0561afba73f2f28c2adf3a917618c2f0816b64f03fde4fd5965",
+    "natif10.log.eval": "38fd05e8fab1f95764846cda802f64f3e9828df1016aece8d07f18e1d8832d5e"
+  }
+}

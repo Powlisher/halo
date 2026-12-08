@@ -109,17 +109,16 @@ def load_ultrachat(dataset_loader=load_dataset):
     )
 
 
-def prepare(download=hf_hub_download, output=OUTPUT):
-    """Preserve the byte-identical natif10 preparation path."""
-    source = Path(
-        download(
+def prepare(download=hf_hub_download, output=OUTPUT, source=None):
+    """Verify the registered bytes from a local regeneration or the Hub."""
+    if source is None:
+        source = download(
             repo_id=DATASET_REPO,
             repo_type="dataset",
             filename="train.sft.jsonl",
             revision=DATASET_REVISION,
         )
-    )
-    content = source.read_bytes()
+    content = Path(source).read_bytes()
     digest = hashlib.sha256(content).hexdigest()
     if digest != EXPECTED_SHA256:
         raise RuntimeError(f"training dataset SHA-256 mismatch: expected {EXPECTED_SHA256}, got {digest}")
@@ -154,9 +153,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("natif10", "natif11"), default="natif10")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--source", type=Path, help="Regenerated natif10 file; the registered SHA-256 is required")
     args = parser.parse_args()
+    if args.source is not None and args.mode != "natif10":
+        parser.error("--source is supported only with --mode natif10")
     if args.mode == "natif10":
-        sys.stdout.write(prepare(output=args.output or OUTPUT) + "\n")
+        sys.stdout.write(prepare(output=args.output or OUTPUT, source=args.source) + "\n")
     else:
         sys.stdout.write(json.dumps(prepare_natif11(output=args.output or NATIF11_OUTPUT), sort_keys=True) + "\n")
 

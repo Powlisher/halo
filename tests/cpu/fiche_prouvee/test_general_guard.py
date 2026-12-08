@@ -15,8 +15,7 @@ import pytest
 from examples.fiche_prouvee import general_guard, hf_jobs_host
 
 
-def test_hf_archive_alone_gets_an_examples_package_init():
-    assert not Path("examples/__init__.py").exists()
+def test_hf_archive_retains_its_standalone_examples_package_init():
     content = hf_jobs_host.build_archive("a" * 40)
     with tarfile.open(fileobj=BytesIO(content), mode="r:gz") as archive:
         member = archive.getmember("examples/__init__.py")
@@ -266,9 +265,8 @@ def test_modal_general_guard_paths_survive_tqdm_multiprocess(tmp_path):
         capture_output=True,
         text=True,
     )
-    assert shadowed.returncode == 1
-    assert "site-packages/examples/__init__.py" in shadowed.stdout
-    assert "No module named 'examples.fiche_prouvee'" in shadowed.stderr
+    assert shadowed.returncode == 0, shadowed.stderr
+    assert Path(shadowed.stdout.strip()) == Path("examples/__init__.py").resolve()
 
     modal_source = Path("examples/fiche_prouvee/modal_host.py").read_text()
     assert 'from fiche_prouvee.general_guard import run_preflight' in modal_source
