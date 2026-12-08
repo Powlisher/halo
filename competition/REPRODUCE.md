@@ -30,7 +30,8 @@ halo launch sft examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml -n 1 \
   --report_to=none --seed=42 --model_revision=cdbee75f17c01a7cc42f958dc650907174af0554 \
   --output_dir="$output/adapter"
 halo run merge-peft-adapters --adapter_dir "$output/adapter/checkpoint-69" \
-  --output_dir "$output/merged" --dtype bfloat16 --max_shard_size 2GB
+  --output_dir "$output/merged" --dtype bfloat16 --max_shard_size 2GB \
+  --base_revision=cdbee75f17c01a7cc42f958dc650907174af0554
 ```
 
 The generator's public train/validation seed is 71220261. It opens no private

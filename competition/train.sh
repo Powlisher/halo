@@ -11,5 +11,6 @@ halo launch sft examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml -n 1 \
   --output_dir="$output/adapter"
 # The recorded recipe finishes at step 69; a different step count is a replay failure.
 halo run merge-peft-adapters --adapter_dir "$output/adapter/checkpoint-69" \
-  --output_dir "$output/merged" --dtype bfloat16 --max_shard_size 2GB
+  --output_dir "$output/merged" --dtype bfloat16 --max_shard_size 2GB \
+  --base_revision=cdbee75f17c01a7cc42f958dc650907174af0554
 printf 'Merged checkpoint: %s/merged\n' "$output"
