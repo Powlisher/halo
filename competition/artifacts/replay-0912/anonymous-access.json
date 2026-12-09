@@ -1,0 +1,15 @@
+{
+  "method": "Unauthenticated HTTPS GET, no Authorization header",
+  "candidate": {
+    "url": "https://huggingface.co/api/models/Powlisher/qwen3-4b-fiche-prouvee/revision/1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d",
+    "status": 401
+  },
+  "base": {
+    "url": "https://huggingface.co/api/models/Qwen/Qwen3-4B-Instruct-2507/revision/cdbee75f17c01a7cc42f958dc650907174af0554",
+    "status": 200,
+    "sha": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "private": false,
+    "gated": false
+  },
+  "checked_date_utc": "2026-12-09"
+}

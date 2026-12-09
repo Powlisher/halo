@@ -1,0 +1,18 @@
+{
+  "source_commit": "8c6b968fb1727afe7d00ec3e953bbf2b29be4874",
+  "date_utc": "2026-12-09T08:17:22.736643+00:00",
+  "command": "bash examples/fiche_prouvee/eval.sh --model Powlisher/qwen3-4b-fiche-prouvee --revision 1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1",
+  "arm": "candidate",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "gpu_request": "H100!",
+  "gpu_names": [
+    "NVIDIA H100 80GB HBM3"
+  ],
+  "preflight": "Filesystem      Size  Used Avail Use% Mounted on\nnone            512G     0  512G   0% /\n-               382G     0  382G   0% /__modal/volumes/vo-eCMgr7pNJkBRJ18nQYjs90\n-               382G     0  382G   0% /__modal/volumes/vo-iq2iCWFRJxPlbfjVLpIgI5\n               total        used        free      shared  buff/cache   available\nMem:            64Gi       101Mi        63Gi          0B        25Mi        63Gi\nSwap:             0B          0B          0B\nname, memory.total [MiB], memory.free [MiB]\nNVIDIA H100 80GB HBM3, 81559 MiB, 81089 MiB\n",
+  "attempt": 1,
+  "cache": "existing fiche-prouvee-hf-cache; no secret attached; implicit token disabled",
+  "eval_script_sha256": "de7a280b18e01922409d033bdcfc84b35dec68bb6ad9a7473039384db9b7f5a4",
+  "command_seconds": 4.879850380000001,
+  "returncode": 1,
+  "function_seconds": 5.870140768
+}

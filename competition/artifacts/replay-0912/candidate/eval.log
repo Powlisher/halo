@@ -1,0 +1,35 @@
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/dist-packages/huggingface_hub/utils/_http.py", line 836, in hf_raise_for_status
+    response.raise_for_status()
+  File "/usr/local/lib/python3.12/dist-packages/httpx/_models.py", line 829, in raise_for_status
+    raise HTTPStatusError(message, request=request, response=self)
+httpx.HTTPStatusError: Client error '401 Unauthorized' for url 'https://huggingface.co/api/models/Powlisher/qwen3-4b-fiche-prouvee/revision/1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/workspace/examples/fiche_prouvee/evaluate.py", line 419, in <module>
+    main()
+  File "/workspace/examples/fiche_prouvee/evaluate.py", line 284, in main
+    model_provenance = _model_provenance(args.model, args.revision)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/examples/fiche_prouvee/evaluate.py", line 163, in _model_provenance
+    resolved = api.model_info(model, revision=revision).sha
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/huggingface_hub/utils/_validators.py", line 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/huggingface_hub/hf_api.py", line 3323, in model_info
+    hf_raise_for_status(r)
+  File "/usr/local/lib/python3.12/dist-packages/huggingface_hub/utils/_http.py", line 923, in hf_raise_for_status
+    raise _format(RepositoryNotFoundError, message, response, repo_type=repo_type, repo_id=repo_id) from e
+huggingface_hub.errors.RepositoryNotFoundError: 401 Client Error. (Request ID: Root=1-6b190e97-29e3cdd0285e5ff269ead336;d15e6f5a-dce1-4c77-b497-a6269e90157a)
+
+Repository Not Found for url: https://huggingface.co/api/models/Powlisher/qwen3-4b-fiche-prouvee/revision/1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d.
+Please make sure you specified the correct `repo_id` and `repo_type`.
+If you are trying to access a private or gated repo, make sure you are authenticated and your token has the required permissions.
+For more details, see https://huggingface.co/docs/huggingface_hub/authentication
+Invalid username or password.

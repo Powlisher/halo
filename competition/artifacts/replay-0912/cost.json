@@ -1,0 +1,41 @@
+{
+  "retrieved_at_utc": "2026-12-09T08:33:59.326041+00:00",
+  "source_command": "modal billing report --for today --json",
+  "currency": "USD",
+  "arms": {
+    "candidate": {
+      "app_id": "ap-6aGu0CJrxADmgvlT9rsb2x",
+      "cost_usd": "0.02018022"
+    },
+    "base": {
+      "app_id": "ap-h1aTwxR2LKyXpgbC9xDbom",
+      "cost_usd": "1.16840721"
+    }
+  },
+  "reported_sum_usd": "1.18858743",
+  "ceiling_usd": "5.00",
+  "conservative_estimate_usd": "1.30",
+  "status": "Post-stop metered usage snapshot before credits, not a finalized invoice. Both apps stopped; no containers remain.",
+  "usage_before_credits": [
+    {
+      "object_id": "ap-6aGu0CJrxADmgvlT9rsb2x",
+      "description": "fiche-prouvee-native-host",
+      "environment": "main",
+      "interval_start": "2026-12-09T00:00:00",
+      "cost": "0.02018022"
+    },
+    {
+      "object_id": "ap-h1aTwxR2LKyXpgbC9xDbom",
+      "description": "fiche-prouvee-native-host",
+      "environment": "main",
+      "interval_start": "2026-12-09T00:00:00",
+      "cost": "1.16840721"
+    }
+  ],
+  "rates": {
+    "gpu_hour_cost_h100": "4.29000",
+    "cpu_hour_cost": "0.04730",
+    "mem_gib_hour_cost": "0.00800",
+    "egress_gib_cost": "0.04000"
+  }
+}

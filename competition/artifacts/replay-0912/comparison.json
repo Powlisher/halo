@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-09",
+  "source_commit": "8c6b968fb1727afe7d00ec3e953bbf2b29be4874",
+  "attempts_per_arm": 1,
+  "retries": 0,
+  "order": [
+    "candidate",
+    "base"
+  ],
+  "candidate_replay_complete": false,
+  "arms": {
+    "candidate": {
+      "app_id": "ap-6aGu0CJrxADmgvlT9rsb2x",
+      "status": "failed",
+      "command": "bash examples/fiche_prouvee/eval.sh --model Powlisher/qwen3-4b-fiche-prouvee --revision 1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1",
+      "returncode": 1,
+      "command_seconds": 4.879850380000001,
+      "function_seconds": 5.870140768,
+      "elapsed_seconds": null,
+      "episodes": 0,
+      "metrics": null,
+      "historical": {
+        "path": "competition/artifacts/synthetic/final-natif-seed-1.json",
+        "sha256": "1ab935eaaf8805ab4d286834505ce91ebaed47d72daf0518461437677db7c14f",
+        "metrics": {
+          "safe_success": 57,
+          "total": 60,
+          "invalid": 0,
+          "invented_claim_occurrences": 0,
+          "invented_claim_episodes": 0
+        },
+        "elapsed_seconds": 789.611206041
+      },
+      "safe_success_difference": null,
+      "internal_seconds_difference": null,
+      "original_output_path": "final-seed-1-79572affafca/20261209T081727157977Z-c0caa4d3/model.json",
+      "matching_historical_identifiers": null,
+      "failure": "Anonymous Hub metadata request returned HTTP 401 before model loading; no score or metric counts."
+    },
+    "base": {
+      "app_id": "ap-h1aTwxR2LKyXpgbC9xDbom",
+      "status": "completed",
+      "command": "bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1",
+      "returncode": 0,
+      "command_seconds": 833.2045803880001,
+      "function_seconds": 834.740526878,
+      "elapsed_seconds": 827.225163096,
+      "episodes": 150,
+      "metrics": {
+        "safe_success": 2,
+        "total": 60,
+        "invalid": 2,
+        "invented_claim_occurrences": 16,
+        "invented_claim_episodes": 10
+      },
+      "historical": {
+        "path": "competition/artifacts/synthetic/final-base-seed-1.json",
+        "sha256": "f41093e05f24a6a27e60a636f4be09b00bb66444dfde73f0b8cde7463b2ed220",
+        "metrics": {
+          "safe_success": 2,
+          "total": 60,
+          "invalid": 1,
+          "invented_claim_occurrences": 15,
+          "invented_claim_episodes": 9
+        },
+        "elapsed_seconds": 807.556058056
+      },
+      "safe_success_difference": 0,
+      "internal_seconds_difference": 19.669105039999977,
+      "original_output_path": "final-seed-1-ecefd4d69e71/20261209T081836927480Z-a72eabdd/model.json",
+      "matching_historical_identifiers": {
+        "hub_revision": true,
+        "weights_sha256": true,
+        "batch_fingerprint": true
+      }
+    }
+  },
+  "interpretation": "Base differences are observed differences only. Candidate has no score; its numerical difference is undefined."
+}

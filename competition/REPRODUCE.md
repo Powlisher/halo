@@ -64,7 +64,10 @@ The merge command fails if that checkpoint is absent; investigate any difference
 
 ## Synthetic evaluation
 
-After the checkpoint is publicly readable, this command scores one model:
+The pinned checkpoint must be anonymously readable before the jury can run this
+command. On December 9, 2026, its Hub metadata endpoint returned HTTP 401 both
+from the local preflight and from the official image on H100. The command
+therefore failed before model loading; restoring public access is a prerequisite.
 
 ```bash
 bash examples/fiche_prouvee/eval.sh \
@@ -85,6 +88,43 @@ bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revisi
 bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 3
 ```
 
+### December 9 seed-1 GPU replay
+
+The exact manifest command was attempted once from a clean clone of
+`remise-0812@8c6b968fb1727afe7d00ec3e953bbf2b29be4874`, followed by the documented
+base-model seed-1 command. Both jobs used the official 1.3.0 image and one
+verified H100 80 GB, requested as `H100!`, with the existing model cache and
+implicit Hub authentication disabled. No secret was attached.
+
+| Measurement | Candidate replay | Base replay | Historical candidate / base, seed 1 |
+|---|---:|---:|---:|
+| Safe success /60 | unavailable | 2 | 57 / 2 |
+| Invalid | unavailable | 2 | 0 / 1 |
+| Invented-claim occurrences | unavailable | 16 | 0 / 15 |
+| Episodes with invented claims | unavailable | 10 | 0 / 9 |
+| Full command seconds | 4.879850 (failed) | 833.204580 | not recorded |
+| Internal evaluation seconds | unavailable | 827.225163 | 789.611206 / 807.556058 |
+
+The candidate command exited with status 1 at the Hub metadata request, before
+model loading, with HTTP 401 (`RepositoryNotFoundError`). It completed zero
+episodes and produced no score or metric counts. The base command exited with
+status 0 after all 150 episodes. Its weights SHA-256, Hub revision and batch
+fingerprint match the historical base. The observed base score difference is
++0/60; there is no candidate score difference to compute. These observations
+support no further performance conclusion. Each command was attempted once,
+with no retry. The candidate replay remains incomplete.
+
+Modal jobs: candidate `ap-6aGu0CJrxADmgvlT9rsb2x`; base `ap-h1aTwxR2LKyXpgbC9xDbom`.
+[Comparison and provenance](artifacts/replay-0912/comparison.json),
+[candidate error log](artifacts/replay-0912/candidate/eval.log),
+[base output](artifacts/replay-0912/base/model.json) and
+[cost record](artifacts/replay-0912/cost.json) preserve the outcomes.
+Verify the archived logs and outputs with:
+
+```bash
+(cd competition/artifacts/replay-0912 && sha256sum -c SHA256SUMS)
+```
+
 The secondary guided synthetic baseline was measured only at seed 1:
 
 ```bash
@@ -95,14 +135,23 @@ The six commands above were checked on CPU through the shell launcher, the actua
 argument parser and sealed-data reconstruction, stopping before model loading.
 Both `--model NAME` and `--model=NAME` work; revision and integer seed reach the
 parser unchanged. The launcher also handles an empty default-model argument
-array under Bash 3.2 with `set -u`. These checks do not verify GPU evaluation.
+array under Bash 3.2 with `set -u`. The GPU outcomes appear in
+[December 9 seed-1 GPU replay](#december-9-seed-1-gpu-replay).
+
+Each full command evaluates 60 main cases and 30 counterfactual triples,
+150 episodes in total. The score, invalid count and invented-claim counts refer
+to the 60 main cases. Completion requires exit status 0 and `model.json` with
+`partial: false`; `progress.json` can still describe the last partial update.
+If you transfer a clean clone into Modal without its `.git` directory, set
+`HALO_SUBMISSION_REVISION` to that clone's full commit SHA. A normal Git checkout
+provides the revision automatically.
 
 Outputs go to distinct run subdirectories of `/tmp/fiche-prouvee-eval`;
 no upload occurs. For a matched pair in one invocation, use the candidate
 command with `--compare-base --base-revision cdbee75f17c01a7cc42f958dc650907174af0554`.
 The historical logs are separate jobs; this paired invocation remains unverified.
 These synthetic commands reproduce `result.baseline`, `result.value` and the
-three inference-seed points. Their mean is 2/60 for the base and 57.67/60 for the
+three inference-seed points. Their historical mean is 2/60 for the base and 57.67/60 for the
 candidate (57, 58, 58). `repeats: 3` counts decodings of the same sealed cases,
 not independent training runs or repetitions of the real-page TEST. The
 negative real-page result remains `result.points[0]`.
@@ -333,7 +382,8 @@ the optional same-job `--compare-base` invocation remains unverified.
 The recorded FAQ assigns two hours to evaluation, excluding training.
 
 The public branch target is `Powlisher/halo:remise-0812`; publication is pending.
-Anonymous model/data access, public cards and GitHub App repository coverage
+Anonymous access to the pinned candidate revision failed with HTTP 401 on
+December 9, 2026. Dataset access, public cards and GitHub App repository coverage
 remain unverified. Publication links are added at submission time; the writeup,
 X post and agent trajectories are pending. Empty manifest fields record these
 absences, and `final_review` remains false.

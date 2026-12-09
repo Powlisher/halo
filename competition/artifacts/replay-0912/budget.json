@@ -1,0 +1,12 @@
+{
+  "ceiling_usd": 5,
+  "hourly_usd": 4.991199999999999,
+  "max_apps": 2,
+  "watchdog_seconds_each": 1600,
+  "compute_upper_estimate_usd": 4.436622222222221,
+  "reserve_usd": 0.5633777777777791,
+  "command_timeout_seconds": 1400,
+  "function_timeout_seconds": 1500,
+  "startup_timeout_seconds": 60,
+  "retries": 0
+}

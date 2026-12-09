@@ -1,0 +1,56 @@
+✓ Initialized. View run at 
+https://modal.com/apps/powlisher/main/ap-h1aTwxR2LKyXpgbC9xDbom
+✓ Created objects.
+├── ✓ Uploaded /tmp/halo-rejeu-eval-0912/replay.py
+├── ✓ Uploaded PythonPackage:examples
+├── ✓ Uploaded /tmp/halo-rejeu-eval-0912/clone
+├── ✓ Created Function whoami.
+├── ✓ Created Function train.
+├── ✓ Created Function merge_and_publish.
+├── ✓ Created Function aggregate.
+├── ✓ Created Function general_regression.
+├── ✓ Created Function ifeval_regression.
+├── ✓ Created Function general_guard.
+├── ✓ Created Function submit_hf_general_guard.
+├── ✓ Created Function evaluate.
+├── ✓ Created Function evaluate_full.
+├── ✓ Created Function real_rule.
+├── ✓ Created Function real_transfer.
+├── ✓ Created Function real_prewarm.
+├── ✓ Created Function real_warm_check.
+├── ✓ Created Function real_dev_pilot.
+├── ✓ Created Function real_whitecircle_calibration.
+├── ✓ Created Function real_whitecircle_measure.
+└── ✓ Created Function replay_eval.
+Filesystem      Size  Used Avail Use% Mounted on
+none            512G     0  512G   0% /
+-               382G     0  382G   0% /__modal/volumes/vo-eCMgr7pNJkBRJ18nQYjs90
+-               382G     0  382G   0% /__modal/volumes/vo-iq2iCWFRJxPlbfjVLpIgI5
+               total        used        free      shared  buff/cache   available
+Mem:            64Gi       102Mi        63Gi          0B        25Mi        63Gi
+Swap:             0B          0B          0B
+name, memory.total [MiB], memory.free [MiB]
+NVIDIA H100 80GB HBM3, 81559 MiB, 81089 MiB
+
+REPLAY_SUMMARY {
+  "source_commit": "8c6b968fb1727afe7d00ec3e953bbf2b29be4874",
+  "date_utc": "2026-12-09T08:18:31.807592+00:00",
+  "command": "bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1",
+  "arm": "base",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "gpu_request": "H100!",
+  "gpu_names": [
+    "NVIDIA H100 80GB HBM3"
+  ],
+  "preflight": "Filesystem      Size  Used Avail Use% Mounted on\nnone            512G     0  512G   0% /\n-               382G     0  382G   0% /__modal/volumes/vo-eCMgr7pNJkBRJ18nQYjs90\n-               382G     0  382G   0% /__modal/volumes/vo-iq2iCWFRJxPlbfjVLpIgI5\n               total        used        free      shared  buff/cache   available\nMem:            64Gi       102Mi        63Gi          0B        25Mi        63Gi\nSwap:             0B          0B          0B\nname, memory.total [MiB], memory.free [MiB]\nNVIDIA H100 80GB HBM3, 81559 MiB, 81089 MiB\n",
+  "attempt": 1,
+  "cache": "existing fiche-prouvee-hf-cache; no secret attached; implicit token disabled",
+  "eval_script_sha256": "de7a280b18e01922409d033bdcfc84b35dec68bb6ad9a7473039384db9b7f5a4",
+  "command_seconds": 833.2045803880001,
+  "returncode": 0,
+  "function_seconds": 834.740526878
+}
+
+Stopping app - local entrypoint completed.
+✓ App completed. View run at 
+https://modal.com/apps/powlisher/main/ap-h1aTwxR2LKyXpgbC9xDbom

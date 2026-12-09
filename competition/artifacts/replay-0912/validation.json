@@ -1,0 +1,31 @@
+{
+  "yaml": "parsed; official template keys and types match; extra values are strings",
+  "historical_result_unchanged": true,
+  "finetune_commands_and_revisions_unchanged": true,
+  "training_command_unchanged": true,
+  "check_links": [
+    {
+      "scope": "touched",
+      "returncode": 0,
+      "output": "OK: every relative link, anchor and code reference resolves\n"
+    },
+    {
+      "scope": "global",
+      "returncode": 1,
+      "output": "UNRESOLVED  human-docs/fiche-prouvee-protocol.md:307  examples/fiche_prouvee/real_data/test-bundle.json  (no such file or directory)\nFAIL: 1 broken link(s), anchor(s), heading id(s), HTML tag(s) or code reference(s)\n"
+    }
+  ],
+  "existing_sha256sums_verified": [
+    "competition/artifacts/g1/SHA256SUMS",
+    "competition/artifacts/gpu-replay/SHA256SUMS",
+    "competition/artifacts/real-test/SHA256SUMS",
+    "competition/artifacts/secondary/SHA256SUMS",
+    "competition/artifacts/synthetic/SHA256SUMS"
+  ],
+  "protected_source_sha256": {
+    "examples/fiche_prouvee/eval.sh": "de7a280b18e01922409d033bdcfc84b35dec68bb6ad9a7473039384db9b7f5a4",
+    "examples/fiche_prouvee/evaluate.py": "018bcfdb66d2c42fc0a791509c57b5c95d504f7c782748eed3894761c030eb61",
+    "examples/fiche_prouvee/modal_host.py": "d9947ff59f1ca208998ece921fc6e614234641d60455ff338e402e41081ec2e7"
+  },
+  "tests": "No runtime source changed; validation limited to YAML, links, evidence and checksums as requested."
+}

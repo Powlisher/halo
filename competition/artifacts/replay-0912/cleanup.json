@@ -1,0 +1,23 @@
+{
+  "checked_at_utc": "2026-12-09T08:33:59.415832+00:00",
+  "apps": [
+    {
+      "app_id": "ap-h1aTwxR2LKyXpgbC9xDbom",
+      "description": "fiche-prouvee-native-host",
+      "state": "stopped",
+      "tasks": "0",
+      "created_at": "2026-12-09 16:17:49+08:00",
+      "stopped_at": "2026-12-09 16:32:30+08:00"
+    },
+    {
+      "app_id": "ap-6aGu0CJrxADmgvlT9rsb2x",
+      "description": "fiche-prouvee-native-host",
+      "state": "stopped",
+      "tasks": "0",
+      "created_at": "2026-12-09 16:16:10+08:00",
+      "stopped_at": "2026-12-09 16:17:39+08:00"
+    }
+  ],
+  "containers": [],
+  "browsers_opened": 0
+}

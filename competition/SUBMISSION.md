@@ -17,7 +17,7 @@ The candidate and real-test protocol are frozen.
 
 ## Result and limits
 
-On the same 60 synthetic cases, the base scores 2/60, the guided base scores 1/60
+Historically, on the same 60 synthetic cases, the base scores 2/60, the guided base scores 1/60
 at inference seed 1 only, and the trained model scores 57, 58 and 58/60 at seeds
 1, 2 and 3. Its mean is 57.67/60. These are repeated decodings,
 not independent training runs. On this set, the base often made no tool call (34, 35, 36 of 60); only 1, 1, 0 outputs were graded invalid.
@@ -35,6 +35,11 @@ benchmark replayed by `eval_command` over three inference seeds; the real
 negative result is first in `points`. The principal interval uses 10,000
 paired-shop bootstrap resamples, seed 2598987782. [REPRODUCE.md](REPRODUCE.md) links the included real-test records,
 timestamp receipt, G1 reports and MMLU report, with SHA-256 verification commands.
+
+The December 9, 2026 seed-1 replay produced no candidate score because anonymous
+Hub access returned HTTP 401 before loading. Base scored 2/60; historical
+seed-1 scores are candidate 57/60 and base 2/60. Each command was attempted once,
+without retry. [REPRODUCE.md](REPRODUCE.md) records timings and evidence.
 
 ## How to reproduce
 
@@ -60,6 +65,7 @@ training, merge and evaluations; job IDs are in the manifest and provenance.
 
 ## Acknowledgment
 
-Rules read and accepted by @Powlisher, 2026-12-03. Public model/data access,
-writeup, X post, scanned agent trajectories and App coverage of both repositories
-remain to be completed or verified before final review.
+Rules read and accepted by @Powlisher, 2026-12-03. Anonymous access to the pinned
+candidate returned HTTP 401 on December 9. Dataset access, writeup, X post,
+scanned agent trajectories and App coverage of both repositories remain to be
+completed or verified before final review.
