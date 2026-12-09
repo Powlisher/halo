@@ -1,0 +1,14 @@
+{
+  "ceiling_usd": 3,
+  "max_apps": 1,
+  "hourly_usd": 4.991199999999999,
+  "watchdog_seconds": 1600,
+  "compute_upper_estimate_usd": 2.2183111111111105,
+  "reserve_usd": 0.7816888888888895,
+  "command_timeout_seconds": 1400,
+  "function_timeout_seconds": 1500,
+  "startup_timeout_seconds": 60,
+  "retries": 0,
+  "max_containers": 1,
+  "gpu": "H100!"
+}

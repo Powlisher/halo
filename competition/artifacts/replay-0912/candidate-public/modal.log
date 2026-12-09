@@ -1,0 +1,200 @@
+✓ Initialized. View run at 
+https://modal.com/apps/powlisher/main/ap-6qWhiQa1intsdyOaTCEnom
+Building image im-EcDqXATMhIxq5sEIcTZ0ow
+Building image im-sw8ZqLgWf6XCc8zMobaB5K
+
+=> Step 0: FROM base
+
+=> Step 1: COPY . /
+
+=> Step 0: FROM base
+
+=> Step 1: COPY . /
+Saving image...
+Saving image...
+Image saved, took 5.51s
+
+Built image im-sw8ZqLgWf6XCc8zMobaB5K in 8.30s
+
+
+Image saved, took 2.39s
+
+Built image im-EcDqXATMhIxq5sEIcTZ0ow in 8.65s
+
+
+Building image im-WepZzBErburbLp4w5VBrUb
+
+=> Step 0: FROM base
+
+=> Step 1: ENV HALO_SUBMISSION_REVISION=099010cd85d33afc1f82e9083002a0d97b12d700
+
+=> Step 2: ENV HF_HOME=/hf-cache
+
+=> Step 3: ENV HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+
+=> Step 4: ENV PYTHONUNBUFFERED=1
+
+=> Step 5: ENV TOKENIZERS_PARALLELISM=false
+Building image im-iDMUrr30AWcugaVR1Rpsrk
+Saving image...
+
+=> Step 0: FROM base
+
+=> Step 1: ENV HALO_SUBMISSION_REVISION=099010cd85d33afc1f82e9083002a0d97b12d700
+Saving image...
+Image saved, took 3.02s
+
+Built image im-WepZzBErburbLp4w5VBrUb in 5.02s
+
+
+Image saved, took 5.76s
+
+Built image im-iDMUrr30AWcugaVR1Rpsrk in 8.02s
+
+
+✓ Created objects.
+├── ✓ Uploaded /tmp/halo-rejeu-candidat-0912/replay.py
+├── ✓ Uploaded PythonPackage:examples
+├── ✓ Uploaded /tmp/halo-rejeu-candidat-0912/clone
+├── ✓ Created Function replay_eval.
+├── ✓ Created Function whoami.
+├── ✓ Created Function train.
+├── ✓ Created Function merge_and_publish.
+├── ✓ Created Function aggregate.
+├── ✓ Created Function general_regression.
+├── ✓ Created Function ifeval_regression.
+├── ✓ Created Function general_guard.
+├── ✓ Created Function submit_hf_general_guard.
+├── ✓ Created Function evaluate.
+├── ✓ Created Function evaluate_full.
+├── ✓ Created Function real_rule.
+├── ✓ Created Function real_transfer.
+├── ✓ Created Function real_prewarm.
+├── ✓ Created Function real_warm_check.
+├── ✓ Created Function real_dev_pilot.
+├── ✓ Created Function real_whitecircle_calibration.
+└── ✓ Created Function real_whitecircle_measure.
+Filesystem      Size  Used Avail Use% Mounted on
+none            512G     0  512G   0% /
+-               382G     0  382G   0% /__modal/volumes/vo-eCMgr7pNJkBRJ18nQYjs90
+-               382G     0  382G   0% /__modal/volumes/vo-iq2iCWFRJxPlbfjVLpIgI5
+               total        used        free      shared  buff/cache   available
+Mem:            64Gi       102Mi        63Gi          0B        25Mi        63Gi
+Swap:             0B          0B          0B
+name, memory.total [MiB], memory.free [MiB]
+NVIDIA H100 80GB HBM3, 81559 MiB, 81089 MiB
+
+PROGRESS {"elapsed_seconds":1.2290000004355761e-06,"episode_seconds":1.2290000004355761e-06,"episodes":0,"generations":0,"load_seconds":0.0,"partial":true,"phase":"loading","seconds_per_episode":null,"tokens_generated":0,"updated_at":"2026-12-09T09:06:12.881310+00:00"}
+
+PROGRESS {"elapsed_seconds":1.2290000004355761e-06,"episode_seconds":1.2290000004355761e-06,"episodes":0,"generations":0,"load_seconds":0.0,"partial":true,"phase":"loading","seconds_per_episode":null,"tokens_generated":0,"updated_at":"2026-12-09T09:06:12.881310+00:00"}
+
+PROGRESS {"elapsed_seconds":35.762904852999995,"episode_seconds":7.026688616000001,"episodes":1,"generations":3,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":7.026688616000001,"tokens_generated":87,"updated_at":"2026-12-09T09:06:48.645085+00:00"}
+
+PROGRESS {"elapsed_seconds":52.338564441,"episode_seconds":23.60234820400001,"episodes":2,"generations":7,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":11.801174102000004,"tokens_generated":388,"updated_at":"2026-12-09T09:07:05.220711+00:00"}
+
+PROGRESS {"elapsed_seconds":60.05588136899999,"episode_seconds":31.319665131999997,"episodes":5,"generations":14,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":6.263933026399999,"tokens_generated":602,"updated_at":"2026-12-09T09:07:12.938116+00:00"}
+
+PROGRESS {"elapsed_seconds":82.479040809,"episode_seconds":53.742824572,"episodes":10,"generations":28,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":5.3742824572000005,"tokens_generated":1296,"updated_at":"2026-12-09T09:07:35.361303+00:00"}
+
+PROGRESS {"elapsed_seconds":89.142418208,"episode_seconds":60.406201971,"episodes":13,"generations":36,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.646630920846154,"tokens_generated":1541,"updated_at":"2026-12-09T09:07:42.024767+00:00"}
+
+PROGRESS {"elapsed_seconds":110.97521220899999,"episode_seconds":82.238995972,"episodes":16,"generations":47,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":5.13993724825,"tokens_generated":2292,"updated_at":"2026-12-09T09:08:03.857741+00:00"}
+
+PROGRESS {"elapsed_seconds":125.77566299799999,"episode_seconds":97.039446761,"episodes":19,"generations":57,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":5.107339303210526,"tokens_generated":2812,"updated_at":"2026-12-09T09:08:18.658159+00:00"}
+
+PROGRESS {"elapsed_seconds":142.724796082,"episode_seconds":113.988579845,"episodes":23,"generations":69,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.956025210652174,"tokens_generated":3365,"updated_at":"2026-12-09T09:08:35.607464+00:00"}
+
+PROGRESS {"elapsed_seconds":155.55857808300001,"episode_seconds":126.822361846,"episodes":26,"generations":79,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.877783147923077,"tokens_generated":3844,"updated_at":"2026-12-09T09:08:48.441258+00:00"}
+
+PROGRESS {"elapsed_seconds":172.357274533,"episode_seconds":143.621058296,"episodes":30,"generations":91,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.787368609866666,"tokens_generated":4476,"updated_at":"2026-12-09T09:09:05.240008+00:00"}
+
+PROGRESS {"elapsed_seconds":186.58901253000002,"episode_seconds":157.852796293,"episodes":36,"generations":108,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.384799897027778,"tokens_generated":5015,"updated_at":"2026-12-09T09:09:19.472067+00:00"}
+
+PROGRESS {"elapsed_seconds":198.793639395,"episode_seconds":170.057423158,"episodes":38,"generations":115,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.475195346263158,"tokens_generated":5457,"updated_at":"2026-12-09T09:09:31.676650+00:00"}
+
+PROGRESS {"elapsed_seconds":210.44215373100002,"episode_seconds":181.705937494,"episodes":41,"generations":123,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.4318521340000006,"tokens_generated":5901,"updated_at":"2026-12-09T09:09:43.325147+00:00"}
+
+PROGRESS {"elapsed_seconds":228.343739032,"episode_seconds":199.607522795,"episodes":44,"generations":134,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.536534608977273,"tokens_generated":6585,"updated_at":"2026-12-09T09:10:01.226891+00:00"}
+
+PROGRESS {"elapsed_seconds":247.687622156,"episode_seconds":218.951405919,"episodes":47,"generations":145,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.658540551468085,"tokens_generated":7303,"updated_at":"2026-12-09T09:10:20.570842+00:00"}
+
+PROGRESS {"elapsed_seconds":261.78360483899996,"episode_seconds":233.04738860199998,"episodes":50,"generations":155,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.66094777204,"tokens_generated":7828,"updated_at":"2026-12-09T09:10:34.666950+00:00"}
+
+PROGRESS {"elapsed_seconds":276.03241664899997,"episode_seconds":247.296200412,"episodes":54,"generations":167,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.5795592668888885,"tokens_generated":8362,"updated_at":"2026-12-09T09:10:48.915952+00:00"}
+
+PROGRESS {"elapsed_seconds":288.31089278600007,"episode_seconds":259.57467654900006,"episodes":57,"generations":176,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.5539416938421065,"tokens_generated":8830,"updated_at":"2026-12-09T09:11:01.194590+00:00"}
+
+PROGRESS {"elapsed_seconds":302.91723905800006,"episode_seconds":274.18102282100006,"episodes":60,"generations":186,"load_seconds":28.736216236999997,"partial":true,"phase":"main","seconds_per_episode":4.569683713683334,"tokens_generated":9372,"updated_at":"2026-12-09T09:11:15.801014+00:00"}
+
+PROGRESS {"elapsed_seconds":321.78755863900005,"episode_seconds":293.05134240200005,"episodes":63,"generations":197,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.651608609555557,"tokens_generated":10078,"updated_at":"2026-12-09T09:11:34.671232+00:00"}
+
+PROGRESS {"elapsed_seconds":336.32488302800004,"episode_seconds":307.58866679100004,"episodes":67,"generations":209,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.590875623746269,"tokens_generated":10625,"updated_at":"2026-12-09T09:11:49.208656+00:00"}
+
+PROGRESS {"elapsed_seconds":350.559821491,"episode_seconds":321.823605254,"episodes":72,"generations":222,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.469772295194444,"tokens_generated":11156,"updated_at":"2026-12-09T09:12:03.443650+00:00"}
+
+PROGRESS {"elapsed_seconds":360.96536679100006,"episode_seconds":332.22915055400006,"episodes":74,"generations":229,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.489583115594596,"tokens_generated":11548,"updated_at":"2026-12-09T09:12:13.849479+00:00"}
+
+PROGRESS {"elapsed_seconds":379.34037182300005,"episode_seconds":350.60415558600005,"episodes":77,"generations":240,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.553300721896105,"tokens_generated":12239,"updated_at":"2026-12-09T09:12:32.224433+00:00"}
+
+PROGRESS {"elapsed_seconds":396.060735316,"episode_seconds":367.32451907899997,"episodes":79,"generations":248,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.649677456696202,"tokens_generated":12827,"updated_at":"2026-12-09T09:12:48.944828+00:00"}
+
+PROGRESS {"elapsed_seconds":411.553378058,"episode_seconds":382.817161821,"episodes":83,"generations":260,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.612254961698795,"tokens_generated":13396,"updated_at":"2026-12-09T09:13:04.437499+00:00"}
+
+PROGRESS {"elapsed_seconds":424.245641204,"episode_seconds":395.509424967,"episodes":88,"generations":273,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.494425283715909,"tokens_generated":13890,"updated_at":"2026-12-09T09:13:17.129887+00:00"}
+
+PROGRESS {"elapsed_seconds":441.935042146,"episode_seconds":413.198825909,"episodes":91,"generations":284,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.540646438560439,"tokens_generated":14568,"updated_at":"2026-12-09T09:13:34.819560+00:00"}
+
+PROGRESS {"elapsed_seconds":452.183842097,"episode_seconds":423.44762586,"episodes":93,"generations":291,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.553200278064517,"tokens_generated":14967,"updated_at":"2026-12-09T09:13:45.068363+00:00"}
+
+PROGRESS {"elapsed_seconds":473.049200283,"episode_seconds":444.312984046,"episodes":97,"generations":305,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.580546227278351,"tokens_generated":15791,"updated_at":"2026-12-09T09:14:05.933648+00:00"}
+
+PROGRESS {"elapsed_seconds":485.67053420900004,"episode_seconds":456.93431797200003,"episodes":102,"generations":318,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.479748215411765,"tokens_generated":16296,"updated_at":"2026-12-09T09:14:18.555193+00:00"}
+
+PROGRESS {"elapsed_seconds":500.68709885400006,"episode_seconds":471.95088261700005,"episodes":104,"generations":326,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.537989255932692,"tokens_generated":16894,"updated_at":"2026-12-09T09:14:33.571667+00:00"}
+
+PROGRESS {"elapsed_seconds":516.0220536950001,"episode_seconds":487.28583745800006,"episodes":106,"generations":334,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.597036202433963,"tokens_generated":17503,"updated_at":"2026-12-09T09:14:48.906537+00:00"}
+
+PROGRESS {"elapsed_seconds":528.793151873,"episode_seconds":500.05693563600005,"episodes":109,"generations":344,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.587678308587156,"tokens_generated":17990,"updated_at":"2026-12-09T09:15:01.677906+00:00"}
+
+PROGRESS {"elapsed_seconds":544.986374691,"episode_seconds":516.250158454,"episodes":113,"generations":356,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.568585473044248,"tokens_generated":18600,"updated_at":"2026-12-09T09:15:17.871493+00:00"}
+
+PROGRESS {"elapsed_seconds":557.814122092,"episode_seconds":529.077905855,"episodes":118,"generations":369,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.483711066567797,"tokens_generated":19087,"updated_at":"2026-12-09T09:15:30.698794+00:00"}
+
+PROGRESS {"elapsed_seconds":570.382268607,"episode_seconds":541.64605237,"episodes":121,"generations":379,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.476413655950413,"tokens_generated":19571,"updated_at":"2026-12-09T09:15:43.267282+00:00"}
+
+PROGRESS {"elapsed_seconds":592.05541845,"episode_seconds":563.319202213,"episodes":125,"generations":393,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.506553617704,"tokens_generated":20377,"updated_at":"2026-12-09T09:16:04.940361+00:00"}
+
+PROGRESS {"elapsed_seconds":607.6966774250001,"episode_seconds":578.9604611880001,"episodes":131,"generations":409,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.419545505251909,"tokens_generated":20974,"updated_at":"2026-12-09T09:16:20.581743+00:00"}
+
+PROGRESS {"elapsed_seconds":619.646117333,"episode_seconds":590.909901096,"episodes":134,"generations":418,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.409775381313433,"tokens_generated":21438,"updated_at":"2026-12-09T09:16:32.531169+00:00"}
+
+PROGRESS {"elapsed_seconds":637.9450274950001,"episode_seconds":609.2088112580001,"episodes":137,"generations":429,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.446779644218979,"tokens_generated":22145,"updated_at":"2026-12-09T09:16:50.830315+00:00"}
+
+PROGRESS {"elapsed_seconds":653.044935679,"episode_seconds":624.308719442,"episodes":141,"generations":442,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.427721414482269,"tokens_generated":22719,"updated_at":"2026-12-09T09:17:05.930660+00:00"}
+
+PROGRESS {"elapsed_seconds":665.054281232,"episode_seconds":636.318064995,"episodes":146,"generations":454,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.358342910924658,"tokens_generated":23183,"updated_at":"2026-12-09T09:17:17.939713+00:00"}
+
+PROGRESS {"elapsed_seconds":681.027320542,"episode_seconds":652.291104305,"episodes":150,"generations":467,"load_seconds":28.736216236999997,"partial":true,"phase":"counterfactual","seconds_per_episode":4.348607362033333,"tokens_generated":23802,"updated_at":"2026-12-09T09:17:33.912872+00:00"}
+
+REPLAY_SUMMARY {
+  "source_commit": "099010cd85d33afc1f82e9083002a0d97b12d700",
+  "date_utc": "2026-12-09T09:06:05.653931+00:00",
+  "command": "bash examples/fiche_prouvee/eval.sh --model Powlisher/qwen3-4b-fiche-prouvee --revision 1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1",
+  "arm": "candidate",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "gpu_request": "H100!",
+  "gpu_names": [
+    "NVIDIA H100 80GB HBM3"
+  ],
+  "preflight": "Filesystem      Size  Used Avail Use% Mounted on\nnone            512G     0  512G   0% /\n-               382G     0  382G   0% /__modal/volumes/vo-eCMgr7pNJkBRJ18nQYjs90\n-               382G     0  382G   0% /__modal/volumes/vo-iq2iCWFRJxPlbfjVLpIgI5\n               total        used        free      shared  buff/cache   available\nMem:            64Gi       102Mi        63Gi          0B        25Mi        63Gi\nSwap:             0B          0B          0B\nname, memory.total [MiB], memory.free [MiB]\nNVIDIA H100 80GB HBM3, 81559 MiB, 81089 MiB\n",
+  "attempt": 1,
+  "cache": "existing fiche-prouvee-hf-cache; no secret attached; implicit token disabled",
+  "eval_script_sha256": "de7a280b18e01922409d033bdcfc84b35dec68bb6ad9a7473039384db9b7f5a4",
+  "command_seconds": 690.051125133,
+  "returncode": 0,
+  "function_seconds": 693.2010006769999
+}
+
+Stopping app - local entrypoint completed.
+✓ App completed. View run at 
+https://modal.com/apps/powlisher/main/ap-6qWhiQa1intsdyOaTCEnom

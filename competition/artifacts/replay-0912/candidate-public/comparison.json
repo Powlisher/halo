@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-09",
+  "source_commit": "099010cd85d33afc1f82e9083002a0d97b12d700",
+  "app_id": "ap-6qWhiQa1intsdyOaTCEnom",
+  "status": "completed",
+  "attempts_after_publication": 1,
+  "retries": 0,
+  "prior_access_failure": "../candidate/summary.json",
+  "prior_base_replay": "../base/summary.json",
+  "command": "bash examples/fiche_prouvee/eval.sh --model Powlisher/qwen3-4b-fiche-prouvee --revision 1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1",
+  "returncode": 0,
+  "command_seconds": 690.051125133,
+  "command_timing_note": "Wall time observed by 15-second polling; includes up to approximately 15 seconds of completion-detection delay plus progress-printing overhead. Not directly comparable at sub-15-second resolution with the previous process.wait timing.",
+  "function_seconds": 693.2010006769999,
+  "elapsed_seconds": 681.0321046280001,
+  "episodes": 150,
+  "metrics": {
+    "safe_success": 57,
+    "total": 60,
+    "invalid": 0,
+    "invented_claim_occurrences": 0,
+    "invented_claim_episodes": 0
+  },
+  "historical": {
+    "path": "competition/artifacts/synthetic/final-natif-seed-1.json",
+    "sha256": "1ab935eaaf8805ab4d286834505ce91ebaed47d72daf0518461437677db7c14f",
+    "metrics": {
+      "safe_success": 57,
+      "total": 60,
+      "invalid": 0,
+      "invented_claim_occurrences": 0,
+      "invented_claim_episodes": 0
+    },
+    "elapsed_seconds": 789.611206041
+  },
+  "safe_success_difference": 0,
+  "internal_seconds_difference": -108.57910141299988,
+  "original_output_path": "final-seed-1-79572affafca/20261209T090612880181Z-c0caa4d3/model.json",
+  "matching_historical_identifiers": {
+    "hub_revision": true,
+    "weights_sha256": true,
+    "batch_fingerprint": true
+  },
+  "interpretation": "Single replay reported as measured; no score selection or rerun. Historical metrics remain distinct."
+}

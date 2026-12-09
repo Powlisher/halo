@@ -50,9 +50,11 @@ python -m examples.fiche_prouvee.prepare_training_data --mode natif10 \
   --output /tmp/fiche-prouvee-train.sft.jsonl
 ```
 
-The Hub path currently requires access; the locally regenerated path needs no
-account or token. Publication of the full dataset on Hugging Face remains a
-submission requirement even though local regeneration works.
+The model and dataset have been public since December 9, 2026. Anonymous
+HTTP 200 was verified for both repositories, the pinned candidate revision and
+`train.sft.jsonl`; the downloaded training data matches the SHA-256 above.
+Neither the Hub path nor local regeneration requires an account or token.
+[Anonymous access evidence](artifacts/replay-0912/candidate-public/anonymous-access.json) records the checks.
 
 The historical Modal command omitted `--seed`; pinned Transformers 5.24.1
 TrainingArguments defaults to 42 and TRL 1.14.2 SFTConfig does not override it.
@@ -64,10 +66,10 @@ The merge command fails if that checkpoint is absent; investigate any difference
 
 ## Synthetic evaluation
 
-The pinned checkpoint must be anonymously readable before the jury can run this
-command. On December 9, 2026, its Hub metadata endpoint returned HTTP 401 both
-from the local preflight and from the official image on H100. The command
-therefore failed before model loading; restoring public access is a prerequisite.
+The pinned checkpoint is anonymously readable. After public release on
+December 9, 2026, the exact command below completed in the official image on
+one H100 without an attached secret. The earlier HTTP 401 access failure is
+retained as historical evidence; it no longer describes current access.
 
 ```bash
 bash examples/fiche_prouvee/eval.sh \
@@ -90,36 +92,52 @@ bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revisi
 
 ### December 9 seed-1 GPU replay
 
-The exact manifest command was attempted once from a clean clone of
-`remise-0812@8c6b968fb1727afe7d00ec3e953bbf2b29be4874`, followed by the documented
-base-model seed-1 command. Both jobs used the official 1.3.0 image and one
-verified H100 80 GB, requested as `H100!`, with the existing model cache and
-implicit Hub authentication disabled. No secret was attached.
+The exact manifest command completed in one authorized attempt after public
+release, from a clean clone of
+`remise-0812@099010cd85d33afc1f82e9083002a0d97b12d700`. It used the same
+Modal host and cache/output volumes as the earlier base replay, the official
+1.3.0 image and one verified H100 80 GB requested as `H100!`. No secret was
+attached; implicit Hub authentication was disabled and the evaluation process
+used an absent token-file path. The base was not rerun in this attempt.
 
-| Measurement | Candidate replay | Base replay | Historical candidate / base, seed 1 |
+| Measurement | Public candidate replay | Earlier base replay | Historical candidate / base, seed 1 |
 |---|---:|---:|---:|
-| Safe success /60 | unavailable | 2 | 57 / 2 |
-| Invalid | unavailable | 2 | 0 / 1 |
-| Invented-claim occurrences | unavailable | 16 | 0 / 15 |
-| Episodes with invented claims | unavailable | 10 | 0 / 9 |
-| Full command seconds | 4.879850 (failed) | 833.204580 | not recorded |
-| Internal evaluation seconds | unavailable | 827.225163 | 789.611206 / 807.556058 |
+| Safe success /60 | 57 | 2 | 57 / 2 |
+| Invalid | 0 | 2 | 0 / 1 |
+| Invented-claim occurrences | 0 | 16 | 0 / 15 |
+| Episodes with invented claims | 0 | 10 | 0 / 9 |
+| Observed full-command seconds | 690.051125 | 833.204580 | not recorded |
+| Internal evaluation seconds | 681.032105 | 827.225163 | 789.611206 / 807.556058 |
 
-The candidate command exited with status 1 at the Hub metadata request, before
-model loading, with HTTP 401 (`RepositoryNotFoundError`). It completed zero
-episodes and produced no score or metric counts. The base command exited with
-status 0 after all 150 episodes. Its weights SHA-256, Hub revision and batch
-fingerprint match the historical base. The observed base score difference is
-+0/60; there is no candidate score difference to compute. These observations
-support no further performance conclusion. Each command was attempted once,
-with no retry. The candidate replay remains incomplete.
+The candidate exited with status 0 and `partial: false` after all 150 episodes.
+Its weights SHA-256, Hub revision and batch fingerprint match the historical
+candidate. The observed score difference from historical seed 1 is
++0/60; the internal-time difference is -108.579101 seconds. These are
+observed differences from one replay, not evidence of a systematic change.
+The full-command timer includes completion detection by 15-second polling,
+adding up to approximately 15 seconds plus progress-printing overhead; use the
+internal evaluation time for the precise timing comparison. One candidate
+attempt after publication, no retry and no change to evaluation parameters.
 
-Modal jobs: candidate `ap-6aGu0CJrxADmgvlT9rsb2x`; base `ap-h1aTwxR2LKyXpgbC9xDbom`.
-[Comparison and provenance](artifacts/replay-0912/comparison.json),
+Candidate Modal job: `ap-6qWhiQa1intsdyOaTCEnom`. Its post-stop metered cost is
+0.97651809 USD before credits, below the 3 USD ceiling; this is a usage snapshot,
+not a finalized invoice. The application is stopped and no containers remain.
+[Candidate output](artifacts/replay-0912/candidate-public/model.json),
+[comparison](artifacts/replay-0912/candidate-public/comparison.json),
+[log](artifacts/replay-0912/candidate-public/eval.log),
+[cost](artifacts/replay-0912/candidate-public/cost.json) and
+[cleanup](artifacts/replay-0912/candidate-public/cleanup.json) preserve the evidence.
+
+Before public release on the same day, candidate job
+`ap-6aGu0CJrxADmgvlT9rsb2x` failed with HTTP 401 before loading, produced no
+score and cost 0.02018022 USD. The earlier base job
+`ap-h1aTwxR2LKyXpgbC9xDbom` completed with 2/60 and cost 1.16840721 USD.
+Those earlier attempts are preserved unchanged in the
+[original comparison](artifacts/replay-0912/comparison.json),
 [candidate error log](artifacts/replay-0912/candidate/eval.log),
 [base output](artifacts/replay-0912/base/model.json) and
-[cost record](artifacts/replay-0912/cost.json) preserve the outcomes.
-Verify the archived logs and outputs with:
+[original costs](artifacts/replay-0912/cost.json).
+Verify all archived logs and outputs with:
 
 ```bash
 (cd competition/artifacts/replay-0912 && sha256sum -c SHA256SUMS)
@@ -382,9 +400,10 @@ the optional same-job `--compare-base` invocation remains unverified.
 The recorded FAQ assigns two hours to evaluation, excluding training.
 
 The public branch target is `Powlisher/halo:remise-0812`; publication is pending.
-Anonymous access to the pinned candidate revision failed with HTTP 401 on
-December 9, 2026. Dataset access, public cards and GitHub App repository coverage
-remain unverified. Publication links are added at submission time; the writeup,
+The model and dataset have been public since December 9, 2026; anonymous access
+to both and to the pinned candidate revision is verified. Public-card content
+and GitHub App repository coverage remain unverified. Publication links are
+added at submission time; the writeup,
 X post and agent trajectories are pending. Empty manifest fields record these
 absences, and `final_review` remains false.
 

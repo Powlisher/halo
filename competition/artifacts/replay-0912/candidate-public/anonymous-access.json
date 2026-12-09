@@ -1,0 +1,42 @@
+{
+  "checked_at_utc": "2026-12-09T09:04:17.534292+00:00",
+  "authentication": "urllib HTTPS requests without Authorization, cookies or credential stores",
+  "checks": [
+    {
+      "url": "https://huggingface.co/api/models/Powlisher/qwen3-4b-fiche-prouvee",
+      "status": 200,
+      "bytes": 4032,
+      "sha256": "8fcae731dcffb714aaf03b34a868e2ddfd46f7c5303d7bf957d9ff851609d849",
+      "id": "Powlisher/qwen3-4b-fiche-prouvee",
+      "sha": "a63e5b52082425add6b10e3987d8dedc8a72923d",
+      "private": false,
+      "gated": false
+    },
+    {
+      "url": "https://huggingface.co/api/models/Powlisher/qwen3-4b-fiche-prouvee/revision/1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d",
+      "status": 200,
+      "bytes": 4032,
+      "sha256": "690a814056c792297d0e589879fb66a0ec7fae306d119f1b02deec6bfa96937b",
+      "id": "Powlisher/qwen3-4b-fiche-prouvee",
+      "sha": "1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d",
+      "private": false,
+      "gated": false
+    },
+    {
+      "url": "https://huggingface.co/api/datasets/Powlisher/fiche-prouvee-sft",
+      "status": 200,
+      "bytes": 891,
+      "sha256": "a6689b068f7b78f58739f254b23a41e0f77e679d79089bfccbe73295a4240731",
+      "id": "Powlisher/fiche-prouvee-sft",
+      "sha": "5288e16d5ef02a1a8c34d72795c1a298ae02c170",
+      "private": false,
+      "gated": false
+    },
+    {
+      "url": "https://huggingface.co/datasets/Powlisher/fiche-prouvee-sft/resolve/main/train.sft.jsonl",
+      "status": 200,
+      "bytes": 2360633,
+      "sha256": "f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae"
+    }
+  ]
+}

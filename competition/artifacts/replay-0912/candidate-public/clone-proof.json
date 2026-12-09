@@ -1,0 +1,12 @@
+{
+  "head": "099010cd85d33afc1f82e9083002a0d97b12d700",
+  "status_porcelain": "",
+  "source": "local clean clone --no-hardlinks remise-0812",
+  "files": {
+    "competition/submission.yaml": "d3bdcad34e17fcff6eef62c895103eafd8cc2bbecab1996fc8fae801680d0740",
+    "examples/fiche_prouvee/eval.sh": "de7a280b18e01922409d033bdcfc84b35dec68bb6ad9a7473039384db9b7f5a4",
+    "examples/fiche_prouvee/evaluate.py": "018bcfdb66d2c42fc0a791509c57b5c95d504f7c782748eed3894761c030eb61",
+    "examples/fiche_prouvee/modal_host.py": "d9947ff59f1ca208998ece921fc6e614234641d60455ff338e402e41081ec2e7",
+    "examples/fiche_prouvee/published-seeds.json": "783e810cb2da7ddc646d7cfd744184278b27c835d02007a83baf82c3405e3bf5"
+  }
+}

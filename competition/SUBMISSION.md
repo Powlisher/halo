@@ -36,10 +36,11 @@ negative result is first in `points`. The principal interval uses 10,000
 paired-shop bootstrap resamples, seed 2598987782. [REPRODUCE.md](REPRODUCE.md) links the included real-test records,
 timestamp receipt, G1 reports and MMLU report, with SHA-256 verification commands.
 
-The December 9, 2026 seed-1 replay produced no candidate score because anonymous
-Hub access returned HTTP 401 before loading. Base scored 2/60; historical
-seed-1 scores are candidate 57/60 and base 2/60. Each command was attempted once,
-without retry. [REPRODUCE.md](REPRODUCE.md) records timings and evidence.
+The December 9, 2026 seed-1 replay after public release completed with candidate
+57/60, 0 invalid and 0 invented-claim occurrences in 0 episodes
+(historical: 57/60, 0 and 0). Earlier base replay: 2/60. One candidate attempt
+after publication, no retry; the earlier HTTP 401 failure remains archived.
+[REPRODUCE.md](REPRODUCE.md) records timings, costs and evidence.
 
 ## How to reproduce
 
@@ -65,7 +66,8 @@ training, merge and evaluations; job IDs are in the manifest and provenance.
 
 ## Acknowledgment
 
-Rules read and accepted by @Powlisher, 2026-12-03. Anonymous access to the pinned
-candidate returned HTTP 401 on December 9. Dataset access, writeup, X post,
-scanned agent trajectories and App coverage of both repositories remain to be
-completed or verified before final review.
+Rules read and accepted by @Powlisher, 2026-12-03. The model and dataset have
+been public since December 9, 2026; anonymous access to both and the pinned
+candidate revision is verified. Writeup, X post, scanned agent trajectories
+and App coverage of both repositories remain to be completed or verified
+before final review.
