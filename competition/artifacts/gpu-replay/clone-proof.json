@@ -1,0 +1,11 @@
+{
+  "source_commit": "7de90538e31f81555fc1c67a709fb8336fad7d9c",
+  "clone_command": "git clone --no-local --single-branch --branch remise-0812 /Users/pauldemarecaux/halo-concours/remise-wt /tmp/halo-rejeu-0912/clone",
+  "initial_status": "clean",
+  "files_sha256": {
+    "competition/train.sh": "8d6d33b7342366f8a1518ea82ddf87f8a077e933e18dcfaa079a59776c630729",
+    "competition/setup.sh": "68a7fe9e6e976018b035a8c0ddc468fed5410fa62cc1a8de6b726d0839a3924d",
+    "examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml": "fc9d68b9380def56e7783a76d71ffd952f6c97cb2a40d1fbec8cee769962936d",
+    "examples/fiche_prouvee/modal_host.py": "d9947ff59f1ca208998ece921fc6e614234641d60455ff338e402e41081ec2e7"
+  }
+}

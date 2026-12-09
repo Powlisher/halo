@@ -5,7 +5,8 @@
     "base_guided": 1,
     "model": 57,
     "denominator": 60,
-    "source": "local submission/WRITEUP.md:32, SHA recorded below"
+    "source": "summary count; per-episode outputs not packaged",
+    "protocol": "human-docs/fiche-prouvee-protocol.md#secondary-guided-baseline"
   },
   "public_synthetic": {
     "seeds": [
@@ -24,7 +25,8 @@
       50
     ],
     "denominator": 60,
-    "source": "local submission/WRITEUP.md:48"
+    "source": "summary count; per-episode outputs not packaged",
+    "protocol": "human-docs/fiche-prouvee-protocol.md#public-replay-and-general-regression; #final2-amendment-2026-12-04-before-opening"
   },
   "mmlu": {
     "base": 351,
@@ -36,7 +38,7 @@
     "base": 92,
     "model": 73,
     "denominator": 100,
-    "source": "human-docs/fiche-prouvee-protocol.md, General-capability regression section; JUGEMENT-astra.md:58"
+    "source": "competition/artifacts/g1/general-guard.json, results.bfcl_irrelevance"
   },
   "real_development_only": {
     "base_constrained": 15,
@@ -44,11 +46,13 @@
     "model": 11,
     "rule": 20,
     "denominator": 20,
-    "source": "JUGEMENT-astra.md:60, independent review of P2E development outputs"
+    "source": "summary count; per-episode outputs not packaged",
+    "protocol": "human-docs/fiche-prouvee-protocol.md#p2e-copy-contract-and-constrained-comparator-amendment-2026-12-04-152041-utc-development-only"
   },
-  "raw_logs_status": "Full synthetic principal outputs are included. Secondary raw outputs are not all packaged; final artifact completeness remains to be checked.",
+  "raw_logs_status": "Per-episode outputs for these secondary measurements are not packaged; these are summary counts.",
   "source_sha256": {
-    "submission/WRITEUP.md": "f00e8299c868fcc668dd9418e02762887c1159b4943140a21811d04aace35235",
+    "human-docs/fiche-prouvee-protocol.md": "51d402204989ae08b2a049bd9db6aef65385fc41bb813ac7cfe5708f14ea01f2",
+    "competition/artifacts/g1/general-guard.json": "3a2230cbf86cc5408b9a790c1b3cb7ffd74f124023d5f451ed4c602bdb71c191",
     "competition/artifacts/secondary/mmlu-500-final.json": "67223bee40bd842ded2171680c6f3a7fb6e46d729d864c400bb776fb095c96c5"
   }
 }

@@ -1,0 +1,25 @@
+{
+  "retrieved_at_utc": "2026-12-09T08:00:52.934390+00:00",
+  "source_command": "modal billing report --for today --json",
+  "currency": "USD",
+  "usage_before_credits": [
+    {
+      "object_id": "ap-TiAfQfzb19W7SN87TUGuxJ",
+      "description": "fiche-prouvee-native-host",
+      "environment": "main",
+      "interval_start": "2026-12-09T00:00:00",
+      "cost": "0.09045460"
+    },
+    {
+      "object_id": "ap-kr7dHt7IshoOJuURaLKGWS",
+      "description": "fiche-prouvee-native-host",
+      "environment": "main",
+      "interval_start": "2026-12-09T00:00:00",
+      "cost": "0.87460643"
+    }
+  ],
+  "reported_sum_usd": "0.96506103",
+  "conservative_estimate_usd": "1.20",
+  "ceiling_usd": "5.00",
+  "status": "Post-stop metered usage snapshot, not a finalized invoice; includes the aborted first attempt and CPU validation in the successful job."
+}

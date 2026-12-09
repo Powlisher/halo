@@ -1,0 +1,24 @@
+{
+  "source": "competition/artifacts/gpu-replay/historical-train.log; SHA-256 matches natif10.log.train in competition/artifacts/training-provenance.json",
+  "sha256": "6ab7f23eced201684c96531060d085f8c01c12317dade491e969fdc2b6387a02",
+  "last_step": {
+    "loss": "0.00189",
+    "grad_norm": "0.07373",
+    "learning_rate": "6.417e-08",
+    "parallelism/dp_size": 1,
+    "num_unmasked_output_tokens_seen": 133799,
+    "num_attended_tokens_seen": "9.769e+05",
+    "entropy": "0.004189",
+    "mean_token_accuracy": "0.9992",
+    "epoch": "1.5"
+  },
+  "training_metrics": {
+    "train_runtime": "141",
+    "train_samples_per_second": "1.958",
+    "train_steps_per_second": "0.49",
+    "train_loss": "0.06286",
+    "parallelism/dp_size": 1,
+    "num_unmasked_output_tokens_seen": 133799,
+    "epoch": "1.5"
+  }
+}

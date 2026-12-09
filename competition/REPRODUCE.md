@@ -148,7 +148,41 @@ The training and synthetic evaluation commands install nothing. The official
 image supplies Halo 1.3.0; the checkout lock records torch 2.11.0+cu130,
 Transformers 5.24.1, TRL 1.14.2, PEFT 0.22.0, Accelerate 1.11.0,
 Datasets 5.0.1, huggingface-hub 1.33.0 and Pydantic 2.12.3.
-GPU replay of this submission revision in the official image remains unverified.
+The training command was replayed successfully on December 9, 2026, from a clean
+clone of `remise-0812@7de90538e31f81555fc1c67a709fb8336fad7d9c`, in
+`public.ecr.aws/whitecircle/halo:hopper-1.3.0`, on one verified NVIDIA H100 80 GB.
+Modal job `ap-kr7dHt7IshoOJuURaLKGWS` completed all 69 optimizer steps, produced
+`checkpoint-69`, and merged the adapter. The unchanged `bash competition/train.sh`
+took 4.194354 minutes (251.661230 seconds), including data
+preparation, model load, training and merge. The existing model cache was used;
+image/container startup and CPU checks are outside this duration. The logged
+training loop took 138.3 seconds, versus 141 seconds historically.
+The prepared training data matched the preregistered SHA-256 above.
+
+The final step loss was 0.002068210393, versus the historical logged 0.00189
+(about +0.00017821, or +9.43%). The logged mean training loss was 0.06287, versus
+0.06286 (about +0.00001 at log precision). The historical log's digest matches
+[training-provenance.json](artifacts/training-provenance.json). These values do not
+establish numerical or weight identity. The replay model was not published and
+does not replace the frozen candidate.
+
+[Replay verification](artifacts/gpu-replay/verification.json),
+[command timing and checkpoint inventory](artifacts/gpu-replay/summary.json),
+[training log](artifacts/gpu-replay/train.log),
+[trainer state](artifacts/gpu-replay/trainer_state.json) and
+[historical loss source](artifacts/gpu-replay/historical-loss.json)
+record the evidence. Verify it with:
+
+```bash
+(cd competition/artifacts/gpu-replay && shasum -a 256 -c SHA256SUMS)
+```
+
+The first attempt, `ap-TiAfQfzb19W7SN87TUGuxJ`, was stopped because Modal
+upgraded its `H100` request to an H200. The single authorized retry used
+`H100!` to require an H100 and checked the device before launching training.
+The host and recipe were unchanged; the temporary replay launcher reused the
+existing host's app and cache/output volumes, with an official training image
+without the host's evaluation-only XGrammar installation.
 
 XGrammar 0.2.9 is outside the official Halo training image. The registered
 Modal host adds it with `image.pip_install`. Only the separate real-page
@@ -193,10 +227,19 @@ whitehalo launch sft examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml \
   --model_revision=cdbee75f17c01a7cc42f958dc650907174af0554
 ```
 
-A successful plan does not validate CUDA, the image, the model download or
-training. Run the tests and real commands in the official image before calling
-the GPU replay verified. The Linux convention suite has platform-specific
-checks that a macOS run cannot certify.
+A successful launcher plan alone does not validate CUDA or training. The H100
+training replay above ran the complete command in the official image. CPU
+convention results are recorded in
+[the image test log](artifacts/gpu-replay/cpu-conventions.log). On the clean source
+snapshot, the suite reported 722 passed, 26 failed, 19 errors and 4 skipped.
+Modal's ephemeral port range starts at 16000 and conflicts with the test port
+allocator; `/proc/self/clear_refs` is also unavailable. The suite additionally
+finds an existing missing path reference and four missing `pytest.main` endings.
+The host-compatible selection reports 183 passed and 3 failures on both the
+initial clone and the edited tree. The global link check still finds the
+protocol's absent generated `real_data/test-bundle.json`; the edited submission
+pages pass their link check. [Validation details](artifacts/gpu-replay/validation.json)
+record these limits. The real-page GPU/XGrammar integration remains unverified.
 
 ## Submission boundaries
 

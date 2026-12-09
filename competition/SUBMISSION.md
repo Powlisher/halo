@@ -42,10 +42,11 @@ bash competition/train.sh
 ```
 
 This regenerates and SHA-checks the data, trains the recorded recipe with seed 42,
-and merges the adapter. The historical training loop took 141 seconds; total
-command duration is unmeasured. The complete one-model evaluation command,
-the commands for both models at all three inference seeds and CPU checks are in
-[REPRODUCE.md](REPRODUCE.md). GPU execution of this revision remains unverified.
+and merges the adapter. A December 9, 2026 replay of `7de90538` on one H100
+completed 69 steps and the merge in 4.194354 minutes. The published model is
+unchanged. Timings, loss differences, the Modal job ID, evaluation commands and
+validation results are in [REPRODUCE.md](REPRODUCE.md).
+Real-test GPU/XGrammar integration remains unverified.
 
 ## What it builds on
 

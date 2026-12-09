@@ -1,0 +1,35 @@
+{
+  "host_conventions": {
+    "passed": 183,
+    "subtests_passed": 4045,
+    "reported_failures": 3,
+    "baseline_same_failures": true,
+    "python": "3.12.13",
+    "pytest": "9.0.3"
+  },
+  "full_doc_links": {
+    "returncode": 1,
+    "baseline_same_failure": true,
+    "error": "human-docs/fiche-prouvee-protocol.md:307 refers to absent generated examples/fiche_prouvee/real_data/test-bundle.json"
+  },
+  "touched_doc_links": {
+    "returncode": 0
+  },
+  "protected_files_unchanged": true,
+  "image_conventions": {
+    "source_commit": "7de90538e31f81555fc1c67a709fb8336fad7d9c",
+    "command": "pytest -m cpu -p no:cacheprovider tests/cpu/conventions",
+    "returncode": 1,
+    "passed": 722,
+    "failed": 26,
+    "errors": 19,
+    "skipped": 4,
+    "subtests_passed": 4212,
+    "seconds": 341.03,
+    "causes": [
+      "Modal ephemeral port range starts at 16000; the test port allocator requires free ports above 20000 and below that range.",
+      "Modal does not expose /proc/self/clear_refs used by the peak RSS test.",
+      "Existing missing path reference in test_general_guard.py and missing pytest.main endings in four test modules, also reproduced on the host baseline."
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "status": "complete training and merge replay; no evaluation or publication",
+  "date_utc": "2026-12-09T07:48:21.386734+00:00",
+  "modal_app_id": "ap-kr7dHt7IshoOJuURaLKGWS",
+  "modal_url": "https://modal.com/apps/powlisher/main/ap-kr7dHt7IshoOJuURaLKGWS",
+  "source_commit": "7de90538e31f81555fc1c67a709fb8336fad7d9c",
+  "command": "bash competition/train.sh",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "gpu_request": "H100!",
+  "actual_gpu": "NVIDIA H100 80GB HBM3",
+  "optimizer_steps": 69,
+  "prepared_data_sha256": "f045f138f13b8caa86fa237c5fa494160b718c142c744ac31016894063125cae",
+  "command_seconds": 251.66122972199997,
+  "command_minutes": 4.1943538287,
+  "manifest_minutes_rounded_up": 4.194354,
+  "training_loop_seconds_logged": 138.3,
+  "last_step_loss": 0.002068210393190384,
+  "historical_last_step_loss_logged": 0.00189,
+  "last_step_loss_delta_vs_logged_history": 0.00017821039319038394,
+  "mean_train_loss_logged": 0.06287,
+  "historical_mean_train_loss_logged": 0.06286,
+  "mean_train_loss_delta_at_log_precision": 9.999999999996123e-06,
+  "comparison_limits": "Historical losses and loop duration are rounded log values; numerical or weight identity is not established.",
+  "cache": "Existing fiche-prouvee-hf-cache volume; model download cache may be warm. Data generation, preparation, model load, training and merge are inside the command timer. Container/image startup and CPU checks are outside it.",
+  "recipe_changes": false,
+  "published_model_replaced": false,
+  "real_test_xgrammar_integration": "unverified",
+  "attempts": [
+    {
+      "attempt": 1,
+      "modal_app_id": "ap-TiAfQfzb19W7SN87TUGuxJ",
+      "gpu_request": "H100",
+      "actual_gpu": "NVIDIA H200",
+      "outcome": "stopped after detecting automatic GPU upgrade; not a valid H100 replay"
+    },
+    {
+      "attempt": 2,
+      "modal_app_id": "ap-kr7dHt7IshoOJuURaLKGWS",
+      "gpu_request": "H100!",
+      "actual_gpu": "NVIDIA H100 80GB HBM3",
+      "outcome": "command completed successfully"
+    }
+  ],
+  "resource_caps": {
+    "gpus": 1,
+    "cpu_request_and_limit": 4,
+    "memory_request_and_limit_gib": 64,
+    "function_timeout_seconds": 1000,
+    "startup_timeout_seconds": 60,
+    "local_watchdog_seconds": 1100,
+    "command_timeout_seconds": 800,
+    "automatic_function_retries": 0,
+    "duplicate_attempt_guard": "durable marker in outputs volume"
+  },
+  "cpu_conventions_returncode": 1,
+  "packed_rows": 184,
+  "packages_source": "packages.json",
+  "cost_source": "cost.json"
+}
