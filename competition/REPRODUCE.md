@@ -1,5 +1,10 @@
 # Reproduce Fiche Prouvée
 
+The preregistered real-page TEST is negative: trained model 29/60 versus
+44/60 for the guided constrained base, gain -0.25, CI95 [-0.40, -0.10].
+It is the primary honest result and appears first in `result.points`.
+The machine result follows the template contract: eval_command scores, 3 seeds.
+
 Use this guide for the submission commands. The historical commands in the
 [registered protocol](../human-docs/fiche-prouvee-protocol.md) remain unchanged.
 The submitted model is fixed at
@@ -86,12 +91,21 @@ The secondary guided synthetic baseline was measured only at seed 1:
 bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1 --prompt-profile guided
 ```
 
+The six commands above were checked on CPU through the shell launcher, the actual
+argument parser and sealed-data reconstruction, stopping before model loading.
+Both `--model NAME` and `--model=NAME` work; revision and integer seed reach the
+parser unchanged. The launcher also handles an empty default-model argument
+array under Bash 3.2 with `set -u`. These checks do not verify GPU evaluation.
+
 Outputs go to distinct run subdirectories of `/tmp/fiche-prouvee-eval`;
 no upload occurs. For a matched pair in one invocation, use the candidate
 command with `--compare-base --base-revision cdbee75f17c01a7cc42f958dc650907174af0554`.
 The historical logs are separate jobs; this paired invocation remains unverified.
-These synthetic commands reproduce the secondary `result.points`, not the
-principal real-page TEST in `result.baseline` and `result.value`.
+These synthetic commands reproduce `result.baseline`, `result.value` and the
+three inference-seed points. Their mean is 2/60 for the base and 57.67/60 for the
+candidate (57, 58, 58). `repeats: 3` counts decodings of the same sealed cases,
+not independent training runs or repetitions of the real-page TEST. The
+negative real-page result remains `result.points[0]`.
 
 `--published-seeds` reads only already published synthetic seeds and verifies
 the commitments. It does not open the real-page draw or private seed files.
@@ -117,15 +131,15 @@ its OpenTimestamps receipt is
 [SHA256SUMS](artifacts/real-test/SHA256SUMS) records every included file's digest.
 The manifest records the verified counts,
 gain, interval, bootstrap settings, negative verdict and source under `extra`,
-and the principal baseline/model counts in `result` and `result.points`.
+and the principal baseline/model counts in `result.points[0]`.
 The real test used one greedy run per arm. The preregistration lists seed 0,
 but `real_remote.py` passes the snapshot index and the tool loop adds the round
 index to the generation seed. This implementation detail does not create extra
 repetitions. `result.seed: 42` records the training seed required by the template.
 The guided constrained base and default-prompt candidate differ in prompt and
-decoding; the result does not isolate a grammar effect. The archived records
-support result verification. A complete real-test replay, including input
-archives and GPU/XGrammar integration, remains unverified.
+decoding; the result does not isolate a grammar effect. The CPU analysis replay below verifies the archived outputs. Regenerating those
+outputs from the input archives on GPU, including XGrammar integration, remains
+unverified.
 
 The G1 reports are included as
 [general-guard.json](artifacts/g1/general-guard.json) and
@@ -133,14 +147,66 @@ The G1 reports are included as
 with [SHA256SUMS](artifacts/g1/SHA256SUMS).
 The MMLU report is [mmlu-500-final.json](artifacts/secondary/mmlu-500-final.json),
 with [SHA256SUMS](artifacts/secondary/SHA256SUMS).
-All ten evidence files are byte-for-byte copies of the historical outputs.
+The JSON and JSONL evidence files are byte-for-byte copies of the historical
+outputs. Only the adjacent OpenTimestamps receipt was upgraded on December 9,
+2026, through the public calendars; its digest in `real-test/SHA256SUMS` was
+updated. `real-analysis.json` and its SHA-256 above did not change.
 From the checkout root, verify their digests without rerunning evaluation:
 
 ```bash
-(cd competition/artifacts/real-test && shasum -a 256 -c SHA256SUMS)
-(cd competition/artifacts/g1 && shasum -a 256 -c SHA256SUMS)
-(cd competition/artifacts/secondary && shasum -a 256 -c SHA256SUMS)
+(cd competition/artifacts/real-test && sha256sum -c SHA256SUMS)
+(cd competition/artifacts/g1 && sha256sum -c SHA256SUMS)
+(cd competition/artifacts/secondary && sha256sum -c SHA256SUMS)
+(cd competition/artifacts/synthetic && sha256sum -c SHA256SUMS)
 ```
+
+## CPU replay of the real-page analysis
+
+Run from the checkout root with Python 3.12 and Pydantic (2.12.3 in the official
+image). The shared data module imports Pydantic through the simulator; the
+analysis loads no model and uses no network request or GPU:
+
+```bash
+(
+set -euo pipefail
+(cd competition/artifacts/real-test && sha256sum -c SHA256SUMS)
+output=$(mktemp -d /tmp/fiche-prouvee-real-analysis.XXXXXX)
+python -m examples.fiche_prouvee.real_analyze \
+  --candidate competition/artifacts/real-test/natif10-original.jsonl \
+  --baseline competition/artifacts/real-test/base-constrained-original.jsonl \
+  --randomness d0f39baae5147ac6adfb8e477579d92de86a45d102602529e86550a2efbf0fa8 \
+  --output "$output/real-analysis.json"
+printf '%s  %s\n' \
+  c55a9e3112e9c2540bd7427142475bdc95a445c072a7c229570aff940257f161 \
+  "$output/real-analysis.json" | sha256sum -c -
+cmp competition/artifacts/real-test/real-analysis.json "$output/real-analysis.json"
+)
+```
+
+This command was tested on CPU on December 9, 2026 and reproduced the archived
+analysis byte for byte, including bootstrap seed 2598987782, 10,000 paired-shop
+resamples, gain -0.25, CI95 [-0.40, -0.10] and the negative verdict.
+The randomness literal comes from the historical `fiche-prouvee-beacon.json`
+for Quicknet round 34637812, SHA-256
+`ef855d244e797ce0146c29e5ec4140728e00c44da4ba528b26fa76bf9d27029a`.
+That beacon file is not packaged here; its signature hashes to the stated
+randomness. The analysis output hash verifies the exact replay above; it does
+not independently verify the beacon signature or regenerate model outputs.
+
+The upgraded receipt contains `BitcoinBlockHeaderAttestation` at heights
+979265, 979266 and 979320. Inspect and verify it with an OpenTimestamps client
+and a configured Bitcoin node:
+
+```bash
+ots info competition/artifacts/real-test/real-analysis.json.ots
+ots verify -f competition/artifacts/real-test/real-analysis.json \
+  competition/artifacts/real-test/real-analysis.json.ots
+```
+
+The upgrade succeeded on December 9, 2026. The verification command was also
+attempted, but failed because this CPU host has no configured Bitcoin node.
+The receipt now includes Bitcoin attestations; full Bitcoin verification is
+not claimed from that local attempt.
 
 ## Dependencies and package resolution
 
@@ -174,7 +240,7 @@ does not replace the frozen candidate.
 record the evidence. Verify it with:
 
 ```bash
-(cd competition/artifacts/gpu-replay && shasum -a 256 -c SHA256SUMS)
+(cd competition/artifacts/gpu-replay && sha256sum -c SHA256SUMS)
 ```
 
 The first attempt, `ap-TiAfQfzb19W7SN87TUGuxJ`, was stopped because Modal
@@ -243,23 +309,28 @@ record these limits. The real-page GPU/XGrammar integration remains unverified.
 
 ## Submission boundaries
 
-Source for the training/evaluation split: White Circle Discord, administrator
-clarification recorded on December 4, 2026, alongside the FAQ updated December 3:
-"Run command is finetuning run and eval is eval". The recorded FAQ also says
-"your eval runs from your submission, on the base model and on your checkpoint".
-December 4 is the consultation date; the administrator message's exact timestamp,
-author and channel were not preserved. No primary transcript is included in this
-repository. This source supports the training/evaluation split but does not
-establish an exemption from running `run.command` at `base_commit`.
+The [organizer clarifications](artifacts/submission/organizer-clarifications.md)
+archive the exact administrator/FAQ excerpts, their consultation dates and the
+metadata that was preserved. They establish that `run.command` is training,
+`finetune.eval_command` is evaluation, and evaluation runs from the submission
+on both models. Accordingly, run `bash competition/train.sh` from the submission
+checkout and use the six pinned model/seed invocations above for evaluation.
+The template's 30-minute comparison at the base commit describes the optimization
+measurement, separately from model retraining and evaluation.
 
-The generic competition template still requires `run.command` to run at
-`base_commit`; `competition/train.sh` and `examples/fiche_prouvee/eval.sh`
-do not exist at that commit. This requirement remains unresolved. The recorded
-FAQ assigns two hours to evaluation, excluding training. The real TEST has
-one measured repetition per arm. Its `repeats: 1` is accepted by the manifest's
-field structure and reports the actual measurement, but does not meet the
-generic minimum of three repeats. The three synthetic inference seeds do not
-supply missing real-test repetitions, and no waiver is established here.
+There is one precise documentary limit: neither archived excerpt explicitly
+names the checkout revision for ft-* retraining or gives an express exemption
+from the generic `base_commit` sentence. The training script does not exist at
+that commit. The successful training replay proves execution from the submission
+revision only; no explicit organizer retraining waiver is claimed.
+
+The template's `finetune.eval_command` and `eval_data` comments assign the base
+and candidate scores to `result` over three seeds. The synthetic benchmark meets
+that repeat count; the real TEST remains a single preregistered greedy run per
+arm in `points[0]`. No extra real-test repetition or waiver is claimed.
+Historical synthetic arms ran in separate jobs with matched cases/seeds;
+the optional same-job `--compare-base` invocation remains unverified.
+The recorded FAQ assigns two hours to evaluation, excluding training.
 
 The public branch target is `Powlisher/halo:remise-0812`; publication is pending.
 Anonymous model/data access, public cards and GitHub App repository coverage

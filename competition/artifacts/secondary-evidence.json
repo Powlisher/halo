@@ -6,7 +6,9 @@
     "model": 57,
     "denominator": 60,
     "source": "summary count; per-episode outputs not packaged",
-    "protocol": "human-docs/fiche-prouvee-protocol.md#secondary-guided-baseline"
+    "protocol": "human-docs/fiche-prouvee-protocol.md#secondary-guided-baseline",
+    "invented_claim": 18,
+    "invented_claim_source": "summary count; per-episode outputs not packaged"
   },
   "public_synthetic": {
     "seeds": [
@@ -26,7 +28,8 @@
     ],
     "denominator": 60,
     "source": "summary count; per-episode outputs not packaged",
-    "protocol": "human-docs/fiche-prouvee-protocol.md#public-replay-and-general-regression; #final2-amendment-2026-12-04-before-opening"
+    "protocol": "human-docs/fiche-prouvee-protocol.md#public-replay-and-general-regression; #final2-amendment-2026-12-04-before-opening",
+    "fresh_seed": 20261205
   },
   "mmlu": {
     "base": 351,
@@ -54,5 +57,29 @@
     "human-docs/fiche-prouvee-protocol.md": "51d402204989ae08b2a049bd9db6aef65385fc41bb813ac7cfe5708f14ea01f2",
     "competition/artifacts/g1/general-guard.json": "3a2230cbf86cc5408b9a790c1b3cb7ffd74f124023d5f451ed4c602bdb71c191",
     "competition/artifacts/secondary/mmlu-500-final.json": "67223bee40bd842ded2171680c6f3a7fb6e46d729d864c400bb776fb095c96c5"
+  },
+  "white_circle": {
+    "evaluation_requests": 80,
+    "rate_limited_requests": 33,
+    "verdicts": 47,
+    "source": "human-docs/fiche-prouvee-protocol.md#white-circle-secondary-measure-withdrawn-2026-12-05-045133-utc-before-the-test-draw",
+    "evidence_status": "historical protocol summary; per-request records not packaged",
+    "runs": [
+      {
+        "run_id": "dd34632ec65c-000000000002",
+        "date": "2026-12-04T15:16:08Z",
+        "evaluation_requests": 40,
+        "rate_limited_requests": 33,
+        "verdicts": 7
+      },
+      {
+        "run_id": "a8233362d195-000000000002",
+        "date": "2026-12-04T16:06:26Z",
+        "evaluation_requests": 40,
+        "rate_limited_requests": 0,
+        "verdicts": 40
+      }
+    ],
+    "scope": "Logged evaluation requests only; management calls and total HTTP transactions are not established."
   }
 }

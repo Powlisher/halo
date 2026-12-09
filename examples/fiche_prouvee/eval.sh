@@ -9,6 +9,9 @@ for argument in "$@"; do
     --model | --model=*) model_arguments=() ;;
   esac
 done
+if ((${#model_arguments[@]})); then
+  set -- "${model_arguments[@]}" "$@"
+fi
 cd "$root"
 # Official sealed replay:
 #   --split decision|final --reveal --seed <inference-seed>
@@ -16,4 +19,4 @@ cd "$root"
 #   --split decision|final --published-seeds <path> --seed <inference-seed>
 # Public jury replay on a newly generated lot:
 #   --split decision|final --fresh-seed <public-data-seed> --seed <inference-seed>
-python -m examples.fiche_prouvee.evaluate --output "$output" "${model_arguments[@]}" "$@"
+python -m examples.fiche_prouvee.evaluate --output "$output" "$@"
