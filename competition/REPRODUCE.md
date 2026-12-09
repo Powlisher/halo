@@ -68,15 +68,30 @@ bash examples/fiche_prouvee/eval.sh \
   --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1
 ```
 
-For the base, replace `--model` with `Qwen/Qwen3-4B-Instruct-2507` and
-`--revision` with `cdbee75f17c01a7cc42f958dc650907174af0554`. Run each model
-at seeds 1, 2 and 3. Add `--prompt-profile guided` to the base command to
-replay the secondary guided baseline at seed 1. Outputs go to distinct run
-subdirectories of `/tmp/fiche-prouvee-eval`; no upload occurs.
-For a matched pair in one invocation, use the candidate command with
-`--compare-base --base-revision cdbee75f17c01a7cc42f958dc650907174af0554`.
-The historical logs are separate jobs; a paired invocation is not claimed to
-have been validated in this preparation.
+The manifest's `finetune.eval_command` is the candidate/seed-1 invocation
+above. Run these remaining commands from the same checkout to cover the
+candidate at seeds 2 and 3 and the base at seeds 1, 2 and 3:
+
+```bash
+bash examples/fiche_prouvee/eval.sh --model Powlisher/qwen3-4b-fiche-prouvee --revision 1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 2
+bash examples/fiche_prouvee/eval.sh --model Powlisher/qwen3-4b-fiche-prouvee --revision 1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 3
+bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1
+bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 2
+bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 3
+```
+
+The secondary guided synthetic baseline was measured only at seed 1:
+
+```bash
+bash examples/fiche_prouvee/eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --revision cdbee75f17c01a7cc42f958dc650907174af0554 --split final --published-seeds examples/fiche_prouvee/published-seeds.json --seed 1 --prompt-profile guided
+```
+
+Outputs go to distinct run subdirectories of `/tmp/fiche-prouvee-eval`;
+no upload occurs. For a matched pair in one invocation, use the candidate
+command with `--compare-base --base-revision cdbee75f17c01a7cc42f958dc650907174af0554`.
+The historical logs are separate jobs; this paired invocation remains unverified.
+These synthetic commands reproduce the secondary `result.points`, not the
+principal real-page TEST in `result.baseline` and `result.value`.
 
 `--published-seeds` reads only already published synthetic seeds and verifies
 the commitments. It does not open the real-page draw or private seed files.
@@ -84,8 +99,9 @@ To measure fresh synthetic robustness, replace that option and its argument
 with `--fresh-seed 20261205`. This yields a different measurement.
 
 The synthetic historical logs and aggregate are in [artifacts/synthetic](artifacts/synthetic).
-Secondary historical measurements have provenance in
-[artifacts/secondary-evidence.json](artifacts/secondary-evidence.json).
+Guided/fresh synthetic and real-development pilot measurements have summary
+provenance in [artifacts/secondary-evidence.json](artifacts/secondary-evidence.json);
+their complete per-episode raw outputs are absent from this checkout.
 The completed real-page TEST records are included in
 [competition/artifacts/real-test](artifacts/real-test):
 [natif10-original.jsonl](artifacts/real-test/natif10-original.jsonl),
@@ -101,10 +117,15 @@ its OpenTimestamps receipt is
 [SHA256SUMS](artifacts/real-test/SHA256SUMS) records every included file's digest.
 The manifest records the verified counts,
 gain, interval, bootstrap settings, negative verdict and source under `extra`,
-and the principal baseline/model counts in `result.points`.
-This preparation reads the completed analysis and JSONL records without rerunning
-the real-page evaluation. The real-test scripts, preregistration and anchor are
-unchanged.
+and the principal baseline/model counts in `result` and `result.points`.
+The real test used one greedy run per arm. The preregistration lists seed 0,
+but `real_remote.py` passes the snapshot index and the tool loop adds the round
+index to the generation seed. This implementation detail does not create extra
+repetitions. `result.seed: 42` records the training seed required by the template.
+The guided constrained base and default-prompt candidate differ in prompt and
+decoding; the result does not isolate a grammar effect. The archived records
+support result verification. A complete real-test replay, including input
+archives and GPU/XGrammar integration, remains unverified.
 
 The G1 reports are included as
 [general-guard.json](artifacts/g1/general-guard.json) and
@@ -127,12 +148,13 @@ The training and synthetic evaluation commands install nothing. The official
 image supplies Halo 1.3.0; the checkout lock records torch 2.11.0+cu130,
 Transformers 5.24.1, TRL 1.14.2, PEFT 0.22.0, Accelerate 1.11.0,
 Datasets 5.0.1, huggingface-hub 1.33.0 and Pydantic 2.12.3.
-No claim is made that the image was started on this Mac.
+GPU replay of this submission revision in the official image remains unverified.
 
 XGrammar 0.2.9 is outside the official Halo training image. The registered
 Modal host adds it with `image.pip_install`. Only the separate real-page
-constrained comparator requires it. For that evaluation, the archived FAQ
-permits installing packages without rebuilding or restarting the jury image:
+constrained comparator requires it. The FAQ consulted on December 4
+(see Submission boundaries) permits evaluation-only package installation without
+rebuilding or restarting the jury image:
 
 ```bash
 python -m pip install xgrammar==0.2.9
@@ -178,16 +200,36 @@ checks that a macOS run cannot certify.
 
 ## Submission boundaries
 
-The administrator clarification archived on December 4 assigns `run.command`
-to fine-tuning and `finetune.eval_command` to evaluation from the submission.
-This manifest follows that split. The generic competition template still says
-`run.command` also runs at `base_commit`; these new submission files do not
-exist there. That generic-base requirement has not been demonstrated, and the
-clarification's applicability remains an explicit final-review check for Paul.
-The eval budget cited in that FAQ is two hours, excluding training.
+Source for the training/evaluation split: White Circle Discord, administrator
+clarification recorded on December 4, 2026, alongside the FAQ updated December 3:
+"Run command is finetuning run and eval is eval". The recorded FAQ also says
+"your eval runs from your submission, on the base model and on your checkpoint".
+December 4 is the consultation date; the administrator message's exact timestamp,
+author and channel were not preserved. No primary transcript is included in this
+repository. This source supports the training/evaluation split but does not
+establish an exemption from running `run.command` at `base_commit`.
 
-The local branch is `remise-0812`. No public branch has been updated. The
-checkpoint and dataset URLs name the intended existing repositories; anonymous
-access, public cards, writeup hosting, X post, trajectories and final_review
-still need final preparation. Empty manifest fields record those absences.
-The current official cutoff is December 13 at 23:59 PT, December 14 at 07:59 UTC.
+The generic competition template still requires `run.command` to run at
+`base_commit`; `competition/train.sh` and `examples/fiche_prouvee/eval.sh`
+do not exist at that commit. This requirement remains unresolved. The recorded
+FAQ assigns two hours to evaluation, excluding training. The real TEST has
+one measured repetition per arm. Its `repeats: 1` is accepted by the manifest's
+field structure and reports the actual measurement, but does not meet the
+generic minimum of three repeats. The three synthetic inference seeds do not
+supply missing real-test repetitions, and no waiver is established here.
+
+The public branch target is `Powlisher/halo:remise-0812`; publication is pending.
+Anonymous model/data access, public cards and GitHub App repository coverage
+remain unverified. Publication links are added at submission time; the writeup,
+X post and agent trajectories are pending. Empty manifest fields record these
+absences, and `final_review` remains false.
+
+The cutoff is December 13, 2026, at 23:59 PT (December 14 at 07:59 UTC).
+Source: official Discord `#announcements`, Halo 1.3.1 announcement,
+December 9, 2026, 00:51 UTC: "submissions close December 13, 11:59 PM PT".
+The README at `base_commit` predates that announcement and still says
+December 10 at 23:59 CET. The newer deadline is also recorded in the public
+`whitecircle/halo` repository's README and AGENTS.md at commit
+`f46dfdbb0bd1217101ed308fd449485d0602d01e`, inspected on December 9.
+That README retains the 1.3.0 image for submissions whose base predates 1.3.1,
+so the image pin in this guide remains unchanged.
