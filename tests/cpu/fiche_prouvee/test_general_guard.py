@@ -20,7 +20,9 @@ def test_hf_archive_retains_its_standalone_examples_package_init():
     with tarfile.open(fileobj=BytesIO(content), mode="r:gz") as archive:
         member = archive.getmember("examples/__init__.py")
         assert archive.extractfile(member).read() == hf_jobs_host.ARCHIVE_EXAMPLES_INIT
-        assert "examples/fiche_prouvee/__init__.py" not in archive.getnames()
+        package_init = Path("examples/fiche_prouvee/fiche_prouvee/__init__.py")
+        assert package_init.as_posix() in archive.getnames()
+        assert (package_init.parent.parent / package_init.name).as_posix() not in archive.getnames()
 
 
 def test_committed_general_guard_samples_are_deterministic():

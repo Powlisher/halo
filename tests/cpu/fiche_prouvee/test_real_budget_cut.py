@@ -210,3 +210,7 @@ def test_warm_check_reads_only_the_development_lot_offline(monkeypatch, tmp_path
         assert "test-bundle" not in " ".join(command)
     with pytest.raises(ValueError):
         module.real_warm_check("aaaaaaaaaaaa-000000000004", episodes=4)
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

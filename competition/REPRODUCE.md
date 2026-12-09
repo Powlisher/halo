@@ -2,13 +2,15 @@
 
 The preregistered real-page TEST is negative: trained model 29/60 versus
 44/60 for the guided constrained base, gain -0.25, CI95 [-0.40, -0.10].
-It is the primary honest result and appears first in `result.points`.
+It is the primary result and appears first in `result.points`.
 The machine result follows the template contract: eval_command scores, 3 seeds.
 
 Use this guide for the submission commands. The historical commands in the
 [registered protocol](../human-docs/fiche-prouvee-protocol.md) remain unchanged.
 The submitted model is fixed at
 `Powlisher/qwen3-4b-fiche-prouvee@1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d`.
+The Hub repository's default branch holds the rejected natif11 retrain (a63e5b52…); always pass revision=1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d
+
 Do not substitute a retrained model for the preregistered candidate.
 
 ## Training and export
@@ -294,7 +296,7 @@ The prepared training data matched the preregistered SHA-256 above.
 
 The final step loss was 0.002068210393, versus the historical logged 0.00189
 (about +0.00017821, or +9.43%). The logged mean training loss was 0.06287, versus
-0.06286 (about +0.00001 at log precision). The historical log's digest matches
+0.06286 (about +0.00001 at log precision). The historical log is not packaged; its digest is recorded in
 [training-provenance.json](artifacts/training-provenance.json). These values do not
 establish numerical or weight identity. The replay model was not published and
 does not replace the frozen candidate.
@@ -361,35 +363,74 @@ whitehalo launch sft examples/sft/qwen3/qwen3-4b-fiche-prouvee-lora.yaml \
 ```
 
 A successful launcher plan alone does not validate CUDA or training. The H100
-training replay above ran the complete command in the official image. CPU
-convention results are recorded in
-[the image test log](artifacts/gpu-replay/cpu-conventions.log). On the clean source
-snapshot, the suite reported 722 passed, 26 failed, 19 errors and 4 skipped.
+training replay above ran the complete command in the official image.
+[The historical image test log](artifacts/gpu-replay/cpu-conventions.log)
+records 722 passed, 26 failed, 19 errors and 4 skipped on that source snapshot.
 Modal's ephemeral port range starts at 16000 and conflicts with the test port
-allocator; `/proc/self/clear_refs` is also unavailable. The suite additionally
-finds an existing missing path reference and four missing `pytest.main` endings.
-The host-compatible selection reports 183 passed and 3 failures on both the
-initial clone and the edited tree. The global link check still finds the
-protocol's absent generated `real_data/test-bundle.json`; the edited submission
-pages pass their link check. [Validation details](artifacts/gpu-replay/validation.json)
-record these limits. The real-page GPU/XGrammar integration remains unverified.
+allocator; `/proc/self/clear_refs` is also unavailable. That log is unchanged.
+
+The four missing `pytest.main` endings and the stale path reference were corrected
+on December 9, 2026. The current
+[CPU check record](artifacts/submission/cpu-checks-0912.json) distinguishes the
+following local macOS ARM64 results from the earlier image run:
+
+- The complete command above stopped at collection with 43 errors in 6.42 seconds.
+  Local Transformers 5.4.0 lacks APIs required by Halo; Accelerate, Ray,
+  Sentence Transformers and TRL are absent.
+- `pytest -m cpu tests/cpu/fiche_prouvee` reported 524 passed, 6 failed and
+  1 skipped in 32.06 seconds. Three failures require missing NLTK, one requires
+  Linux shared memory, and two fail subprocess imports in this host environment.
+  The skipped network integration requires an explicit opt-in.
+- The 14 host-compatible convention files listed in the record passed all
+  185 tests and 4,046 subtests, including the path-reference and test-entry-point
+  checks. The same selection ran with the other Fiche Prouvee tests; its seven
+  failures all belonged to that suite, including one caused by an imposed
+  offline flag that passed when the flag was removed in the full suite above.
+- Ruff 0.9.10, pinned in the lockfile, passed all five edited test files.
+
+The official image suite was not rerun after these edits. No remaining image
+failure is claimed fixed from a host-only result. The global link check still
+finds the frozen protocol's absent generated test bundle; the edited submission
+pages pass. The real-page GPU/XGrammar integration remains unverified.
 
 ## Submission boundaries
 
 The [organizer clarifications](artifacts/submission/organizer-clarifications.md)
 archive the exact administrator/FAQ excerpts, their consultation dates and the
-metadata that was preserved. They establish that `run.command` is training,
-`finetune.eval_command` is evaluation, and evaluation runs from the submission
-on both models. Accordingly, run `bash competition/train.sh` from the submission
-checkout and use the six pinned model/seed invocations above for evaluation.
-The template's 30-minute comparison at the base commit describes the optimization
-measurement, separately from model retraining and evaluation.
+metadata that was preserved. The administrator's exact statement is:
 
-There is one precise documentary limit: neither archived excerpt explicitly
-names the checkout revision for ft-* retraining or gives an express exemption
-from the generic `base_commit` sentence. The training script does not exist at
-that commit. The successful training replay proves execution from the submission
-revision only; no explicit organizer retraining waiver is claimed.
+> Run command is finetuning run and eval is eval
+
+The official template at commit
+`db5cca3f2f529557a50dc9c76d116469dfbbdb32`, `competition/submission.yaml`,
+lines 48-49, states (comment prefixes and the line break removed):
+
+> Apart from retraining and evaluating a model, the whole rerun has 30 minutes. In that time your command runs at least twice on the base commit and twice on yours, so keep it to a few minutes.
+
+The template at `f46dfdbb0bd1217101ed308fd449485d0602d01e` retains that text
+at lines 49-50, labels section 2 "every track" at line 45 and states at
+lines 51-52:
+
+> The same command runs on the base commit, so use only scripts and config keys that exist there: Halo refuses a config key no config declares.
+
+The latter sentence also appears at `db5cca3`, lines 50-51. At `f46dfdbb`,
+`AGENTS.md`, line 211, the checklist says:
+
+> The reproduce command works from a clean checkout, on the base commit and on the change.
+
+"Apart from retraining and evaluating a model" and "In that time" support
+reading the repeated base-commit runs as the 30-minute measurement, separate
+from retraining and evaluation. Together with the administrator's distinction,
+this is the textual basis for running `bash competition/train.sh` from the
+submission checkout. The FAQ explicitly places evaluation in that checkout
+on both models; use the six pinned model/seed invocations above.
+
+This reading does not resolve the generic same-command sentence, "every track"
+heading and checklist. Training replay succeeds from the submission revision.
+Whether ft-hf `run.command` must also execute at `base_commit` remains unresolved;
+the archived organizer excerpts specify the evaluation checkout only.
+The training script is absent at `base_commit`. No explicit organizer retraining
+waiver is claimed.
 
 The template's `finetune.eval_command` and `eval_data` comments assign the base
 and candidate scores to `result` over three seeds. The synthetic benchmark meets

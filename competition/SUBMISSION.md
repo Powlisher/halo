@@ -62,7 +62,12 @@ Real-test GPU/XGrammar integration remains unverified.
 Halo 1.3.0, Qwen3-4B-Instruct-2507, Transformers, TRL, PEFT and Accelerate;
 XGrammar 0.2.9 for the separate real-page constrained comparator. Versions and
 third-party evaluation datasets are listed in `submission.yaml`. Modal ran the
-training, merge and evaluations; job IDs are in the manifest and provenance.
+training, merge and evaluations in isolated, reproducible jobs on the required H100.
+Reported usage for 69 Halo-named applications totals USD 55.57935756 before credits
+for December 3-9, captured on December 9 at 09:30 UTC. This open-cycle subtotal
+excludes generic HF helpers and workspace storage; the workspace summary does not
+fully reconcile with it. [The usage snapshot](artifacts/submission/modal-usage-0912.json)
+records commands, amounts and limits.
 
 ## Acknowledgment
 

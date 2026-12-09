@@ -1,5 +1,5 @@
 {
-  "source": "competition/artifacts/gpu-replay/historical-train.log; SHA-256 matches natif10.log.train in competition/artifacts/training-provenance.json",
+  "source": "historical training log, not packaged because it contains local paths; its SHA-256 is recorded as natif10.log.train in competition/artifacts/training-provenance.json",
   "sha256": "6ab7f23eced201684c96531060d085f8c01c12317dade491e969fdc2b6387a02",
   "last_step": {
     "loss": "0.00189",

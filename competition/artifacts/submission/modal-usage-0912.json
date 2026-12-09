@@ -1,0 +1,2851 @@
+{
+  "record_type": "Read-only Modal usage snapshot; not an invoice and not a finalized project-wide reconciliation",
+  "currency": "USD",
+  "modal_client_version": "1.7.0",
+  "collection_completed_at_utc": "2026-12-09T09:30:09.835695+00:00",
+  "period": {
+    "report_start_inclusive_utc": "2026-12-01T00:00:00Z",
+    "report_end_exclusive_utc": "2026-12-10T00:00:00Z",
+    "report_resolution": "daily",
+    "returned_activity_dates_utc": [
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-06",
+      "2026-12-08",
+      "2026-12-09"
+    ],
+    "summary_cycle": "2026-12",
+    "caveat": "Collected during December 9; the requested end is not a claim that future usage or late-arriving usage is included."
+  },
+  "sources": [
+    {
+      "command": "modal billing report --start 2026-12-01 --end 2026-12-10 --json",
+      "collection_completed_by_utc": "2026-12-09T09:30:09.835695+00:00",
+      "response": [
+        {
+          "object_id": "ap-0tTF7BnA46kHL3hejRFXZ4",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.01202530"
+        },
+        {
+          "object_id": "ap-25pNZvxr6HqCLVf4VAAH6W",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "1.35213605"
+        },
+        {
+          "object_id": "ap-33hkPxwbiXsFmv8WCxPau9",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "1.15608252"
+        },
+        {
+          "object_id": "ap-41uDmhEVwjevNzMfqgCdGw",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "1.41463302"
+        },
+        {
+          "object_id": "ap-4cusHGK01j9RulbdUJ3z1o",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.67982051"
+        },
+        {
+          "object_id": "ap-5D3zu94hpZCo0Lr1J5xlle",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.93549700"
+        },
+        {
+          "object_id": "ap-7LqwyTEztFd6gRtLFi7orr",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.07964023"
+        },
+        {
+          "object_id": "ap-I6LF7Gldc3lFL6e7ez3FCx",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00042641"
+        },
+        {
+          "object_id": "ap-J4TFxvy6SzkJRetJa39QuU",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.25728770"
+        },
+        {
+          "object_id": "ap-JjAbj4NYkEjCCyk93RbJ4i",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "1.54336080"
+        },
+        {
+          "object_id": "ap-Kr1YVNUKC46ScgmJ60QClq",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.39522684"
+        },
+        {
+          "object_id": "ap-M6UfUFOoJpfhtl1iFRJWO1",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00059653"
+        },
+        {
+          "object_id": "ap-McRZQJStXxCJ8Ep3PNRANC",
+          "description": "hf-check-ds",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00001151"
+        },
+        {
+          "object_id": "ap-PA1l3Kk5xN6zl1tmStmKG7",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.24107075"
+        },
+        {
+          "object_id": "ap-PBqbtATGe56I9hES28YTJg",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "1.13101853"
+        },
+        {
+          "object_id": "ap-QgOciJpLFRynvJdiEnDGVx",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.23620151"
+        },
+        {
+          "object_id": "ap-Qurrw17Y1yNKreXmSDdlOb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.18210668"
+        },
+        {
+          "object_id": "ap-RGRYZjMpt7bWJbBPOmmWub",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.25578245"
+        },
+        {
+          "object_id": "ap-SFbS9Z2PWY7Hioff1m7YFK",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.09316230"
+        },
+        {
+          "object_id": "ap-UVIV57XwOvLb1WM9NImRL5",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.14396442"
+        },
+        {
+          "object_id": "ap-WcUwkFMklc6W7tu1RSgNf4",
+          "description": "hf-tag-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00000394"
+        },
+        {
+          "object_id": "ap-WfvTYckTFJR8nklcsa5avI",
+          "description": "halo-j3-smoke",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.15061165"
+        },
+        {
+          "object_id": "ap-Wp6ZwHJlPBihSHJ2zusybE",
+          "description": "halo-j3-sft",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.24543237"
+        },
+        {
+          "object_id": "ap-Ws0tq3zSIYHpMsU5X0l9Wk",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.18243193"
+        },
+        {
+          "object_id": "ap-YEzLYZQ5dR6lkaPVIwU2ew",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.23007065"
+        },
+        {
+          "object_id": "ap-abW2aJNnTVJmdOBN3Av2ew",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.82165236"
+        },
+        {
+          "object_id": "ap-bH0agpH52mtx7WqzApjzIQ",
+          "description": "halo-cpucheck-natif2",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.13741592"
+        },
+        {
+          "object_id": "ap-cOIqJ9Fd3PP35ROFzIKw35",
+          "description": "hf-whoami",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00001330"
+        },
+        {
+          "object_id": "ap-dXSEXlmEEhqEttAQvEfVJu",
+          "description": "hf-ds-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00000394"
+        },
+        {
+          "object_id": "ap-dh5lzjuYihw4dt7KvVOGgO",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "1.39370077"
+        },
+        {
+          "object_id": "ap-drCwuE2b8sZRnuWty5E0ql",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.12257715"
+        },
+        {
+          "object_id": "ap-e0NZz5dkNq7KMim1PIE3cl",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00001694"
+        },
+        {
+          "object_id": "ap-gHBGHfrW4NDyUTkRHmXsnV",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.94103242"
+        },
+        {
+          "object_id": "ap-hDGEEXwa9yttzMG3K2Xf55",
+          "description": "hf-model-check",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00000384"
+        },
+        {
+          "object_id": "ap-l2G5Zr7Yey8X4sXTeOtuPN",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.97617214"
+        },
+        {
+          "object_id": "ap-l3AiotJaochZJioROK9im3",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.83845162"
+        },
+        {
+          "object_id": "ap-l79RG2P3TgeagfXxeP5crW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.27779657"
+        },
+        {
+          "object_id": "ap-lVWShULYIqaoH1cnfQSsWp",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.31536593"
+        },
+        {
+          "object_id": "ap-lr46ELS0jtsPjsjQjSF7AC",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00000485"
+        },
+        {
+          "object_id": "ap-luR8zaYlsEnDWgyctcVZ9f",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "1.08558210"
+        },
+        {
+          "object_id": "ap-miylKk5j9iJ4gCwWEVM26l",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.09468437"
+        },
+        {
+          "object_id": "ap-mrPWvW1cKUH3gGA3fUj2yt",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.99344488"
+        },
+        {
+          "object_id": "ap-qaoSZNXgxNLR52200mBwpJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.12657090"
+        },
+        {
+          "object_id": "ap-rJ0LdRjcuE1P8MisSGQzs3",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.16014042"
+        },
+        {
+          "object_id": "ap-rLUJBLnhUQcNaqORxyjl6n",
+          "description": "hf-ds-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00000425"
+        },
+        {
+          "object_id": "ap-rXEp6NNUwJFCDZB8a62jyo",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.75329080"
+        },
+        {
+          "object_id": "ap-rpPuUsa2BYs85nXGh6WshK",
+          "description": "halo-j3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00553583"
+        },
+        {
+          "object_id": "ap-shF7NhKfV9oZYJfcAB3M9U",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.18644905"
+        },
+        {
+          "object_id": "ap-wuTaYZaW9QFgzwA08OD4WC",
+          "description": "halo-cpucheck-natif",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.04913867"
+        },
+        {
+          "object_id": "ap-xPObT7HhHCn7SOV7qiEdbV",
+          "description": "hf-check-ds",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00000384"
+        },
+        {
+          "object_id": "ap-zgnw51dKkvGkBFziXIS8PO",
+          "description": "halo-j3-merge",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.00706536"
+        },
+        {
+          "object_id": "ap-zz91qXWri2pTvqROy1N5qM",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "cost": "0.07821157"
+        },
+        {
+          "object_id": "ap-4gy3ezs68TDhuH6Ru96gTv",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "4.16551870"
+        },
+        {
+          "object_id": "ap-IwQiB29msutWPSLL2j3AqC",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "2.53764634"
+        },
+        {
+          "object_id": "ap-KHq1aY8wSQJTB9UfLnzAXM",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "0.00112442"
+        },
+        {
+          "object_id": "ap-L0Mo4PXMkhDhfLRQmq8Kn9",
+          "description": "hf-tag-sha",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "0.00000562"
+        },
+        {
+          "object_id": "ap-RdPgQmVbliIMEib55rmwnr",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "0.26082962"
+        },
+        {
+          "object_id": "ap-TXLjYpBaqyCpLgsgR3HGla",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "0.39179673"
+        },
+        {
+          "object_id": "ap-TzgPLO8d7PM2FV3nfYn789",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "2.65703076"
+        },
+        {
+          "object_id": "ap-a31LH8mriRtTWQyl5tlDps",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "3.52821700"
+        },
+        {
+          "object_id": "ap-d4nbhG22GaIrRzjfmrZWIB",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "6.08517232"
+        },
+        {
+          "object_id": "ap-jCC90KSe4teAsrSwlUG2Oe",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "0.25159120"
+        },
+        {
+          "object_id": "ap-o49z8XJ9wGcCh5UyBFi4ru",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "5.27488925"
+        },
+        {
+          "object_id": "ap-pE8IsEOoJahCRA1v9fPZLW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "0.92944825"
+        },
+        {
+          "object_id": "ap-v8KrNMBk9JAYtkryjcIUTR",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "0.00111569"
+        },
+        {
+          "object_id": "ap-vw0Wd49tqrSHZPiEeBCKWb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "0.34035279"
+        },
+        {
+          "object_id": "ap-zx7R9t7dV9dFNKfrjrSt6x",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "cost": "0.00302066"
+        },
+        {
+          "object_id": "ap-4y3Ht9QtrZH4U66Kv2lOGL",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-06T00:00:00",
+          "cost": "0.02541589"
+        },
+        {
+          "object_id": "ap-fHor7JSMjC1Rqrr04p3mJU",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-06T00:00:00",
+          "cost": "0.13516356"
+        },
+        {
+          "object_id": "ap-SloUGDge2910aFnezn5G9e",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-08T00:00:00",
+          "cost": "5.57721597"
+        },
+        {
+          "object_id": "ap-gfHI99YsNo2B7xkZ6q1A2T",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-08T00:00:00",
+          "cost": "0.00073701"
+        },
+        {
+          "object_id": "ap-6aGu0CJrxADmgvlT9rsb2x",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "cost": "0.02018022"
+        },
+        {
+          "object_id": "ap-6qWhiQa1intsdyOaTCEnom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "cost": "0.97651809"
+        },
+        {
+          "object_id": "ap-95J9LgDE4lPDUfGkl2kR2M",
+          "description": "halo-make-public",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "cost": "0.00001808"
+        },
+        {
+          "object_id": "ap-TiAfQfzb19W7SN87TUGuxJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "cost": "0.09045460"
+        },
+        {
+          "object_id": "ap-h1aTwxR2LKyXpgbC9xDbom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "cost": "1.16840721"
+        },
+        {
+          "object_id": "ap-kr7dHt7IshoOJuURaLKGWS",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "cost": "0.87460643"
+        }
+      ]
+    },
+    {
+      "command": "modal billing summary --for 2026-12 --json",
+      "collection_completed_by_utc": "2026-12-09T09:30:09.835695+00:00",
+      "response": {
+        "metered_cost": "56.78541463",
+        "billed_cost": "0E-8",
+        "adjustments": {
+          "plan_cost": "0E-8",
+          "credits": "-54.81000000",
+          "free_storage": "-1.06373979",
+          "network_egress_allowance": "-0.91167483",
+          "reservation_adjustment": "-0E-8"
+        },
+        "metered_cost_breakdown": {
+          "volumes": "1.06373979",
+          "network_egress": "0.91167483",
+          "ephemeral_apps": "54.81238948",
+          "llm_tokens": "0E-8"
+        }
+      }
+    },
+    {
+      "command": "modal billing report --start 2026-12-01 --end 2026-12-10 --show-resources --json",
+      "collection_completed_at_utc": "2026-12-09T09:30:28.390538+00:00",
+      "response": [
+        {
+          "object_id": "ap-0tTF7BnA46kHL3hejRFXZ4",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "2.8E-7"
+        },
+        {
+          "object_id": "ap-0tTF7BnA46kHL3hejRFXZ4",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00000856"
+        },
+        {
+          "object_id": "ap-0tTF7BnA46kHL3hejRFXZ4",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.01191658"
+        },
+        {
+          "object_id": "ap-0tTF7BnA46kHL3hejRFXZ4",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00009988"
+        },
+        {
+          "object_id": "ap-25pNZvxr6HqCLVf4VAAH6W",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00065830"
+        },
+        {
+          "object_id": "ap-25pNZvxr6HqCLVf4VAAH6W",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00569846"
+        },
+        {
+          "object_id": "ap-25pNZvxr6HqCLVf4VAAH6W",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "1.33037357"
+        },
+        {
+          "object_id": "ap-25pNZvxr6HqCLVf4VAAH6W",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01540573"
+        },
+        {
+          "object_id": "ap-33hkPxwbiXsFmv8WCxPau9",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00117016"
+        },
+        {
+          "object_id": "ap-33hkPxwbiXsFmv8WCxPau9",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00474792"
+        },
+        {
+          "object_id": "ap-33hkPxwbiXsFmv8WCxPau9",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "1.13685039"
+        },
+        {
+          "object_id": "ap-33hkPxwbiXsFmv8WCxPau9",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01331405"
+        },
+        {
+          "object_id": "ap-41uDmhEVwjevNzMfqgCdGw",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00078131"
+        },
+        {
+          "object_id": "ap-41uDmhEVwjevNzMfqgCdGw",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00601689"
+        },
+        {
+          "object_id": "ap-41uDmhEVwjevNzMfqgCdGw",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "1.39173879"
+        },
+        {
+          "object_id": "ap-41uDmhEVwjevNzMfqgCdGw",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01609604"
+        },
+        {
+          "object_id": "ap-4cusHGK01j9RulbdUJ3z1o",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00079646"
+        },
+        {
+          "object_id": "ap-4cusHGK01j9RulbdUJ3z1o",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00273477"
+        },
+        {
+          "object_id": "ap-4cusHGK01j9RulbdUJ3z1o",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.66874092"
+        },
+        {
+          "object_id": "ap-4cusHGK01j9RulbdUJ3z1o",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00754836"
+        },
+        {
+          "object_id": "ap-5D3zu94hpZCo0Lr1J5xlle",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00064871"
+        },
+        {
+          "object_id": "ap-5D3zu94hpZCo0Lr1J5xlle",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00445083"
+        },
+        {
+          "object_id": "ap-5D3zu94hpZCo0Lr1J5xlle",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.92003728"
+        },
+        {
+          "object_id": "ap-5D3zu94hpZCo0Lr1J5xlle",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01036018"
+        },
+        {
+          "object_id": "ap-7LqwyTEztFd6gRtLFi7orr",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "9.8E-7"
+        },
+        {
+          "object_id": "ap-7LqwyTEztFd6gRtLFi7orr",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.02012998"
+        },
+        {
+          "object_id": "ap-7LqwyTEztFd6gRtLFi7orr",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.05950926"
+        },
+        {
+          "object_id": "ap-I6LF7Gldc3lFL6e7ez3FCx",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00011846"
+        },
+        {
+          "object_id": "ap-I6LF7Gldc3lFL6e7ez3FCx",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00000748"
+        },
+        {
+          "object_id": "ap-I6LF7Gldc3lFL6e7ez3FCx",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00030047"
+        },
+        {
+          "object_id": "ap-J4TFxvy6SzkJRetJa39QuU",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.23987408"
+        },
+        {
+          "object_id": "ap-J4TFxvy6SzkJRetJa39QuU",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.01373814"
+        },
+        {
+          "object_id": "ap-J4TFxvy6SzkJRetJa39QuU",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00367549"
+        },
+        {
+          "object_id": "ap-JjAbj4NYkEjCCyk93RbJ4i",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00074074"
+        },
+        {
+          "object_id": "ap-JjAbj4NYkEjCCyk93RbJ4i",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00738004"
+        },
+        {
+          "object_id": "ap-JjAbj4NYkEjCCyk93RbJ4i",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "1.51767346"
+        },
+        {
+          "object_id": "ap-JjAbj4NYkEjCCyk93RbJ4i",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01756655"
+        },
+        {
+          "object_id": "ap-Kr1YVNUKC46ScgmJ60QClq",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00052728"
+        },
+        {
+          "object_id": "ap-Kr1YVNUKC46ScgmJ60QClq",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00146332"
+        },
+        {
+          "object_id": "ap-Kr1YVNUKC46ScgmJ60QClq",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.38848287"
+        },
+        {
+          "object_id": "ap-Kr1YVNUKC46ScgmJ60QClq",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00475337"
+        },
+        {
+          "object_id": "ap-M6UfUFOoJpfhtl1iFRJWO1",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00016680"
+        },
+        {
+          "object_id": "ap-M6UfUFOoJpfhtl1iFRJWO1",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00001222"
+        },
+        {
+          "object_id": "ap-M6UfUFOoJpfhtl1iFRJWO1",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00041751"
+        },
+        {
+          "object_id": "ap-McRZQJStXxCJ8Ep3PNRANC",
+          "description": "hf-check-ds",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "1.2E-7"
+        },
+        {
+          "object_id": "ap-McRZQJStXxCJ8Ep3PNRANC",
+          "description": "hf-check-ds",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00000165"
+        },
+        {
+          "object_id": "ap-McRZQJStXxCJ8Ep3PNRANC",
+          "description": "hf-check-ds",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00000974"
+        },
+        {
+          "object_id": "ap-PA1l3Kk5xN6zl1tmStmKG7",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "L40S",
+          "cost": "0.19692001"
+        },
+        {
+          "object_id": "ap-PA1l3Kk5xN6zl1tmStmKG7",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000113"
+        },
+        {
+          "object_id": "ap-PA1l3Kk5xN6zl1tmStmKG7",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.02534616"
+        },
+        {
+          "object_id": "ap-PA1l3Kk5xN6zl1tmStmKG7",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01880345"
+        },
+        {
+          "object_id": "ap-PBqbtATGe56I9hES28YTJg",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00058387"
+        },
+        {
+          "object_id": "ap-PBqbtATGe56I9hES28YTJg",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00477563"
+        },
+        {
+          "object_id": "ap-PBqbtATGe56I9hES28YTJg",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "1.11306559"
+        },
+        {
+          "object_id": "ap-PBqbtATGe56I9hES28YTJg",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01259344"
+        },
+        {
+          "object_id": "ap-QgOciJpLFRynvJdiEnDGVx",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "L40S",
+          "cost": "0.19236621"
+        },
+        {
+          "object_id": "ap-QgOciJpLFRynvJdiEnDGVx",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000194"
+        },
+        {
+          "object_id": "ap-QgOciJpLFRynvJdiEnDGVx",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.02486197"
+        },
+        {
+          "object_id": "ap-QgOciJpLFRynvJdiEnDGVx",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01897139"
+        },
+        {
+          "object_id": "ap-Qurrw17Y1yNKreXmSDdlOb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.02530597"
+        },
+        {
+          "object_id": "ap-Qurrw17Y1yNKreXmSDdlOb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00077526"
+        },
+        {
+          "object_id": "ap-Qurrw17Y1yNKreXmSDdlOb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.15082942"
+        },
+        {
+          "object_id": "ap-Qurrw17Y1yNKreXmSDdlOb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00519602"
+        },
+        {
+          "object_id": "ap-RGRYZjMpt7bWJbBPOmmWub",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.23962459"
+        },
+        {
+          "object_id": "ap-RGRYZjMpt7bWJbBPOmmWub",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.01242735"
+        },
+        {
+          "object_id": "ap-RGRYZjMpt7bWJbBPOmmWub",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00373051"
+        },
+        {
+          "object_id": "ap-SFbS9Z2PWY7Hioff1m7YFK",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000104"
+        },
+        {
+          "object_id": "ap-SFbS9Z2PWY7Hioff1m7YFK",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.02354787"
+        },
+        {
+          "object_id": "ap-SFbS9Z2PWY7Hioff1m7YFK",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.06961339"
+        },
+        {
+          "object_id": "ap-UVIV57XwOvLb1WM9NImRL5",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "L40S",
+          "cost": "0.11764488"
+        },
+        {
+          "object_id": "ap-UVIV57XwOvLb1WM9NImRL5",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "1.9E-7"
+        },
+        {
+          "object_id": "ap-UVIV57XwOvLb1WM9NImRL5",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.01513422"
+        },
+        {
+          "object_id": "ap-UVIV57XwOvLb1WM9NImRL5",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01118513"
+        },
+        {
+          "object_id": "ap-WcUwkFMklc6W7tu1RSgNf4",
+          "description": "hf-tag-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "1.0E-7"
+        },
+        {
+          "object_id": "ap-WcUwkFMklc6W7tu1RSgNf4",
+          "description": "hf-tag-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "5.6E-7"
+        },
+        {
+          "object_id": "ap-WcUwkFMklc6W7tu1RSgNf4",
+          "description": "hf-tag-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00000328"
+        },
+        {
+          "object_id": "ap-WfvTYckTFJR8nklcsa5avI",
+          "description": "halo-j3-smoke",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00644786"
+        },
+        {
+          "object_id": "ap-WfvTYckTFJR8nklcsa5avI",
+          "description": "halo-j3-smoke",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00796649"
+        },
+        {
+          "object_id": "ap-WfvTYckTFJR8nklcsa5avI",
+          "description": "halo-j3-smoke",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.12887947"
+        },
+        {
+          "object_id": "ap-WfvTYckTFJR8nklcsa5avI",
+          "description": "halo-j3-smoke",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00731782"
+        },
+        {
+          "object_id": "ap-Wp6ZwHJlPBihSHJ2zusybE",
+          "description": "halo-j3-sft",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000184"
+        },
+        {
+          "object_id": "ap-Wp6ZwHJlPBihSHJ2zusybE",
+          "description": "halo-j3-sft",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.01326876"
+        },
+        {
+          "object_id": "ap-Wp6ZwHJlPBihSHJ2zusybE",
+          "description": "halo-j3-sft",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.22235534"
+        },
+        {
+          "object_id": "ap-Wp6ZwHJlPBihSHJ2zusybE",
+          "description": "halo-j3-sft",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00980644"
+        },
+        {
+          "object_id": "ap-Ws0tq3zSIYHpMsU5X0l9Wk",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00078476"
+        },
+        {
+          "object_id": "ap-Ws0tq3zSIYHpMsU5X0l9Wk",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00051112"
+        },
+        {
+          "object_id": "ap-Ws0tq3zSIYHpMsU5X0l9Wk",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.17856285"
+        },
+        {
+          "object_id": "ap-Ws0tq3zSIYHpMsU5X0l9Wk",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00257320"
+        },
+        {
+          "object_id": "ap-YEzLYZQ5dR6lkaPVIwU2ew",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "L40S",
+          "cost": "0.18800854"
+        },
+        {
+          "object_id": "ap-YEzLYZQ5dR6lkaPVIwU2ew",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000111"
+        },
+        {
+          "object_id": "ap-YEzLYZQ5dR6lkaPVIwU2ew",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.02418602"
+        },
+        {
+          "object_id": "ap-YEzLYZQ5dR6lkaPVIwU2ew",
+          "description": "halo-j3-base",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01787498"
+        },
+        {
+          "object_id": "ap-abW2aJNnTVJmdOBN3Av2ew",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00084991"
+        },
+        {
+          "object_id": "ap-abW2aJNnTVJmdOBN3Av2ew",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00348647"
+        },
+        {
+          "object_id": "ap-abW2aJNnTVJmdOBN3Av2ew",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.80794982"
+        },
+        {
+          "object_id": "ap-abW2aJNnTVJmdOBN3Av2ew",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00936616"
+        },
+        {
+          "object_id": "ap-bH0agpH52mtx7WqzApjzIQ",
+          "description": "halo-cpucheck-natif2",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000159"
+        },
+        {
+          "object_id": "ap-bH0agpH52mtx7WqzApjzIQ",
+          "description": "halo-cpucheck-natif2",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.03473348"
+        },
+        {
+          "object_id": "ap-bH0agpH52mtx7WqzApjzIQ",
+          "description": "halo-cpucheck-natif2",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.10268085"
+        },
+        {
+          "object_id": "ap-cOIqJ9Fd3PP35ROFzIKw35",
+          "description": "hf-whoami",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000178"
+        },
+        {
+          "object_id": "ap-cOIqJ9Fd3PP35ROFzIKw35",
+          "description": "hf-whoami",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00000167"
+        },
+        {
+          "object_id": "ap-cOIqJ9Fd3PP35ROFzIKw35",
+          "description": "hf-whoami",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00000986"
+        },
+        {
+          "object_id": "ap-dXSEXlmEEhqEttAQvEfVJu",
+          "description": "hf-ds-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "1.0E-7"
+        },
+        {
+          "object_id": "ap-dXSEXlmEEhqEttAQvEfVJu",
+          "description": "hf-ds-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "5.6E-7"
+        },
+        {
+          "object_id": "ap-dXSEXlmEEhqEttAQvEfVJu",
+          "description": "hf-ds-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00000328"
+        },
+        {
+          "object_id": "ap-dh5lzjuYihw4dt7KvVOGgO",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00076610"
+        },
+        {
+          "object_id": "ap-dh5lzjuYihw4dt7KvVOGgO",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00623513"
+        },
+        {
+          "object_id": "ap-dh5lzjuYihw4dt7KvVOGgO",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "1.37086540"
+        },
+        {
+          "object_id": "ap-dh5lzjuYihw4dt7KvVOGgO",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01583414"
+        },
+        {
+          "object_id": "ap-drCwuE2b8sZRnuWty5E0ql",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00128256"
+        },
+        {
+          "object_id": "ap-drCwuE2b8sZRnuWty5E0ql",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00030690"
+        },
+        {
+          "object_id": "ap-drCwuE2b8sZRnuWty5E0ql",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.11916679"
+        },
+        {
+          "object_id": "ap-drCwuE2b8sZRnuWty5E0ql",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00182090"
+        },
+        {
+          "object_id": "ap-e0NZz5dkNq7KMim1PIE3cl",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000158"
+        },
+        {
+          "object_id": "ap-e0NZz5dkNq7KMim1PIE3cl",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00000222"
+        },
+        {
+          "object_id": "ap-e0NZz5dkNq7KMim1PIE3cl",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00001314"
+        },
+        {
+          "object_id": "ap-gHBGHfrW4NDyUTkRHmXsnV",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.01307810"
+        },
+        {
+          "object_id": "ap-gHBGHfrW4NDyUTkRHmXsnV",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00378151"
+        },
+        {
+          "object_id": "ap-gHBGHfrW4NDyUTkRHmXsnV",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.91281684"
+        },
+        {
+          "object_id": "ap-gHBGHfrW4NDyUTkRHmXsnV",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01135597"
+        },
+        {
+          "object_id": "ap-hDGEEXwa9yttzMG3K2Xf55",
+          "description": "hf-model-check",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "5.6E-7"
+        },
+        {
+          "object_id": "ap-hDGEEXwa9yttzMG3K2Xf55",
+          "description": "hf-model-check",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00000329"
+        },
+        {
+          "object_id": "ap-l2G5Zr7Yey8X4sXTeOtuPN",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00063938"
+        },
+        {
+          "object_id": "ap-l2G5Zr7Yey8X4sXTeOtuPN",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00403669"
+        },
+        {
+          "object_id": "ap-l2G5Zr7Yey8X4sXTeOtuPN",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.96048272"
+        },
+        {
+          "object_id": "ap-l2G5Zr7Yey8X4sXTeOtuPN",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01101335"
+        },
+        {
+          "object_id": "ap-l3AiotJaochZJioROK9im3",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00078117"
+        },
+        {
+          "object_id": "ap-l3AiotJaochZJioROK9im3",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00400744"
+        },
+        {
+          "object_id": "ap-l3AiotJaochZJioROK9im3",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.82434132"
+        },
+        {
+          "object_id": "ap-l3AiotJaochZJioROK9im3",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00932170"
+        },
+        {
+          "object_id": "ap-l79RG2P3TgeagfXxeP5crW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00149928"
+        },
+        {
+          "object_id": "ap-l79RG2P3TgeagfXxeP5crW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00106165"
+        },
+        {
+          "object_id": "ap-l79RG2P3TgeagfXxeP5crW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.27172518"
+        },
+        {
+          "object_id": "ap-l79RG2P3TgeagfXxeP5crW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00351046"
+        },
+        {
+          "object_id": "ap-lVWShULYIqaoH1cnfQSsWp",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.01281932"
+        },
+        {
+          "object_id": "ap-lVWShULYIqaoH1cnfQSsWp",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00132598"
+        },
+        {
+          "object_id": "ap-lVWShULYIqaoH1cnfQSsWp",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.29593323"
+        },
+        {
+          "object_id": "ap-lVWShULYIqaoH1cnfQSsWp",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00528739"
+        },
+        {
+          "object_id": "ap-lr46ELS0jtsPjsjQjSF7AC",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "7.0E-7"
+        },
+        {
+          "object_id": "ap-lr46ELS0jtsPjsjQjSF7AC",
+          "description": "fp-publish-dataset",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00000415"
+        },
+        {
+          "object_id": "ap-luR8zaYlsEnDWgyctcVZ9f",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00078184"
+        },
+        {
+          "object_id": "ap-luR8zaYlsEnDWgyctcVZ9f",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00525408"
+        },
+        {
+          "object_id": "ap-luR8zaYlsEnDWgyctcVZ9f",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "1.06728703"
+        },
+        {
+          "object_id": "ap-luR8zaYlsEnDWgyctcVZ9f",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01225916"
+        },
+        {
+          "object_id": "ap-miylKk5j9iJ4gCwWEVM26l",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "9.8E-7"
+        },
+        {
+          "object_id": "ap-miylKk5j9iJ4gCwWEVM26l",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.02393261"
+        },
+        {
+          "object_id": "ap-miylKk5j9iJ4gCwWEVM26l",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.07075077"
+        },
+        {
+          "object_id": "ap-mrPWvW1cKUH3gGA3fUj2yt",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00062043"
+        },
+        {
+          "object_id": "ap-mrPWvW1cKUH3gGA3fUj2yt",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00455827"
+        },
+        {
+          "object_id": "ap-mrPWvW1cKUH3gGA3fUj2yt",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.97716624"
+        },
+        {
+          "object_id": "ap-mrPWvW1cKUH3gGA3fUj2yt",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01109994"
+        },
+        {
+          "object_id": "ap-qaoSZNXgxNLR52200mBwpJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00054898"
+        },
+        {
+          "object_id": "ap-qaoSZNXgxNLR52200mBwpJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00036202"
+        },
+        {
+          "object_id": "ap-qaoSZNXgxNLR52200mBwpJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.12393354"
+        },
+        {
+          "object_id": "ap-qaoSZNXgxNLR52200mBwpJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00172636"
+        },
+        {
+          "object_id": "ap-rJ0LdRjcuE1P8MisSGQzs3",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "L40S",
+          "cost": "0.13086361"
+        },
+        {
+          "object_id": "ap-rJ0LdRjcuE1P8MisSGQzs3",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "1.9E-7"
+        },
+        {
+          "object_id": "ap-rJ0LdRjcuE1P8MisSGQzs3",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.01683472"
+        },
+        {
+          "object_id": "ap-rJ0LdRjcuE1P8MisSGQzs3",
+          "description": "halo-j3-eval",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01244191"
+        },
+        {
+          "object_id": "ap-rLUJBLnhUQcNaqORxyjl6n",
+          "description": "hf-ds-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "4.1E-7"
+        },
+        {
+          "object_id": "ap-rLUJBLnhUQcNaqORxyjl6n",
+          "description": "hf-ds-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "5.6E-7"
+        },
+        {
+          "object_id": "ap-rLUJBLnhUQcNaqORxyjl6n",
+          "description": "hf-ds-sha",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00000329"
+        },
+        {
+          "object_id": "ap-rXEp6NNUwJFCDZB8a62jyo",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.01397530"
+        },
+        {
+          "object_id": "ap-rXEp6NNUwJFCDZB8a62jyo",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00330202"
+        },
+        {
+          "object_id": "ap-rXEp6NNUwJFCDZB8a62jyo",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.72691642"
+        },
+        {
+          "object_id": "ap-rXEp6NNUwJFCDZB8a62jyo",
+          "description": "fiche-prouvee-native-reveal",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00909705"
+        },
+        {
+          "object_id": "ap-rpPuUsa2BYs85nXGh6WshK",
+          "description": "halo-j3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00026023"
+        },
+        {
+          "object_id": "ap-rpPuUsa2BYs85nXGh6WshK",
+          "description": "halo-j3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00038542"
+        },
+        {
+          "object_id": "ap-rpPuUsa2BYs85nXGh6WshK",
+          "description": "halo-j3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00489018"
+        },
+        {
+          "object_id": "ap-shF7NhKfV9oZYJfcAB3M9U",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.01413697"
+        },
+        {
+          "object_id": "ap-shF7NhKfV9oZYJfcAB3M9U",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00059060"
+        },
+        {
+          "object_id": "ap-shF7NhKfV9oZYJfcAB3M9U",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "H100",
+          "cost": "0.16685296"
+        },
+        {
+          "object_id": "ap-shF7NhKfV9oZYJfcAB3M9U",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00486853"
+        },
+        {
+          "object_id": "ap-wuTaYZaW9QFgzwA08OD4WC",
+          "description": "halo-cpucheck-natif",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000100"
+        },
+        {
+          "object_id": "ap-wuTaYZaW9QFgzwA08OD4WC",
+          "description": "halo-cpucheck-natif",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.01226334"
+        },
+        {
+          "object_id": "ap-wuTaYZaW9QFgzwA08OD4WC",
+          "description": "halo-cpucheck-natif",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.03687432"
+        },
+        {
+          "object_id": "ap-xPObT7HhHCn7SOV7qiEdbV",
+          "description": "hf-check-ds",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "5.6E-7"
+        },
+        {
+          "object_id": "ap-xPObT7HhHCn7SOV7qiEdbV",
+          "description": "hf-check-ds",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00000329"
+        },
+        {
+          "object_id": "ap-zgnw51dKkvGkBFziXIS8PO",
+          "description": "halo-j3-merge",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "2.6E-7"
+        },
+        {
+          "object_id": "ap-zgnw51dKkvGkBFziXIS8PO",
+          "description": "halo-j3-merge",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00406259"
+        },
+        {
+          "object_id": "ap-zgnw51dKkvGkBFziXIS8PO",
+          "description": "halo-j3-merge",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00300251"
+        },
+        {
+          "object_id": "ap-zz91qXWri2pTvqROy1N5qM",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Network Egress",
+          "cost": "9.9E-7"
+        },
+        {
+          "object_id": "ap-zz91qXWri2pTvqROy1N5qM",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "Memory",
+          "cost": "0.01976887"
+        },
+        {
+          "object_id": "ap-zz91qXWri2pTvqROy1N5qM",
+          "description": "halo-cpucheck-natif3",
+          "environment": "main",
+          "interval_start": "2026-12-03T00:00:00",
+          "resource": "CPU",
+          "cost": "0.05844171"
+        },
+        {
+          "object_id": "ap-4gy3ezs68TDhuH6Ru96gTv",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00379929"
+        },
+        {
+          "object_id": "ap-4gy3ezs68TDhuH6Ru96gTv",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.03626147"
+        },
+        {
+          "object_id": "ap-4gy3ezs68TDhuH6Ru96gTv",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "4.11568302"
+        },
+        {
+          "object_id": "ap-4gy3ezs68TDhuH6Ru96gTv",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00977492"
+        },
+        {
+          "object_id": "ap-IwQiB29msutWPSLL2j3AqC",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00188522"
+        },
+        {
+          "object_id": "ap-IwQiB29msutWPSLL2j3AqC",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.01861730"
+        },
+        {
+          "object_id": "ap-IwQiB29msutWPSLL2j3AqC",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "2.48820012"
+        },
+        {
+          "object_id": "ap-IwQiB29msutWPSLL2j3AqC",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.02894370"
+        },
+        {
+          "object_id": "ap-KHq1aY8wSQJTB9UfLnzAXM",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00004603"
+        },
+        {
+          "object_id": "ap-KHq1aY8wSQJTB9UfLnzAXM",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00007227"
+        },
+        {
+          "object_id": "ap-KHq1aY8wSQJTB9UfLnzAXM",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00100612"
+        },
+        {
+          "object_id": "ap-L0Mo4PXMkhDhfLRQmq8Kn9",
+          "description": "hf-tag-sha",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "1.2E-7"
+        },
+        {
+          "object_id": "ap-L0Mo4PXMkhDhfLRQmq8Kn9",
+          "description": "hf-tag-sha",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "8.0E-7"
+        },
+        {
+          "object_id": "ap-L0Mo4PXMkhDhfLRQmq8Kn9",
+          "description": "hf-tag-sha",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00000471"
+        },
+        {
+          "object_id": "ap-RdPgQmVbliIMEib55rmwnr",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.02858647"
+        },
+        {
+          "object_id": "ap-RdPgQmVbliIMEib55rmwnr",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00083851"
+        },
+        {
+          "object_id": "ap-RdPgQmVbliIMEib55rmwnr",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "0.22641713"
+        },
+        {
+          "object_id": "ap-RdPgQmVbliIMEib55rmwnr",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00498751"
+        },
+        {
+          "object_id": "ap-TXLjYpBaqyCpLgsgR3HGla",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00129185"
+        },
+        {
+          "object_id": "ap-TXLjYpBaqyCpLgsgR3HGla",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00139074"
+        },
+        {
+          "object_id": "ap-TXLjYpBaqyCpLgsgR3HGla",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "0.38445560"
+        },
+        {
+          "object_id": "ap-TXLjYpBaqyCpLgsgR3HGla",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00465854"
+        },
+        {
+          "object_id": "ap-TzgPLO8d7PM2FV3nfYn789",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00654693"
+        },
+        {
+          "object_id": "ap-TzgPLO8d7PM2FV3nfYn789",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.01772984"
+        },
+        {
+          "object_id": "ap-TzgPLO8d7PM2FV3nfYn789",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "2.61929064"
+        },
+        {
+          "object_id": "ap-TzgPLO8d7PM2FV3nfYn789",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.01346336"
+        },
+        {
+          "object_id": "ap-a31LH8mriRtTWQyl5tlDps",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00667410"
+        },
+        {
+          "object_id": "ap-a31LH8mriRtTWQyl5tlDps",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.02556537"
+        },
+        {
+          "object_id": "ap-a31LH8mriRtTWQyl5tlDps",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "3.47543743"
+        },
+        {
+          "object_id": "ap-a31LH8mriRtTWQyl5tlDps",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.02054011"
+        },
+        {
+          "object_id": "ap-d4nbhG22GaIrRzjfmrZWIB",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00782593"
+        },
+        {
+          "object_id": "ap-d4nbhG22GaIrRzjfmrZWIB",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.05067767"
+        },
+        {
+          "object_id": "ap-d4nbhG22GaIrRzjfmrZWIB",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "6.00639784"
+        },
+        {
+          "object_id": "ap-d4nbhG22GaIrRzjfmrZWIB",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.02027089"
+        },
+        {
+          "object_id": "ap-jCC90KSe4teAsrSwlUG2Oe",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.23988118"
+        },
+        {
+          "object_id": "ap-jCC90KSe4teAsrSwlUG2Oe",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00911219"
+        },
+        {
+          "object_id": "ap-jCC90KSe4teAsrSwlUG2Oe",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00259784"
+        },
+        {
+          "object_id": "ap-o49z8XJ9wGcCh5UyBFi4ru",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00521599"
+        },
+        {
+          "object_id": "ap-o49z8XJ9wGcCh5UyBFi4ru",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.04715920"
+        },
+        {
+          "object_id": "ap-o49z8XJ9wGcCh5UyBFi4ru",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "5.20045377"
+        },
+        {
+          "object_id": "ap-o49z8XJ9wGcCh5UyBFi4ru",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.02206030"
+        },
+        {
+          "object_id": "ap-pE8IsEOoJahCRA1v9fPZLW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00424185"
+        },
+        {
+          "object_id": "ap-pE8IsEOoJahCRA1v9fPZLW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00657455"
+        },
+        {
+          "object_id": "ap-pE8IsEOoJahCRA1v9fPZLW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "0.91520057"
+        },
+        {
+          "object_id": "ap-pE8IsEOoJahCRA1v9fPZLW",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00343128"
+        },
+        {
+          "object_id": "ap-v8KrNMBk9JAYtkryjcIUTR",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000248"
+        },
+        {
+          "object_id": "ap-v8KrNMBk9JAYtkryjcIUTR",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00002856"
+        },
+        {
+          "object_id": "ap-v8KrNMBk9JAYtkryjcIUTR",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00108465"
+        },
+        {
+          "object_id": "ap-vw0Wd49tqrSHZPiEeBCKWb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00763309"
+        },
+        {
+          "object_id": "ap-vw0Wd49tqrSHZPiEeBCKWb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00120088"
+        },
+        {
+          "object_id": "ap-vw0Wd49tqrSHZPiEeBCKWb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "H100",
+          "cost": "0.32651664"
+        },
+        {
+          "object_id": "ap-vw0Wd49tqrSHZPiEeBCKWb",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00500218"
+        },
+        {
+          "object_id": "ap-zx7R9t7dV9dFNKfrjrSt6x",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000249"
+        },
+        {
+          "object_id": "ap-zx7R9t7dV9dFNKfrjrSt6x",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00013412"
+        },
+        {
+          "object_id": "ap-zx7R9t7dV9dFNKfrjrSt6x",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-04T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00288406"
+        },
+        {
+          "object_id": "ap-4y3Ht9QtrZH4U66Kv2lOGL",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-06T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.01774822"
+        },
+        {
+          "object_id": "ap-4y3Ht9QtrZH4U66Kv2lOGL",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-06T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00067817"
+        },
+        {
+          "object_id": "ap-4y3Ht9QtrZH4U66Kv2lOGL",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-06T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00698950"
+        },
+        {
+          "object_id": "ap-fHor7JSMjC1Rqrr04p3mJU",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-06T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00026760"
+        },
+        {
+          "object_id": "ap-fHor7JSMjC1Rqrr04p3mJU",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-06T00:00:00",
+          "resource": "H100",
+          "cost": "0.13346642"
+        },
+        {
+          "object_id": "ap-fHor7JSMjC1Rqrr04p3mJU",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-06T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00142953"
+        },
+        {
+          "object_id": "ap-SloUGDge2910aFnezn5G9e",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-08T00:00:00",
+          "resource": "Network Egress",
+          "cost": "9.3E-7"
+        },
+        {
+          "object_id": "ap-SloUGDge2910aFnezn5G9e",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-08T00:00:00",
+          "resource": "Memory",
+          "cost": "0.02248522"
+        },
+        {
+          "object_id": "ap-SloUGDge2910aFnezn5G9e",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-08T00:00:00",
+          "resource": "H100",
+          "cost": "5.49360016"
+        },
+        {
+          "object_id": "ap-SloUGDge2910aFnezn5G9e",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-08T00:00:00",
+          "resource": "CPU",
+          "cost": "0.06112966"
+        },
+        {
+          "object_id": "ap-gfHI99YsNo2B7xkZ6q1A2T",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-08T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00003111"
+        },
+        {
+          "object_id": "ap-gfHI99YsNo2B7xkZ6q1A2T",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-08T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00070590"
+        },
+        {
+          "object_id": "ap-6aGu0CJrxADmgvlT9rsb2x",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Network Egress",
+          "cost": "7E-8"
+        },
+        {
+          "object_id": "ap-6aGu0CJrxADmgvlT9rsb2x",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00207640"
+        },
+        {
+          "object_id": "ap-6aGu0CJrxADmgvlT9rsb2x",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "H100",
+          "cost": "0.01721630"
+        },
+        {
+          "object_id": "ap-6aGu0CJrxADmgvlT9rsb2x",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00088746"
+        },
+        {
+          "object_id": "ap-6qWhiQa1intsdyOaTCEnom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Network Egress",
+          "cost": "1.8E-7"
+        },
+        {
+          "object_id": "ap-6qWhiQa1intsdyOaTCEnom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Memory",
+          "cost": "0.10017609"
+        },
+        {
+          "object_id": "ap-6qWhiQa1intsdyOaTCEnom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "H100",
+          "cost": "0.83924071"
+        },
+        {
+          "object_id": "ap-6qWhiQa1intsdyOaTCEnom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "CPU",
+          "cost": "0.03710112"
+        },
+        {
+          "object_id": "ap-95J9LgDE4lPDUfGkl2kR2M",
+          "description": "halo-make-public",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000272"
+        },
+        {
+          "object_id": "ap-95J9LgDE4lPDUfGkl2kR2M",
+          "description": "halo-make-public",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00000222"
+        },
+        {
+          "object_id": "ap-95J9LgDE4lPDUfGkl2kR2M",
+          "description": "halo-make-public",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00001314"
+        },
+        {
+          "object_id": "ap-TiAfQfzb19W7SN87TUGuxJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Network Egress",
+          "cost": "1.7E-7"
+        },
+        {
+          "object_id": "ap-TiAfQfzb19W7SN87TUGuxJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Memory",
+          "cost": "0.00928562"
+        },
+        {
+          "object_id": "ap-TiAfQfzb19W7SN87TUGuxJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "H100",
+          "cost": "0.07760876"
+        },
+        {
+          "object_id": "ap-TiAfQfzb19W7SN87TUGuxJ",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "CPU",
+          "cost": "0.00356005"
+        },
+        {
+          "object_id": "ap-h1aTwxR2LKyXpgbC9xDbom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Network Egress",
+          "cost": "1.8E-7"
+        },
+        {
+          "object_id": "ap-h1aTwxR2LKyXpgbC9xDbom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Memory",
+          "cost": "0.11985583"
+        },
+        {
+          "object_id": "ap-h1aTwxR2LKyXpgbC9xDbom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "H100",
+          "cost": "1.00426073"
+        },
+        {
+          "object_id": "ap-h1aTwxR2LKyXpgbC9xDbom",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "CPU",
+          "cost": "0.04429047"
+        },
+        {
+          "object_id": "ap-kr7dHt7IshoOJuURaLKGWS",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Network Egress",
+          "cost": "0.00000286"
+        },
+        {
+          "object_id": "ap-kr7dHt7IshoOJuURaLKGWS",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "Memory",
+          "cost": "0.08971731"
+        },
+        {
+          "object_id": "ap-kr7dHt7IshoOJuURaLKGWS",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "H100",
+          "cost": "0.75173291"
+        },
+        {
+          "object_id": "ap-kr7dHt7IshoOJuURaLKGWS",
+          "description": "fiche-prouvee-native-host",
+          "environment": "main",
+          "interval_start": "2026-12-09T00:00:00",
+          "resource": "CPU",
+          "cost": "0.03315335"
+        }
+      ]
+    }
+  ],
+  "calculations_from_source_rows": {
+    "arithmetic": "Decimal arithmetic on the returned cost strings, without rounding or price estimates",
+    "all_report_application_rows_count": 77,
+    "all_report_application_rows_before_credits_usd": "55.57940780",
+    "halo_named_application_rows_count": 69,
+    "halo_named_application_rows_before_credits_usd": "55.57935756",
+    "halo_named_selection": "description starts with halo-, fiche-prouvee-, or fp-",
+    "generic_hf_helper_rows_count": 8,
+    "generic_hf_helper_rows_before_credits_usd": "0.00005024",
+    "generic_hf_helper_attribution": "Retained in the full workspace report but excluded from the Halo-named subtotal because names alone do not prove project ownership.",
+    "by_application_description_usd": {
+      "fiche-prouvee-native-host": "44.25478553",
+      "fiche-prouvee-native-reveal": "9.37116320",
+      "halo-cpucheck-natif3": "0.34569847",
+      "fp-publish-dataset": "0.00104473",
+      "hf-check-ds": "0.00001535",
+      "halo-j3-base": "0.70734291",
+      "halo-j3-eval": "0.30410484",
+      "hf-tag-sha": "0.00000956",
+      "halo-j3-smoke": "0.15061165",
+      "halo-j3-sft": "0.24543237",
+      "halo-cpucheck-natif2": "0.13741592",
+      "hf-whoami": "0.00001330",
+      "hf-ds-sha": "0.00000819",
+      "hf-model-check": "0.00000384",
+      "halo-j3": "0.00553583",
+      "halo-cpucheck-natif": "0.04913867",
+      "halo-j3-merge": "0.00706536",
+      "halo-make-public": "0.00001808"
+    },
+    "resource_report_totals_usd": {
+      "Network Egress": "0.91167488",
+      "Memory": "0.92942733",
+      "H100": "51.86012277",
+      "CPU": "1.05237969",
+      "L40S": "0.82580325"
+    },
+    "resource_report_sum_usd": "55.57940792",
+    "resource_report_minus_application_report_usd": "1.2E-7",
+    "summary_breakdown_sum_usd": "56.78780410",
+    "summary_metered_cost_minus_report_plus_summary_volumes_usd": "0.14226704"
+  },
+  "interpretation": [
+    "The detailed application report is before credits, reservations and network-egress allowance. It includes CPU, memory, H100, historical L40S usage and network egress, but no volume storage rows.",
+    "The summary is workspace-wide; it separately returns metered cost, billed cost, adjustments and resource breakdown. Its metered cost is not presented here as an independently reconciled Halo total.",
+    "The December cycle is still open. The detailed and summary figures do not exactly reconcile, including a 0.14226704 USD difference between summary metered cost and the detailed app sum plus summary volumes. The resource-level and app-level report sums also differ by 0.00000012 USD.",
+    "Modal documents possible collection delays. Such delays may contribute to these discrepancies, but their specific cause was not established; no discrepancy was silently corrected.",
+    "The project subtotal is therefore the verified reported usage of explicitly Halo-named apps at collection time, not the final project bill. It excludes generic HF helpers and workspace storage."
+  ],
+  "documentation": [
+    {
+      "url": "https://modal.com/docs/guide/billing",
+      "checked_on": "2026-12-09",
+      "sections": [
+        "Generating billing reports",
+        "Billing frequency and incremental billing"
+      ],
+      "meaning": "Granular reports exclude credits and allowances; collection delays are possible; monthly billing cycle."
+    },
+    {
+      "url": "https://modal.com/docs/sdk/py/latest/Workspace#billingsummary",
+      "checked_on": "2026-12-09",
+      "meaning": "metered_cost is before adjustments; billed_cost includes adjustments; summary is workspace-wide for one monthly cycle."
+    }
+  ]
+}

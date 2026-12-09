@@ -1254,3 +1254,7 @@ def test_withdrawn_whitecircle_cli_commands_refuse_in_process_and_in_a_fresh_int
     assert "withdrawn before the test draw" in completed.stderr
     assert "sentinel reached" not in completed.stderr + completed.stdout
     assert not any(tmp_path.iterdir())
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

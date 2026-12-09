@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 
 def test_checkout_examples_wins_over_installed_package(tmp_path):
     root = Path(__file__).resolve().parents[3]
@@ -24,3 +26,7 @@ def test_checkout_examples_wins_over_installed_package(tmp_path):
         check=True,
     )
     assert Path(result.stdout.strip()) == root / "examples/fiche_prouvee/fiche_prouvee/data.py"
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

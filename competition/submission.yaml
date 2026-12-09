@@ -51,7 +51,7 @@ finetune:
   eval_data: "examples/fiche_prouvee/published-seeds.json; regenerate with examples/fiche_prouvee/generate.py and verify sealed-commitments.json"
   post: ""
 partner:
-  used: "Modal: native Halo SFT on H100 (ap-l79RG2P3TgeagfXxeP5crW), CPU checkpoint merge (ap-RGRYZjMpt7bWJbBPOmmWub), evaluation (ap-Ws0tq3zSIYHpMsU5X0l9Wk), cached models and resumable output volumes. Recorded training loop: 69 steps, 141 seconds; this is not total billable job time. Complete spend reconciliation remains outstanding."
+  used: "Modal: native Halo SFT on H100 (ap-l79RG2P3TgeagfXxeP5crW), CPU checkpoint merge (ap-RGRYZjMpt7bWJbBPOmmWub), evaluation (ap-Ws0tq3zSIYHpMsU5X0l9Wk), cached models and resumable output volumes. Recorded training loop: 69 steps, 141 seconds; this is not total billable job time. Verified reported usage for 69 Halo-named applications: USD 55.57935756 before credits, activity December 3-9, 2026; captured December 9 at 09:30 UTC by modal billing report for December 1 inclusive to December 10 exclusive. Source: competition/artifacts/submission/modal-usage-0912.json. This covers attempts and replays, excludes USD 0.00005024 of generic HF helpers and workspace storage, and is an open-cycle usage snapshot, not a finalized project invoice. The workspace summary reports USD 56.78541463 before adjustments and does not fully reconcile with the detailed report. Modal provided the required H100 and isolated, reproducible jobs."
   url: "https://github.com/Powlisher/halo"
   video: ""
 final_review: false
@@ -93,7 +93,7 @@ extra:
   image: "public.ecr.aws/whitecircle/halo:hopper-1.3.0"
   dependency_decision: "SFT and synthetic eval use the official Halo image without installing packages. XGrammar 0.2.9 is OUTSIDE that image and only needed for real-page constrained evaluation; install separately for that evaluation as the FAQ permits. No pyproject.toml or uv.lock change."
   public_branch: "remise-0812 (publication pending)"
-  publication_status: "Public branch publication is pending. The model Powlisher/qwen3-4b-fiche-prouvee and dataset Powlisher/fiche-prouvee-sft have been public since December 9, 2026; anonymous HTTP 200 was verified for both repositories, the pinned candidate revision and the training data, whose SHA-256 matches the registered value. Publication links are added at submission time; writeup, X post and agent trajectories are pending."
+  publication_status: "The Hub repository's default branch holds the rejected natif11 retrain (a63e5b52…); always pass revision=1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d. Public branch publication is pending. The model Powlisher/qwen3-4b-fiche-prouvee and dataset Powlisher/fiche-prouvee-sft have been public since December 9, 2026; anonymous HTTP 200 was verified for both repositories, the pinned candidate revision and the training data, whose SHA-256 matches the registered value. Publication links are added at submission time; writeup, X post and agent trajectories are pending."
   real_test_base_constrained: "44/60; principal baseline, original episodes"
   real_test_base_guided: "original 44/60; removal 37/60; neutral 49/60"
   real_test_model: "29/60; original episodes"

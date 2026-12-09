@@ -1,0 +1,104 @@
+{
+  "checked_on_utc": "2026-12-09",
+  "environment": {
+    "scope": "Local macOS ARM64 CPU checks, outside the official Halo image; no GPU or remote job",
+    "python": "3.12.13",
+    "pytest": "9.0.3",
+    "torch": "2.11.0",
+    "transformers": "5.4.0",
+    "huggingface_hub": "1.8.0",
+    "xgrammar": "0.2.9",
+    "apache_tvm_ffi": "0.1.16",
+    "pytest_plugins_autoload": false,
+    "temporary_dependencies": "pytest, xgrammar and apache-tvm-ffi supplied from temporary local directories; the latter two installed from the existing offline cache"
+  },
+  "full_requested_suite": {
+    "command": "python3.12 -m pytest -m cpu tests/cpu/fiche_prouvee tests/cpu/conventions",
+    "returncode": 2,
+    "collection_errors": 43,
+    "warnings": 2,
+    "seconds": 6.42,
+    "conditions": [
+      "PYTHONDONTWRITEBYTECODE=1",
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
+      "HF_HUB_OFFLINE=1",
+      "TRANSFORMERS_OFFLINE=1",
+      "PYTHONPATH includes temporary test dependencies"
+    ],
+    "causes": [
+      "Local Transformers lacks use_kernel_func_from_hub_with_fallback, Cohere2MoeConfig and DistributedConfig required by Halo",
+      "Missing accelerate, ray, sentence_transformers and trl"
+    ],
+    "meaning": "Collection stopped before test execution; this is not a passing full-suite result"
+  },
+  "fiche_prouvee_suite": {
+    "command": "python3.12 -m pytest -m cpu tests/cpu/fiche_prouvee",
+    "returncode": 1,
+    "passed": 524,
+    "failed": 6,
+    "skipped": 1,
+    "warnings": 2,
+    "seconds": 32.06,
+    "conditions": [
+      "PYTHONDONTWRITEBYTECODE=1",
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
+      "TRANSFORMERS_OFFLINE=1",
+      "HF_HUB_DISABLE_IMPLICIT_TOKEN=1",
+      "PYTHONPATH includes temporary test dependencies; HF_HUB_OFFLINE not set"
+    ],
+    "failures": [
+      "tests/cpu/fiche_prouvee/test_diagnose_no_torch.py::test_diagnose_imports_and_runs_when_torch_is_unavailable",
+      "tests/cpu/fiche_prouvee/test_general_guard.py::test_real_scorer_preflight_uses_official_bfcl_and_fixed_references",
+      "tests/cpu/fiche_prouvee/test_general_guard.py::test_preflight_refuses_non_official_bfcl",
+      "tests/cpu/fiche_prouvee/test_general_guard.py::test_cpu_rescore_reads_persisted_generations_without_model_loading",
+      "tests/cpu/fiche_prouvee/test_modal_light_imports.py::test_modal_reveal_remote_import_defers_freeze_check_but_function_checks_embedded_revision",
+      "tests/cpu/fiche_prouvee/test_publish_hf.py::test_documented_module_command_is_executable_from_repository_root"
+    ],
+    "causes": [
+      "Three scorer preflight/rescore failures: nltk is unavailable",
+      "Modal reveal test: Linux /dev/shm is absent on macOS",
+      "Two subprocess import checks fail in the host dependency environment; publish_hf reports missing huggingface_hub"
+    ],
+    "skip": "HALO_TEST_NETWORK is not enabled; pinned tqdm-multiprocess integration not run"
+  },
+  "host_convention_selection": {
+    "command": "python3.12 -m pytest -m cpu tests/cpu/fiche_prouvee --ignore=tests/cpu/fiche_prouvee/test_real_pages.py tests/cpu/conventions/test_bench_band.py tests/cpu/conventions/test_docs_link_check.py tests/cpu/conventions/test_env_var_catalogue.py tests/cpu/conventions/test_figure_manifest.py tests/cpu/conventions/test_gpu_harness_conventions.py tests/cpu/conventions/test_hosted_conventions_are_stdlib.py tests/cpu/conventions/test_import_layering.py tests/cpu/conventions/test_logger_form.py tests/cpu/conventions/test_messages_name_symbols.py tests/cpu/conventions/test_move_kit.py tests/cpu/conventions/test_package_inits.py tests/cpu/conventions/test_references_resolve.py tests/cpu/conventions/test_sensitive_label.py tests/cpu/conventions/test_test_conventions.py",
+    "total_run": {
+      "returncode": 1,
+      "passed": 664,
+      "failed": 7,
+      "skipped": 1,
+      "warnings": 2,
+      "subtests_passed": 4046,
+      "seconds": 95.44
+    },
+    "conventions_only": {
+      "files": [
+        "test_bench_band.py",
+        "test_docs_link_check.py",
+        "test_env_var_catalogue.py",
+        "test_figure_manifest.py",
+        "test_gpu_harness_conventions.py",
+        "test_hosted_conventions_are_stdlib.py",
+        "test_import_layering.py",
+        "test_logger_form.py",
+        "test_messages_name_symbols.py",
+        "test_move_kit.py",
+        "test_package_inits.py",
+        "test_references_resolve.py",
+        "test_sensitive_label.py",
+        "test_test_conventions.py"
+      ],
+      "passed": 185,
+      "failed": 0,
+      "subtests_passed": 4046
+    },
+    "note": "All seven failures belonged to fiche_prouvee. One was caused by the globally imposed HF_HUB_OFFLINE flag conflicting with the budget test; it passes in the subsequent fiche_prouvee run without that flag. The other six persist there."
+  },
+  "ruff": {
+    "version": "0.9.10 (uv.lock pin)",
+    "command": "ruff check tests/cpu/fiche_prouvee/test_examples_package.py tests/cpu/fiche_prouvee/test_prepare_local.py tests/cpu/fiche_prouvee/test_real_budget_cut.py tests/cpu/fiche_prouvee/test_real_pages.py tests/cpu/fiche_prouvee/test_general_guard.py",
+    "returncode": 0
+  },
+  "remaining_format_finding": "ruff 0.9.10 format --check requests a quote-style change in test_general_guard.py unrelated to this diff; reproduced on its HEAD version and left unchanged."
+}

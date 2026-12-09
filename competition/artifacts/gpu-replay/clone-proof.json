@@ -1,6 +1,6 @@
 {
   "source_commit": "7de90538e31f81555fc1c67a709fb8336fad7d9c",
-  "clone_command": "git clone --no-local --single-branch --branch remise-0812 /Users/pauldemarecaux/halo-concours/remise-wt /tmp/halo-rejeu-0912/clone",
+  "clone_command": "git clone --no-local --single-branch --branch remise-0812 <local-worktree> /tmp/halo-rejeu-0912/clone",
   "initial_status": "clean",
   "files_sha256": {
     "competition/train.sh": "8d6d33b7342366f8a1518ea82ddf87f8a077e933e18dcfaa079a59776c630729",

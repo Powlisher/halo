@@ -30,3 +30,7 @@ def test_bad_local_source_cannot_replace_output(tmp_path):
     with pytest.raises(RuntimeError, match="SHA-256 mismatch"):
         prepare_training_data.prepare(source=source, output=output)
     assert output.read_bytes() == b"existing bytes\n"
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
