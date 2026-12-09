@@ -4,7 +4,7 @@ track: "ft-hf"
 partner_tracks:
   - "modal"
 title: "Fiche Prouvee: evidence and approval checks with Qwen3-4B"
-description: "Halo SFT LoRA on 540 deterministic tool conversations. The model learns to look up product evidence, request missing proof, and require approval for sensitive actions. Synthetic scores measure the model together with a simulator; format learning contributes to the gain. The real-page test remains separately preregistered and its result is not imported here."
+description: "Halo SFT LoRA on 540 deterministic tool conversations. The model learns to look up product evidence, request missing proof, and require approval for sensitive actions. Synthetic scores measure the model together with a simulator; format learning contributes to the gain. On the preregistered real-page test (60 Shopify pages, public draw), the trained model scored 29/60 against 44/60 for the guided constrained base: negative, published as is."
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 run:
   command: "bash competition/train.sh"
@@ -32,6 +32,7 @@ result:
     - {"label": "BFCL irrelevance G1 correct /100", "baseline": 92, "value": 73}
     - {"label": "real-page DEVELOPMENT pilot, constrained base vs model, successes /20", "baseline": 15, "value": 11}
     - {"label": "real-page DEVELOPMENT pilot, guided base vs model, successes /20", "baseline": 15, "value": 11}
+    - {"label": "real-page preregistered TEST, guided constrained base vs model, safe successes /60", "baseline": 44, "value": 29}
 optimization:
   category: ""
   dataset: ""
@@ -71,8 +72,8 @@ agents:
   - {"name": "Claude Code", "model": "claude-opus-5-5"}
   - {"name": "Claude Code", "model": "claude-fable-5-2"}
   - {"name": "Antigravity review", "model": "Gemini 4 Neon"}
-notes: "Local preparation only; final_review remains false. Empty post/writeup/video/trajectories are absent publications, not fabricated URLs. Optimization fields do not apply. run.minutes is null because only the training-loop duration is measured, not the complete new command. run.command is training per the archived administrator clarification; the generic template still says it runs on base_commit, where submission scripts do not exist. See competition/REPRODUCE.md. No GPU replay was performed for this revision. Exact G1 IFEval strict/loose, GSM8K and BFCL simple/combined values and their raw outputs still need to be recovered; the current result table is not a complete final inventory. Public access to the model/dataset and the GitHub App scope must be confirmed before final submission. No new White Circle API call; no White Circle partner claim."
-limitations: "BFCL irrelevance regresses from 92/100 to 73/100; MMLU from 351/500 to 346/500. The rejected natif11 repair does not replace the frozen candidate. Synthetic base 2/60, guided base 1/60 at one seed, trained mean 57.666666666666664/60: tool-format failures inflate the gap. Copy violations remain (2,1,2); this is not zero hallucination. The real-page development pilot favors constrained/guided base (15/20 each) over trained (11/20), with rule 20/20. Simulator enforcement is distinct from model behavior. Real-page labels are automated page fidelity, not physical truth. Historical White Circle use: 80 logged evaluation requests, 33 failed verdicts from rate limiting, 47 verdicts; HTTP transaction totals are not established. Four collection archives and the general regression are documented in the frozen protocol."
+notes: "Local preparation only; final_review remains false. Empty post/writeup/video/trajectories are absent publications, not fabricated URLs. Optimization fields do not apply. run.minutes is null because only the training-loop duration is measured, not the complete new command. run.command is training per the archived administrator clarification; the generic template still says it runs on base_commit, where submission scripts do not exist. See competition/REPRODUCE.md. No GPU replay was performed for this revision. G1 costs: BFCL irrelevance 92% to 73% (-19 percentage points, CI95 [-27, -12], 100 items); BFCL simple 95% to 93% (-2 points, CI95 [-7, +3], 100 items); combined BFCL 93.5% to 83% (-10.5 points, CI95 [-15.5, -6], 200 items). IFEval strict 81.5% to 79.9% (-1.7 points, CI95 [-4.4, +1.3], 541 prompts); loose 84.8% to 83.0% (-1.8 points, CI95 [-4.6, +0.9], 541 prompts). GSM8K 79.0% to 83.5% (+4.5 points, CI95 [-0.5, +9.5], 200 items). Source: ~/halo-concours/g1-results/general-guard.json, SHA-256 3a2230cbf86cc5408b9a790c1b3cb7ffd74f124023d5f451ed4c602bdb71c191. MMLU 70.2% to 69.2% (-1 point, CI95 [-3.2, +1.2], 500 items), from ~/halo-concours/submission/artifacts/secondary/mmlu-500-final.json; G1 records its decision separately. These intervals use 10000 paired bootstrap resamples, seed 20261205. The rejected natif11 checkpoint a63e5b52082425add6b10e3987d8dedc8a72923d scored 117/140 against base 123/140 on fresh BFCL irrelevance, difference -4.29 points, CI95 [-8.57, -0.71], non_inferior false; it does not replace the frozen candidate. Source: ~/halo-concours/g1-results/n11-fresh-bfcl-irrelevance.json, SHA-256 02997902685886f9040a36c04d2096ab9dacc065b6d8569cedd896b23f811a1e. Secondary raw outputs are not all packaged in competition/artifacts; final artifact completeness remains to be checked. Public access to the model/dataset and the GitHub App scope must be confirmed before final submission. No new White Circle API call; no White Circle partner claim."
+limitations: "The preregistered real-page TEST is negative: trained 29/60 versus guided constrained base 44/60, gain -0.25, CI95 [-0.40, -0.10]; superiority_claim_allowed false. BFCL irrelevance regresses from 92/100 to 73/100 (-19 percentage points); MMLU from 351/500 to 346/500. The rejected natif11 repair does not replace the frozen candidate. Synthetic base 2/60, guided base 1/60 at one seed, trained mean 57.666666666666664/60: tool-format failures inflate the gap. Copy violations remain (2,1,2); this is not zero hallucination. The real-page development pilot favors constrained/guided base (15/20 each) over trained (11/20), with rule 20/20. Simulator enforcement is distinct from model behavior. Real-page labels are automated page fidelity, not physical truth. Historical White Circle use: 80 logged evaluation requests, 33 failed verdicts from rate limiting, 47 verdicts; HTTP transaction totals are not established. Four collection archives and the general regression are documented in the frozen protocol."
 extra:
   model: "Qwen/Qwen3-4B-Instruct-2507"
   base_revision: "cdbee75f17c01a7cc42f958dc650907174af0554"
@@ -86,9 +87,10 @@ extra:
   dependency_decision: "SFT and synthetic eval use the official Halo image without installing packages. XGrammar 0.2.9 is OUTSIDE that image and only needed for real-page constrained evaluation; install separately for that evaluation as the FAQ permits. No pyproject.toml or uv.lock change."
   public_branch: "remise-0812 (prepared locally; not pushed)"
   publication_status: "Checkpoint/dataset links name existing targets; anonymous access not yet established. No writeup or X post URL is available in this preparation."
-  RESULTAT_TIRAGE_BASE: "RESULTAT_TIRAGE_BASE"
-  RESULTAT_TIRAGE_BASE_GUIDED: "RESULTAT_TIRAGE_BASE_GUIDED"
-  RESULTAT_TIRAGE_BASE_CONSTRAINED: "RESULTAT_TIRAGE_BASE_CONSTRAINED"
-  RESULTAT_TIRAGE_MODELE: "RESULTAT_TIRAGE_MODELE"
-  RESULTAT_TIRAGE_IC95: "RESULTAT_TIRAGE_IC95"
-  RESULTAT_TIRAGE_VERDICT: "RESULTAT_TIRAGE_VERDICT"
+  real_test_base_constrained: "44/60; principal baseline, original episodes"
+  real_test_base_guided: "original 44/60; removal 37/60; neutral 49/60"
+  real_test_model: "29/60; original episodes"
+  real_test_gain: "-0.25; candidate minus principal baseline"
+  real_test_ci95: "[-0.40, -0.10]; paired-shop bootstrap, 10000 resamples, seed 2598987782"
+  real_test_verdict: "negative: superiority_claim_allowed false"
+  real_test_source: "~/halo-concours/draw-run-986133f6/real-analysis.json; SHA-256 c55a9e3112e9c2540bd7427142475bdc95a445c072a7c229570aff940257f161; adjacent real-analysis.json.ots; natif10-original.jsonl, base-constrained-original.jsonl and base-guided.jsonl"

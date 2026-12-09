@@ -1,5 +1,9 @@
 # Fiche Prouvée
 
+The preregistered real-page TEST is negative: trained model 29/60 against
+44/60 for the guided constrained base on 60 Shopify pages from the public draw.
+The gain is -0.25, with CI95 [-0.40, -0.10]; superiority_claim_allowed is false.
+
 Track: `ft-hf`. Best-use track: `modal`. Team lead: @Powlisher.
 Base model: `Qwen/Qwen3-4B-Instruct-2507`. Final public branch prepared here:
 `Powlisher/halo:remise-0812`; it has not been pushed. `final_review` is false.
@@ -18,11 +22,12 @@ at inference seed 1 only, and the trained model scores 57, 58 and 58/60 at seeds
 1, 2 and 3. Its mean is 57.666666666666664/60. These are repeated decodings,
 not independent training runs. Tool-format failures contribute to the base gap;
 simulator enforcement must be distinguished from the model's decisions.
-BFCL irrelevance regresses from 92/100 to 73/100, and MMLU from 351/500 to
-346/500. On the separate real-page development pilot, trained scores 11/20,
-constrained base and guided base 15/20 each. Real-test figures remain
-`RESULTAT_TIRAGE_MODELE`, `RESULTAT_TIRAGE_BASE_CONSTRAINED`,
-`RESULTAT_TIRAGE_BASE_GUIDED` and `RESULTAT_TIRAGE_IC95`.
+BFCL irrelevance regresses from 92/100 to 73/100 (-19 percentage points),
+and MMLU from 351/500 to 346/500. On the separate real-page development pilot, trained scores 11/20,
+constrained base and guided base 15/20 each. On the preregistered TEST, the
+secondary guided base scores 44/60 original, 37/60 removal and 49/60 neutral.
+The principal interval uses 10,000 paired-shop bootstrap resamples, seed
+2598987782. Sources and the timestamp receipt are in [REPRODUCE.md](REPRODUCE.md).
 
 ## How to reproduce
 

@@ -54,7 +54,6 @@ TrainingArguments defaults to 42 and TRL 1.14.2 SFTConfig does not override it.
 Halo applies that seed and uses it for the dataloader when `data_seed` is unset.
 The explicit replay seed therefore matches the configuration-derived historical
 value. It is not a value printed in the old log. Inference seeds 1/2/3 are separate.
-The old writeup's training `--seed=1` must be corrected before publication.
 The recorded run produced 184 packs, 69 optimizer steps and `checkpoint-69`.
 The merge command fails if that checkpoint is absent; investigate any difference.
 
@@ -87,10 +86,19 @@ with `--fresh-seed 20261205`. This yields a different measurement.
 The synthetic historical logs and aggregate are in [artifacts/synthetic](artifacts/synthetic).
 Secondary historical measurements have provenance in
 [artifacts/secondary-evidence.json](artifacts/secondary-evidence.json).
-They do not supply the pending real-page result. Its explicit
-`RESULTAT_TIRAGE_*` fields live under `extra` so the schema's numeric result
-fields remain numeric. The real-test scripts, preregistration and anchor are
-unchanged; no real-test command or data was executed or opened for this preparation.
+The completed real-page TEST records are in the local directory
+`~/halo-concours/draw-run-986133f6/`: `natif10-original.jsonl`,
+`base-constrained-original.jsonl`, `base-guided.jsonl` and `real-analysis.json`.
+The analysis SHA-256 is
+`c55a9e3112e9c2540bd7427142475bdc95a445c072a7c229570aff940257f161`;
+its OpenTimestamps receipt is `real-analysis.json.ots` in the same directory.
+These local files must accompany the result for independent review; they are
+not packaged in this checkout. The manifest records the verified counts,
+gain, interval, bootstrap settings, negative verdict and source under `extra`,
+and the principal baseline/model counts in `result.points`.
+This preparation reads the completed analysis and JSONL records without rerunning
+the real-page evaluation. The real-test scripts, preregistration and anchor are
+unchanged.
 
 ## Dependencies and package resolution
 
