@@ -38,7 +38,8 @@ timestamp receipt, G1 reports and MMLU report, with SHA-256 verification command
 
 The December 9, 2026 seed-1 replay after public release completed with candidate
 57/60, 0 invalid and 0 invented-claim occurrences in 0 episodes
-(historical: 57/60, 0 and 0). Earlier base replay: 2/60. One candidate attempt
+(historical: 57/60, 0 and 0). Before publication, the base replay scored 2/60
+and was not rerun. One candidate attempt
 after publication, no retry; the earlier HTTP 401 failure remains archived.
 [REPRODUCE.md](REPRODUCE.md) records timings, costs and evidence.
 
@@ -62,7 +63,8 @@ Real-test GPU/XGrammar integration remains unverified.
 Halo 1.3.0, Qwen3-4B-Instruct-2507, Transformers, TRL, PEFT and Accelerate;
 XGrammar 0.2.9 for the separate real-page constrained comparator. Versions and
 third-party evaluation datasets are listed in `submission.yaml`. Modal ran the
-training, merge and evaluations in isolated, reproducible jobs on the required H100.
+H100 training, CPU checkpoint merging, and evaluations on H100 and L40S
+in isolated, reproducible jobs.
 Reported usage for 69 Halo-named applications totals USD 55.57935756 before credits
 for December 3-9, captured on December 9 at 09:30 UTC. This open-cycle subtotal
 excludes generic HF helpers and workspace storage; the workspace summary does not

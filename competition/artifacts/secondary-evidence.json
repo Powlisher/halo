@@ -81,5 +81,49 @@
       }
     ],
     "scope": "Logged evaluation requests only; management calls and total HTTP transactions are not established."
+  },
+  "protocol_history": {
+    "source": "human-docs/fiche-prouvee-protocol.md",
+    "evidence_status": "historical protocol summary; raw logs and input archives not packaged; source revisions and locations are specified below",
+    "early_shortcut_check": {
+      "in_distribution": 54,
+      "new_templates": 16,
+      "denominator": 60,
+      "source": "human-docs/fiche-prouvee-protocol.md at git revision ace7828dad8adacda29c71646a66d4e4dc334bd2, section Autopsy of the 54/60 result, lines 47-49 (both scores and denominators on line 49); this section is absent from the current protocol",
+      "source_sha256": "fe0cc0c9c10334642718f5e31a0c8afb211f567a1ae42b8b5f82977fea99642e"
+    },
+    "natif11_guard": {
+      "general_mix_percent": 20,
+      "non_inferiority_margin_points": -2,
+      "result_source": "competition/artifacts/g1/n11-fresh-bfcl-irrelevance.json",
+      "source_locations": {
+        "general_mix_percent": "human-docs/fiche-prouvee-protocol.md:218, Natif11 amendment (exact public share of 20%)",
+        "non_inferiority_margin_points": "human-docs/fiche-prouvee-protocol.md:226, Natif11 amendment (fresh BFCL irrelevance accuracy difference at least -0.02, equivalent to -2 percentage points); see also line 210 for the general selection rule"
+      }
+    },
+    "real_test_draw_and_archives": {
+      "pool_stores": 180,
+      "drand_network": "quicknet",
+      "drand_round": 34637812,
+      "draw_utc": "2026-12-08T08:00:00Z",
+      "registered_anchor_commit": "986133f65130dc9522b4980f5b89d70340e22cad",
+      "archive_failure_threshold_percent": 20,
+      "archive_failures": {
+        "archive_1": 108,
+        "archive_3": 55,
+        "archive_4": 3
+      },
+      "source_locations": {
+        "pool_stores": "human-docs/fiche-prouvee-protocol.md:234, Real-page transfer preregistration; examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt:30",
+        "drand_network": "human-docs/fiche-prouvee-protocol.md:374, P2I fallback round activation (Quicknet)",
+        "drand_round": "human-docs/fiche-prouvee-protocol.md:374, P2I fallback round activation",
+        "draw_utc": "human-docs/fiche-prouvee-protocol.md:374, P2I fallback round activation (registered publication time)",
+        "registered_anchor_commit": "competition/submission.yaml:88, extra.registered_anchor; git commit 986133f65130dc9522b4980f5b89d70340e22cad (Refresh anchor after P2K fourth archive (VPS)), examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt:28-39",
+        "archive_failure_threshold_percent": "human-docs/fiche-prouvee-protocol.md:401, P2I rate-limit collection amendment; line 413 for archive 3 and line 421 for archive 4 (reject only above 20%)",
+        "archive_failures.archive_1": "human-docs/fiche-prouvee-protocol.md:394, P2I rate-limit collection amendment; examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt:37",
+        "archive_failures.archive_3": "human-docs/fiche-prouvee-protocol.md:419, P2K fourth catalog archive from the VPS; examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt:39",
+        "archive_failures.archive_4": "examples/fiche_prouvee/real_data/PREREGISTRATION-ANCHOR.txt:28-34, catalog_archive_fetch_failures on line 31, catalog count on line 30 and VPS origin on line 34"
+      }
+    }
   }
 }

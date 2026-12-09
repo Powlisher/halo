@@ -9,7 +9,7 @@ Use this guide for the submission commands. The historical commands in the
 [registered protocol](../human-docs/fiche-prouvee-protocol.md) remain unchanged.
 The submitted model is fixed at
 `Powlisher/qwen3-4b-fiche-prouvee@1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d`.
-The Hub repository's default branch holds the rejected natif11 retrain (a63e5b52…); always pass revision=1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d
+The Hub repository's default branch holds the rejected natif11 retrain (a63e5b52…); always pass revision=1b0c8b3d1adaea24b08bad4a4ecf28b7000bda9d.
 
 Do not substitute a retrained model for the preregistered candidate.
 
@@ -133,7 +133,9 @@ not a finalized invoice. The application is stopped and no containers remain.
 Before public release on the same day, candidate job
 `ap-6aGu0CJrxADmgvlT9rsb2x` failed with HTTP 401 before loading, produced no
 score and cost 0.02018022 USD. The earlier base job
-`ap-h1aTwxR2LKyXpgbC9xDbom` completed with 2/60 and cost 1.16840721 USD.
+`ap-h1aTwxR2LKyXpgbC9xDbom` started before publication at approximately
+08:18:31 UTC on December 9, 2026, completed with 2/60 and cost 1.16840721 USD.
+Its [summary](artifacts/replay-0912/base/summary.json), line 3, records the start time.
 Those earlier attempts are preserved unchanged in the
 [original comparison](artifacts/replay-0912/comparison.json),
 [candidate error log](artifacts/replay-0912/candidate/eval.log),
@@ -185,6 +187,9 @@ The synthetic historical logs and aggregate are in [artifacts/synthetic](artifac
 Guided/fresh synthetic and real-development pilot measurements have summary
 provenance in [artifacts/secondary-evidence.json](artifacts/secondary-evidence.json);
 their complete per-episode raw outputs are absent from this checkout.
+The same summary's `protocol_history` records the early shortcut check, natif11
+guard settings, draw metadata and catalogue archive counts. Each value cites
+its source location; the early scores cite a historical protocol revision.
 The completed real-page TEST records are included in
 [competition/artifacts/real-test](artifacts/real-test):
 [natif10-original.jsonl](artifacts/real-test/natif10-original.jsonl),
@@ -227,6 +232,7 @@ From the checkout root, verify their digests without rerunning evaluation:
 (cd competition/artifacts/g1 && sha256sum -c SHA256SUMS)
 (cd competition/artifacts/secondary && sha256sum -c SHA256SUMS)
 (cd competition/artifacts/synthetic && sha256sum -c SHA256SUMS)
+(cd competition/artifacts/submission && sha256sum -c SHA256SUMS)
 ```
 
 ## CPU replay of the real-page analysis
