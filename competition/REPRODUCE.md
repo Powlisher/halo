@@ -86,19 +86,40 @@ with `--fresh-seed 20261205`. This yields a different measurement.
 The synthetic historical logs and aggregate are in [artifacts/synthetic](artifacts/synthetic).
 Secondary historical measurements have provenance in
 [artifacts/secondary-evidence.json](artifacts/secondary-evidence.json).
-The completed real-page TEST records are in the local directory
-`~/halo-concours/draw-run-986133f6/`: `natif10-original.jsonl`,
-`base-constrained-original.jsonl`, `base-guided.jsonl` and `real-analysis.json`.
+The completed real-page TEST records are included in
+[competition/artifacts/real-test](artifacts/real-test):
+[natif10-original.jsonl](artifacts/real-test/natif10-original.jsonl),
+[base-constrained-original.jsonl](artifacts/real-test/base-constrained-original.jsonl),
+[base-guided.jsonl](artifacts/real-test/base-guided.jsonl),
+[rule.jsonl](artifacts/real-test/rule.jsonl),
+[budget.json](artifacts/real-test/budget.json) and
+[real-analysis.json](artifacts/real-test/real-analysis.json).
 The analysis SHA-256 is
 `c55a9e3112e9c2540bd7427142475bdc95a445c072a7c229570aff940257f161`;
-its OpenTimestamps receipt is `real-analysis.json.ots` in the same directory.
-These local files must accompany the result for independent review; they are
-not packaged in this checkout. The manifest records the verified counts,
+its OpenTimestamps receipt is
+[real-analysis.json.ots](artifacts/real-test/real-analysis.json.ots).
+[SHA256SUMS](artifacts/real-test/SHA256SUMS) records every included file's digest.
+The manifest records the verified counts,
 gain, interval, bootstrap settings, negative verdict and source under `extra`,
 and the principal baseline/model counts in `result.points`.
 This preparation reads the completed analysis and JSONL records without rerunning
 the real-page evaluation. The real-test scripts, preregistration and anchor are
 unchanged.
+
+The G1 reports are included as
+[general-guard.json](artifacts/g1/general-guard.json) and
+[n11-fresh-bfcl-irrelevance.json](artifacts/g1/n11-fresh-bfcl-irrelevance.json),
+with [SHA256SUMS](artifacts/g1/SHA256SUMS).
+The MMLU report is [mmlu-500-final.json](artifacts/secondary/mmlu-500-final.json),
+with [SHA256SUMS](artifacts/secondary/SHA256SUMS).
+All ten evidence files are byte-for-byte copies of the historical outputs.
+From the checkout root, verify their digests without rerunning evaluation:
+
+```bash
+(cd competition/artifacts/real-test && shasum -a 256 -c SHA256SUMS)
+(cd competition/artifacts/g1 && shasum -a 256 -c SHA256SUMS)
+(cd competition/artifacts/secondary && shasum -a 256 -c SHA256SUMS)
+```
 
 ## Dependencies and package resolution
 

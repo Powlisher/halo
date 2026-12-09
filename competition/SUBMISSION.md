@@ -27,7 +27,8 @@ and MMLU from 351/500 to 346/500. On the separate real-page development pilot, t
 constrained base and guided base 15/20 each. On the preregistered TEST, the
 secondary guided base scores 44/60 original, 37/60 removal and 49/60 neutral.
 The principal interval uses 10,000 paired-shop bootstrap resamples, seed
-2598987782. Sources and the timestamp receipt are in [REPRODUCE.md](REPRODUCE.md).
+2598987782. [REPRODUCE.md](REPRODUCE.md) links the included real-test records,
+timestamp receipt, G1 reports and MMLU report, with SHA-256 verification commands.
 
 ## How to reproduce
 

@@ -30,7 +30,7 @@
     "base": 351,
     "model": 346,
     "denominator": 500,
-    "source": "local submission/artifacts/secondary/mmlu-500-final.json"
+    "source": "competition/artifacts/secondary/mmlu-500-final.json"
   },
   "bfcl_irrelevance": {
     "base": 92,
@@ -49,6 +49,6 @@
   "raw_logs_status": "Full synthetic principal outputs are included. Secondary raw outputs are not all packaged; final artifact completeness remains to be checked.",
   "source_sha256": {
     "submission/WRITEUP.md": "f00e8299c868fcc668dd9418e02762887c1159b4943140a21811d04aace35235",
-    "submission/artifacts/secondary/mmlu-500-final.json": "67223bee40bd842ded2171680c6f3a7fb6e46d729d864c400bb776fb095c96c5"
+    "competition/artifacts/secondary/mmlu-500-final.json": "67223bee40bd842ded2171680c6f3a7fb6e46d729d864c400bb776fb095c96c5"
   }
 }
