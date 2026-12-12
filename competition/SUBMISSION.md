@@ -114,7 +114,7 @@ Every link below is a public copy. Hashes are in `extra.publication_links`.
 - `https://huggingface.co/Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012/tree/de0de422f6aea93ea8d1bf8bf2934f911e2dd256`: Hugging Face model
   `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012` at `de0de422`, public, exploratory, not submitted.
 - `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/complements-A`: `complements-exploratoires-A-1012.tar.gz`, the exploratory natif10 reruns on the consumed test-1 lot.
-- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/blob/0074b67cfc6fc9d3e04b1109e88b783a176529ae/writeup-appendices`: base URL of the writeup appendix folder in the
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/0074b67cfc6fc9d3e04b1109e88b783a176529ae/writeup-appendices`: base URL of the writeup appendix folder in the
   `Powlisher/fiche-prouvee-evidence` dataset (`D-protocol-failure.md`,
   `costs.md`, `amendment-chronology.md`).
 - `https://x.com/Powlisher/status/2131887621236310109`: the X post, also in `finetune.post`.

@@ -407,7 +407,7 @@ or `finetune.eval_command`. natif12b-B
 is a later retrain for free-text requests. Its preregistered confirmatory test,
 sealed on December 10, 2026, ended in protocol failure before any model ran; its
 hypotheses are untested. The writeup's appendix file `D-protocol-failure.md`
-(behind `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/blob/0074b67cfc6fc9d3e04b1109e88b783a176529ae/writeup-appendices`) gives the chronology.
+(behind `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/0074b67cfc6fc9d3e04b1109e88b783a176529ae/writeup-appendices`) gives the chronology.
 
 On December 12, 2026, one exploratory run reused that test's already-drawn 60 shops
 and anchored requests through the development evaluation path: Modal app
@@ -452,7 +452,7 @@ Each link is a public copy. Each published file keeps the digest given here; a r
 | `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/explo-1212` | Job `explo-test-1112-gpu-01`: 7 result files (8 arm-bench cells, 480 episodes), `analysis/explo-analysis.json`, `verification.json`, `summary.json`, `SHA256SUMS`; the run code folder `explo-test-1112` with `CODE-SHA256SUMS` and its OpenTimestamps receipt; launch receipt and runtime record; an exploratory-status note | `ec1d7882aac8a5339cdf4b2f5faeee5e86dcf9ee65e3e1e3fe9a86d81aa16f9c` (analysis) |
 | `https://huggingface.co/Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012/tree/de0de422f6aea93ea8d1bf8bf2934f911e2dd256` | Hugging Face model `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012`, revision `de0de422f6aea93ea8d1bf8bf2934f911e2dd256` (public; exploratory, not submitted) | n/a |
 | `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/complements-A` | `complements-exploratoires-A-1012.tar.gz`: exploratory natif10 reruns (forced format, removal, neutral) on the consumed test-1 lot | `ef17bf74e2a8b2a6ee6d749a2f709718d9be4f11d022624db61346ca9846a873` |
-| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/blob/0074b67cfc6fc9d3e04b1109e88b783a176529ae/writeup-appendices` | Base URL of the writeup appendix folder in the `Powlisher/fiche-prouvee-evidence` dataset: `D-protocol-failure.md`, `costs.md`, `amendment-chronology.md` | n/a |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/0074b67cfc6fc9d3e04b1109e88b783a176529ae/writeup-appendices` | Base URL of the writeup appendix folder in the `Powlisher/fiche-prouvee-evidence` dataset: `D-protocol-failure.md`, `costs.md`, `amendment-chronology.md` | n/a |
 | `https://x.com/Powlisher/status/2131887621236310109` | The X post about this project, also in `finetune.post` | n/a |
 
 The manifest's empty `writeup` field takes the public writeup page;
