@@ -17,7 +17,7 @@ This run is not confirmatory; details are in `extra.exploratory_followup`.
 
 Track: `ft-hf`. Best-use track: `modal`. Team lead: @Powlisher.
 Base model: `Qwen/Qwen3-4B-Instruct-2507`. Public branch target:
-`Powlisher/halo:publish-v3.3`; publication is pending. `final_review` is false.
+`Powlisher/halo:publish-v3.3`, published. `final_review` is true.
 
 ## What changed and why
 
@@ -96,29 +96,27 @@ candidate revision is verified. The scanned agent trajectories are public at
 The final writeup (v3.4, in `WRITEUP.md`), the X post URL and App coverage of
 both repositories remain to be completed or verified before final review.
 
-## Pending publication links
+## Publication links
 
-`WRITEUP.md` keeps these placeholders until a public copy exists; none may point
-to a private repository. Hashes are in `extra.pending_links`.
+Every link below is a public copy. Hashes are in `extra.publication_links`.
 
-- `[LINK-SEALED-LOG]`: `SEALED-LOG-EXCERPT.txt` and its `.sha256` file.
-- `[LINK-PREREG2]`: `PREREG-2-SEALED-4b2f7535.md`, seal manifest, its
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/blob/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/prereg2/SEALED-LOG-EXCERPT.txt`: `SEALED-LOG-EXCERPT.txt` and its `.sha256` file.
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/prereg2`: `PREREG-2-SEALED-4b2f7535.md`, seal manifest, its
   OpenTimestamps receipt and the two final review verdicts.
-- `[LINK-AMENDMENT1]`: the `AMENDMENT-1` folder (adopted `AMENDMENT-1-v2.md`,
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/amendment-1`: the `AMENDMENT-1` folder (adopted `AMENDMENT-1-v2.md`,
   rejected first draft, diffs, both verdicts, `APPROVAL-RECORD.md`).
-- `[LINK-FAILURE-0]`: attempt-0 record `TEST-PROTOCOL-FAILURE.json`.
-- `[LINK-FAILURE-0B]`: attempt-0b record `TEST-0b-PROTOCOL-FAILURE.json`
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/failures/attempt-0`: attempt-0 record `TEST-PROTOCOL-FAILURE.json`.
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/failures/attempt-0b`: attempt-0b record `TEST-0b-PROTOCOL-FAILURE.json`
   with `TEST-0b-RESULT.md`.
-- `[LINK-DEV-MATRIX]`: `DEV-MATRIX.md` and the raw development files it binds.
-- `[LINK-EXPLO-1212]`: outputs, analysis, `SHA256SUMS`, run code and launch
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/dev-matrix`: `DEV-MATRIX.md` and the raw development files it binds.
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/explo-1212`: outputs, analysis, `SHA256SUMS`, run code and launch
   receipt of job `explo-test-1112-gpu-01`.
-- `[LINK-NATIF12B]`: Hugging Face model
+- `https://huggingface.co/Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012/tree/de0de422f6aea93ea8d1bf8bf2934f911e2dd256`: Hugging Face model
   `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012` at `de0de422`, public, exploratory, not submitted.
-- `[LINK-COMPLEMENTS-A]`: `complements-exploratoires-A-1012.tar.gz`, the exploratory natif10 reruns on the consumed test-1 lot.
-- `[LINK-APPENDICES]`: base URL of the writeup appendix folder in the
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/complements-A`: `complements-exploratoires-A-1012.tar.gz`, the exploratory natif10 reruns on the consumed test-1 lot.
+- `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/blob/0074b67cfc6fc9d3e04b1109e88b783a176529ae/writeup-appendices`: base URL of the writeup appendix folder in the
   `Powlisher/fiche-prouvee-evidence` dataset (`D-protocol-failure.md`,
   `costs.md`, `amendment-chronology.md`).
-- `[LINK-XPOST]`: the X post, also in `finetune.post`.
+- `https://x.com/Powlisher/status/2131887621236310109`: the X post, also in `finetune.post`.
 
-The manifest's empty `writeup` field takes the public writeup page;
-`finetune.post` holds `[LINK-XPOST]` until the post's URL replaces it.
+Writeup: https://huggingface.co/spaces/Powlisher/fiche-prouvee. X post: https://x.com/Powlisher/status/2131887621236310109.

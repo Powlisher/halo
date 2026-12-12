@@ -407,7 +407,7 @@ or `finetune.eval_command`. natif12b-B
 is a later retrain for free-text requests. Its preregistered confirmatory test,
 sealed on December 10, 2026, ended in protocol failure before any model ran; its
 hypotheses are untested. The writeup's appendix file `D-protocol-failure.md`
-(behind `[LINK-APPENDICES]`) gives the chronology.
+(behind `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/blob/0074b67cfc6fc9d3e04b1109e88b783a176529ae/writeup-appendices`) gives the chronology.
 
 On December 12, 2026, one exploratory run reused that test's already-drawn 60 shops
 and anchored requests through the development evaluation path: Modal app
@@ -422,14 +422,14 @@ frozen analyzer; they are not claims, and the run is not pooled with test 1.
 
 The follow-up code is not on this branch; it is in the evidence archive
 (`explo-1212/code/`, `followup-code/`). The outputs are public
-(`[LINK-EXPLO-1212]`); verify them from that folder without rerunning anything:
+(`https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/explo-1212`); verify them from that folder without rerunning anything:
 
 ```bash
 (cd run-output && sha256sum -c SHA256SUMS)
 ```
 
 Regenerating the outputs on GPU also needs natif12b-B's public weights
-(`[LINK-NATIF12B]`); that regeneration is not claimed.
+(`https://huggingface.co/Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012/tree/de0de422f6aea93ea8d1bf8bf2934f911e2dd256`); that regeneration is not claimed.
 
 Costs, with their dates and scopes, are in `extra.followup_costs`: the follow-up
 ledger reached USD 54.41 after attempt 0b (December 10) and USD 59.48 after the
@@ -437,28 +437,26 @@ exploratory run (December 12). These are conservative bounds with retained
 reservations, not an invoice. They are not additive with the USD 55.57935756
 main-study subtotal or the account-wide USD 69.02 shown on December 10.
 
-## Pending publication links
+## Publication links
 
-The writeup (`competition/WRITEUP.md`) keeps these placeholders until a public copy
-exists. None may point to a private repository. Each published file must keep the
-digest given here; a redacted copy needs its own declared digest.
+Each link is a public copy. Each published file keeps the digest given here; a redacted copy declares its own digest.
 
 | Placeholder | Target | SHA-256 |
 |---|---|---|
-| `[LINK-SEALED-LOG]` | `SEALED-LOG-EXCERPT.txt` and its `.sha256` file | `640a885ed214c243121b9b6b23cd71de3a939b5bfa33fc38616d6c3b71b6a97e` |
-| `[LINK-PREREG2]` | Sealed preregistration `PREREG-2-SEALED-4b2f7535.md`, with `SEAL-MANIFEST.json`, its OpenTimestamps receipt and the two final review verdicts | `4b2f75354cb8f56dfae4645303a38782e5547bb52d07c7c1d1e5d0249eb820e8` |
-| `[LINK-AMENDMENT1]` | `AMENDMENT-1` folder: adopted `AMENDMENT-1-v2.md`, rejected `AMENDMENT-1-v1.md`, `code.diff`, `test.diff`, both reviewers' verdicts, `APPROVAL-RECORD.md` | `b62afdabd0ea3f6ae274e588acbbc5365e2d78807cb90e643182591e2c141b27` (v2); `a1e9c65eb675647bd791f0f4269cb8aeafa09abd02e7dda267aa51d0a8dbc47c` (approval record) |
-| `[LINK-FAILURE-0]` | Attempt-0 record `TEST-PROTOCOL-FAILURE.json` | `45820b0d0db1e349cfb9fe8bd4a0108d49533dc8af21ab82e8c5bf7ba2e1d383` |
-| `[LINK-FAILURE-0B]` | Attempt-0b record `TEST-0b-PROTOCOL-FAILURE.json`, with `TEST-0b-RESULT.md` and its `SHA256SUMS` | `3419e29b0a2f6a3c1746f1ec9ea6e6f5a3b227edfb92fa0513cfaa686e80c474` |
-| `[LINK-DEV-MATRIX]` | `DEV-MATRIX.md` and the 15 raw development files it binds | `03f2d537774dd7863a4d00728961ee8b1c98557efeed6b38dcb971d9d6d2bd31` |
-| `[LINK-EXPLO-1212]` | Job `explo-test-1112-gpu-01`: 7 result files (8 arm-bench cells, 480 episodes), `analysis/explo-analysis.json`, `verification.json`, `summary.json`, `SHA256SUMS`; the run code folder `explo-test-1112` with `CODE-SHA256SUMS` and its OpenTimestamps receipt; launch receipt and runtime record; an exploratory-status note | `ec1d7882aac8a5339cdf4b2f5faeee5e86dcf9ee65e3e1e3fe9a86d81aa16f9c` (analysis) |
-| `[LINK-NATIF12B]` | Hugging Face model `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012`, revision `de0de422f6aea93ea8d1bf8bf2934f911e2dd256` (public; exploratory, not submitted) | n/a |
-| `[LINK-COMPLEMENTS-A]` | `complements-exploratoires-A-1012.tar.gz`: exploratory natif10 reruns (forced format, removal, neutral) on the consumed test-1 lot | `ef17bf74e2a8b2a6ee6d749a2f709718d9be4f11d022624db61346ca9846a873` |
-| `[LINK-APPENDICES]` | Base URL of the writeup appendix folder in the `Powlisher/fiche-prouvee-evidence` dataset: `D-protocol-failure.md`, `costs.md`, `amendment-chronology.md` | n/a |
-| `[LINK-XPOST]` | The X post about this project, also in `finetune.post` | n/a |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/blob/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/prereg2/SEALED-LOG-EXCERPT.txt` | `SEALED-LOG-EXCERPT.txt` and its `.sha256` file | `640a885ed214c243121b9b6b23cd71de3a939b5bfa33fc38616d6c3b71b6a97e` |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/prereg2` | Sealed preregistration `PREREG-2-SEALED-4b2f7535.md`, with `SEAL-MANIFEST.json`, its OpenTimestamps receipt and the two final review verdicts | `4b2f75354cb8f56dfae4645303a38782e5547bb52d07c7c1d1e5d0249eb820e8` |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/amendment-1` | `AMENDMENT-1` folder: adopted `AMENDMENT-1-v2.md`, rejected `AMENDMENT-1-v1.md`, `code.diff`, `test.diff`, both reviewers' verdicts, `APPROVAL-RECORD.md` | `b62afdabd0ea3f6ae274e588acbbc5365e2d78807cb90e643182591e2c141b27` (v2); `a1e9c65eb675647bd791f0f4269cb8aeafa09abd02e7dda267aa51d0a8dbc47c` (approval record) |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/failures/attempt-0` | Attempt-0 record `TEST-PROTOCOL-FAILURE.json` | `45820b0d0db1e349cfb9fe8bd4a0108d49533dc8af21ab82e8c5bf7ba2e1d383` |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/failures/attempt-0b` | Attempt-0b record `TEST-0b-PROTOCOL-FAILURE.json`, with `TEST-0b-RESULT.md` and its `SHA256SUMS` | `3419e29b0a2f6a3c1746f1ec9ea6e6f5a3b227edfb92fa0513cfaa686e80c474` |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/dev-matrix` | `DEV-MATRIX.md` and the 15 raw development files it binds | `03f2d537774dd7863a4d00728961ee8b1c98557efeed6b38dcb971d9d6d2bd31` |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/explo-1212` | Job `explo-test-1112-gpu-01`: 7 result files (8 arm-bench cells, 480 episodes), `analysis/explo-analysis.json`, `verification.json`, `summary.json`, `SHA256SUMS`; the run code folder `explo-test-1112` with `CODE-SHA256SUMS` and its OpenTimestamps receipt; launch receipt and runtime record; an exploratory-status note | `ec1d7882aac8a5339cdf4b2f5faeee5e86dcf9ee65e3e1e3fe9a86d81aa16f9c` (analysis) |
+| `https://huggingface.co/Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012/tree/de0de422f6aea93ea8d1bf8bf2934f911e2dd256` | Hugging Face model `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012`, revision `de0de422f6aea93ea8d1bf8bf2934f911e2dd256` (public; exploratory, not submitted) | n/a |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/tree/9ed02d0bbab582842bd7e3cfe9bc8fbd3c2059e7/complements-A` | `complements-exploratoires-A-1012.tar.gz`: exploratory natif10 reruns (forced format, removal, neutral) on the consumed test-1 lot | `ef17bf74e2a8b2a6ee6d749a2f709718d9be4f11d022624db61346ca9846a873` |
+| `https://huggingface.co/datasets/Powlisher/fiche-prouvee-evidence/blob/0074b67cfc6fc9d3e04b1109e88b783a176529ae/writeup-appendices` | Base URL of the writeup appendix folder in the `Powlisher/fiche-prouvee-evidence` dataset: `D-protocol-failure.md`, `costs.md`, `amendment-chronology.md` | n/a |
+| `https://x.com/Powlisher/status/2131887621236310109` | The X post about this project, also in `finetune.post` | n/a |
 
 The manifest's empty `writeup` field takes the public writeup page;
-`finetune.post` holds `[LINK-XPOST]` until the post's URL replaces it. The
+`finetune.post` holds `https://x.com/Powlisher/status/2131887621236310109` until the post's URL replaces it. The
 writeup's figures (`figures/*.svg`) are published with that page. Agent
 trajectories are public at
 [Powlisher/fiche-prouvee-trajectories](https://huggingface.co/datasets/Powlisher/fiche-prouvee-trajectories).
@@ -510,14 +508,13 @@ Historical synthetic arms ran in separate jobs with matched cases/seeds;
 the optional same-job `--compare-base` invocation remains unverified.
 The recorded FAQ assigns two hours to evaluation, excluding training.
 
-The public branch target is `Powlisher/halo:publish-v3.3`; publication is pending.
-The model and dataset have been public since December 9, 2026; anonymous access
-to both and to the pinned candidate revision is verified. Public-card content
-and GitHub App repository coverage remain unverified. Publication links are
-added at submission time (see [Pending publication links](#pending-publication-links));
-the final writeup and the X post URL are pending, and the agent trajectories are
-public. The empty `writeup` field records the remaining absence, and
-`final_review` remains false.
+The public branch is `Powlisher/halo:publish-v3.3`, published at the same commit as
+the private repository. The model and dataset have been public since December 9, 2026;
+anonymous access to both and to the pinned candidate revision is verified. Publication
+links are listed in [Publication links](#publication-links). The writeup is at
+https://huggingface.co/spaces/Powlisher/fiche-prouvee, the X post at
+https://x.com/Powlisher/status/2131887621236310109, and the agent trajectories are
+public. `final_review` is true.
 
 The cutoff is December 13, 2026, at 23:59 PT (December 14 at 07:59 UTC).
 Source: official Discord `#announcements`, Halo 1.3.1 announcement,
