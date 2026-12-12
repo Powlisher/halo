@@ -17,7 +17,7 @@ This run is not confirmatory; details are in `extra.exploratory_followup`.
 
 Track: `ft-hf`. Best-use track: `modal`. Team lead: @Powlisher.
 Base model: `Qwen/Qwen3-4B-Instruct-2507`. Public branch target:
-`Powlisher/halo:remise-0812`; publication is pending. `final_review` is false.
+`Powlisher/halo:publish-v3.3`; publication is pending. `final_review` is false.
 
 ## What changed and why
 
@@ -112,7 +112,7 @@ to a private repository. Hashes are in `extra.pending_links`.
 - `[LINK-EXPLO-1212]`: outputs, analysis, `SHA256SUMS`, run code and launch
   receipt of job `explo-test-1112-gpu-01`.
 - `[LINK-NATIF12B]`: Hugging Face model
-  `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012` at `de0de422`, private for now.
+  `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012` at `de0de422`, public, exploratory, not submitted.
 - `[LINK-COMPLEMENTS-A]`: `complements-exploratoires-A-1012.tar.gz`, the exploratory natif10 reruns on the consumed test-1 lot.
 
 The manifest's empty `writeup` and `finetune.post` fields take the public

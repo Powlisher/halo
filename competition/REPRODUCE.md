@@ -419,15 +419,16 @@ The scores, intervals and general-ability regressions are in
 `extra.exploratory_followup`. The analysis file's claim flags are computed by the
 frozen analyzer; they are not claims, and the run is not pooled with test 1.
 
-The follow-up code is not on `remise-0812`. Once the outputs are public
-(`[LINK-EXPLO-1212]`), verify them from the bundle's root without rerunning anything:
+The follow-up code is not on this branch; it is in the evidence archive
+(`explo-1212/code/`, `followup-code/`). Once the outputs are public
+(`[LINK-EXPLO-1212]`), verify them from that folder without rerunning anything:
 
 ```bash
-sha256sum -c SHA256SUMS
+(cd run-output && sha256sum -c SHA256SUMS)
 ```
 
-Regenerating the outputs on GPU also needs natif12b-B's weights (`[LINK-NATIF12B]`),
-which are private at the time of writing; that regeneration is not claimed.
+Regenerating the outputs on GPU also needs natif12b-B's public weights
+(`[LINK-NATIF12B]`); that regeneration is not claimed.
 
 Costs, with their dates and scopes, are in `extra.followup_costs`: the follow-up
 ledger reached USD 54.41 after attempt 0b (December 10) and USD 59.48 after the
@@ -450,7 +451,7 @@ digest given here; a redacted copy needs its own declared digest.
 | `[LINK-FAILURE-0B]` | Attempt-0b record `TEST-0b-PROTOCOL-FAILURE.json`, with `TEST-0b-RESULT.md` and its `SHA256SUMS` | `3419e29b0a2f6a3c1746f1ec9ea6e6f5a3b227edfb92fa0513cfaa686e80c474` |
 | `[LINK-DEV-MATRIX]` | `DEV-MATRIX.md` and the 15 raw development files it binds | `03f2d537774dd7863a4d00728961ee8b1c98557efeed6b38dcb971d9d6d2bd31` |
 | `[LINK-EXPLO-1212]` | Job `explo-test-1112-gpu-01`: 7 result files (8 arm-bench cells, 480 episodes), `analysis/explo-analysis.json`, `verification.json`, `summary.json`, `SHA256SUMS`; the run code folder `explo-test-1112` with `CODE-SHA256SUMS` and its OpenTimestamps receipt; launch receipt and runtime record; an exploratory-status note | `ec1d7882aac8a5339cdf4b2f5faeee5e86dcf9ee65e3e1e3fe9a86d81aa16f9c` (analysis) |
-| `[LINK-NATIF12B]` | Hugging Face model `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012`, revision `de0de422f6aea93ea8d1bf8bf2934f911e2dd256` (private at the time of writing) | n/a |
+| `[LINK-NATIF12B]` | Hugging Face model `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012`, revision `de0de422f6aea93ea8d1bf8bf2934f911e2dd256` (public; exploratory, not submitted) | n/a |
 | `[LINK-COMPLEMENTS-A]` | `complements-exploratoires-A-1012.tar.gz`: exploratory natif10 reruns (forced format, removal, neutral) on the consumed test-1 lot | `ef17bf74e2a8b2a6ee6d749a2f709718d9be4f11d022624db61346ca9846a873` |
 
 The manifest's empty `writeup` and `finetune.post` fields take the public writeup
@@ -504,7 +505,7 @@ Historical synthetic arms ran in separate jobs with matched cases/seeds;
 the optional same-job `--compare-base` invocation remains unverified.
 The recorded FAQ assigns two hours to evaluation, excluding training.
 
-The public branch target is `Powlisher/halo:remise-0812`; publication is pending.
+The public branch target is `Powlisher/halo:publish-v3.3`; publication is pending.
 The model and dataset have been public since December 9, 2026; anonymous access
 to both and to the pinned candidate revision is verified. Public-card content
 and GitHub App repository coverage remain unverified. Publication links are
