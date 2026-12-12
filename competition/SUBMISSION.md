@@ -3,6 +3,17 @@
 The preregistered real-page TEST is negative: trained model 29/60 against
 44/60 for the guided constrained base on 60 Shopify pages from the public draw.
 The gain is -0.25, with CI95 [-0.40, -0.10]; superiority_claim_allowed is false.
+A preregistered follow-up on free-text requests (natif12b-B against the base, parse-then-rule and two rules) ended in protocol failure before any model ran, from two bugs in our run code; none of its hypotheses was tested, and an amendment approved by the operating AI agent, not personally by the founder, is disclosed in the writeup.
+
+**Exploratory complement, not the submitted model.** The submitted model is
+natif10 (`1b0c8b3d`). natif12b-B, a later retrain for free-text requests, is not
+submitted. On December 12, 2026, one exploratory run reused the failed test's
+already-drawn 60 shops: on free-text requests natif12b-B scored 58/60 against
+21/60 for the base, +62 points with 95% interval [+50, +73], while keeping
+general-ability regressions of IFEval strict -14.2 and BFCL combined -12.0 points.
+A rule written from development requests scored 56/60 (+3, [-5, +12]), so no
+advantage over rules is established; the two models also used different prompts.
+This run is not confirmatory; details are in `extra.exploratory_followup`.
 
 Track: `ft-hf`. Best-use track: `modal`. Team lead: @Powlisher.
 Base model: `Qwen/Qwen3-4B-Instruct-2507`. Public branch target:
@@ -69,12 +80,40 @@ Reported usage for 69 Halo-named applications totals USD 55.57935756 before cred
 for December 3-9, captured on December 9 at 09:30 UTC. This open-cycle subtotal
 excludes generic HF helpers and workspace storage; the workspace summary does not
 fully reconcile with it. [The usage snapshot](artifacts/submission/modal-usage-0912.json)
-records commands, amounts and limits.
+records commands, amounts and limits. The follow-up (natif12b-B, not submitted)
+has its own Modal ledger, conservative bounds with retained reservations and not
+an invoice: USD 54.41 after attempt 0b on December 10, then USD 59.48 after the
+December 12 exploratory run. The account-wide total of USD 69.02 shown on
+December 10 includes earlier spend. These dated scopes are not additive;
+`extra.followup_costs` gives each one.
 
 ## Acknowledgment
 
 Rules read and accepted by @Powlisher, 2026-12-03. The model and dataset have
 been public since December 9, 2026; anonymous access to both and the pinned
-candidate revision is verified. Writeup, X post, scanned agent trajectories
-and App coverage of both repositories remain to be completed or verified
-before final review.
+candidate revision is verified. The final writeup (v3.3, in `WRITEUP.md`), X post,
+scanned agent trajectories and App coverage of both repositories remain to be
+completed or verified before final review.
+
+## Pending publication links
+
+`WRITEUP.md` keeps these placeholders until a public copy exists; none may point
+to a private repository. Hashes are in `extra.pending_links`.
+
+- `[LINK-SEALED-LOG]`: `SEALED-LOG-EXCERPT.txt` and its `.sha256` file.
+- `[LINK-PREREG2]`: `PREREG-2-SEALED-4b2f7535.md`, seal manifest, its
+  OpenTimestamps receipt and the two final review verdicts.
+- `[LINK-AMENDMENT1]`: the `AMENDMENT-1` folder (adopted `AMENDMENT-1-v2.md`,
+  rejected first draft, diffs, both verdicts, `APPROVAL-RECORD.md`).
+- `[LINK-FAILURE-0]`: attempt-0 record `TEST-PROTOCOL-FAILURE.json`.
+- `[LINK-FAILURE-0B]`: attempt-0b record `TEST-0b-PROTOCOL-FAILURE.json`
+  with `TEST-0b-RESULT.md`.
+- `[LINK-DEV-MATRIX]`: `DEV-MATRIX.md` and the raw development files it binds.
+- `[LINK-EXPLO-1212]`: outputs, analysis, `SHA256SUMS`, run code and launch
+  receipt of job `explo-test-1112-gpu-01`.
+- `[LINK-NATIF12B]`: Hugging Face model
+  `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012` at `de0de422`, private for now.
+- `[LINK-COMPLEMENTS-A]`: `complements-exploratoires-A-1012.tar.gz`, the exploratory natif10 reruns on the consumed test-1 lot.
+
+The manifest's empty `writeup` and `finetune.post` fields take the public
+writeup page and the X post.

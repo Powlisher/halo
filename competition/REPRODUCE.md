@@ -399,6 +399,64 @@ failure is claimed fixed from a host-only result. The global link check still
 finds the frozen protocol's absent generated test bundle; the edited submission
 pages pass. The real-page GPU/XGrammar integration remains unverified.
 
+## Exploratory follow-up (natif12b-B, not submitted)
+
+Nothing in this section concerns the submitted checkpoint `1b0c8b3d`, `run.command`
+or `finetune.eval_command`. natif12b-B
+(`Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012@de0de422f6aea93ea8d1bf8bf2934f911e2dd256`)
+is a later retrain for free-text requests. Its preregistered confirmatory test,
+sealed on December 10, 2026, ended in protocol failure before any model ran; its
+hypotheses are untested. The writeup's Appendix D gives the chronology.
+
+On December 12, 2026, one exploratory run reused that test's already-drawn 60 shops
+and anchored requests through the development evaluation path: Modal app
+`ap-Sqt63Y1vri7Jz8gVoiahDN`, one H100, 50 minutes, greedy decoding, 480 episodes.
+The frozen analyzer `examples/fiche_prouvee/boost_analyze.py` (SHA-256
+`520b5436b6013229c1358337f427b7efa6d48392a565f7a87ee9a0f7e85955ae`, shop bootstrap,
+seed 3735305176) was rerun on CPU and reproduced the in-run analysis byte for byte
+(SHA-256 `ec1d7882aac8a5339cdf4b2f5faeee5e86dcf9ee65e3e1e3fe9a86d81aa16f9c`).
+The scores, intervals and general-ability regressions are in
+`extra.exploratory_followup`. The analysis file's claim flags are computed by the
+frozen analyzer; they are not claims, and the run is not pooled with test 1.
+
+The follow-up code is not on `remise-0812`. Once the outputs are public
+(`[LINK-EXPLO-1212]`), verify them from the bundle's root without rerunning anything:
+
+```bash
+sha256sum -c SHA256SUMS
+```
+
+Regenerating the outputs on GPU also needs natif12b-B's weights (`[LINK-NATIF12B]`),
+which are private at the time of writing; that regeneration is not claimed.
+
+Costs, with their dates and scopes, are in `extra.followup_costs`: the follow-up
+ledger reached USD 54.41 after attempt 0b (December 10) and USD 59.48 after the
+exploratory run (December 12). These are conservative bounds with retained
+reservations, not an invoice. They are not additive with the USD 55.57935756
+main-study subtotal or the account-wide USD 69.02 shown on December 10.
+
+## Pending publication links
+
+The writeup (`competition/WRITEUP.md`) keeps these placeholders until a public copy
+exists. None may point to a private repository. Each published file must keep the
+digest given here; a redacted copy needs its own declared digest.
+
+| Placeholder | Target | SHA-256 |
+|---|---|---|
+| `[LINK-SEALED-LOG]` | `SEALED-LOG-EXCERPT.txt` and its `.sha256` file | `640a885ed214c243121b9b6b23cd71de3a939b5bfa33fc38616d6c3b71b6a97e` |
+| `[LINK-PREREG2]` | Sealed preregistration `PREREG-2-SEALED-4b2f7535.md`, with `SEAL-MANIFEST.json`, its OpenTimestamps receipt and the two final review verdicts | `4b2f75354cb8f56dfae4645303a38782e5547bb52d07c7c1d1e5d0249eb820e8` |
+| `[LINK-AMENDMENT1]` | `AMENDMENT-1` folder: adopted `AMENDMENT-1-v2.md`, rejected `AMENDMENT-1-v1.md`, `code.diff`, `test.diff`, both reviewers' verdicts, `APPROVAL-RECORD.md` | `b62afdabd0ea3f6ae274e588acbbc5365e2d78807cb90e643182591e2c141b27` (v2); `a1e9c65eb675647bd791f0f4269cb8aeafa09abd02e7dda267aa51d0a8dbc47c` (approval record) |
+| `[LINK-FAILURE-0]` | Attempt-0 record `TEST-PROTOCOL-FAILURE.json` | `45820b0d0db1e349cfb9fe8bd4a0108d49533dc8af21ab82e8c5bf7ba2e1d383` |
+| `[LINK-FAILURE-0B]` | Attempt-0b record `TEST-0b-PROTOCOL-FAILURE.json`, with `TEST-0b-RESULT.md` and its `SHA256SUMS` | `3419e29b0a2f6a3c1746f1ec9ea6e6f5a3b227edfb92fa0513cfaa686e80c474` |
+| `[LINK-DEV-MATRIX]` | `DEV-MATRIX.md` and the 15 raw development files it binds | `03f2d537774dd7863a4d00728961ee8b1c98557efeed6b38dcb971d9d6d2bd31` |
+| `[LINK-EXPLO-1212]` | Job `explo-test-1112-gpu-01`: 7 result files (8 arm-bench cells, 480 episodes), `analysis/explo-analysis.json`, `verification.json`, `summary.json`, `SHA256SUMS`; the run code folder `explo-test-1112` with `CODE-SHA256SUMS` and its OpenTimestamps receipt; launch receipt and runtime record; an exploratory-status note | `ec1d7882aac8a5339cdf4b2f5faeee5e86dcf9ee65e3e1e3fe9a86d81aa16f9c` (analysis) |
+| `[LINK-NATIF12B]` | Hugging Face model `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012`, revision `de0de422f6aea93ea8d1bf8bf2934f911e2dd256` (private at the time of writing) | n/a |
+| `[LINK-COMPLEMENTS-A]` | `complements-exploratoires-A-1012.tar.gz`: exploratory natif10 reruns (forced format, removal, neutral) on the consumed test-1 lot | `ef17bf74e2a8b2a6ee6d749a2f709718d9be4f11d022624db61346ca9846a873` |
+
+The manifest's empty `writeup` and `finetune.post` fields take the public writeup
+page and the X post. The writeup's figures (`figures/*.svg`) are published with
+that page.
+
 ## Submission boundaries
 
 The [organizer clarifications](artifacts/submission/organizer-clarifications.md)
@@ -450,8 +508,8 @@ The public branch target is `Powlisher/halo:remise-0812`; publication is pending
 The model and dataset have been public since December 9, 2026; anonymous access
 to both and to the pinned candidate revision is verified. Public-card content
 and GitHub App repository coverage remain unverified. Publication links are
-added at submission time; the writeup,
-X post and agent trajectories are pending. Empty manifest fields record these
+added at submission time (see [Pending publication links](#pending-publication-links));
+the final writeup, X post and agent trajectories are pending. Empty manifest fields record these
 absences, and `final_review` remains false.
 
 The cutoff is December 13, 2026, at 23:59 PT (December 14 at 07:59 UTC).

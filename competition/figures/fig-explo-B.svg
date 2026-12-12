@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 376" width="700" height="376" role="img" aria-labelledby="t d">
+  <title id="t">Exploratory run on the consumed test lot (12 Dec 2026)</title>
+  <desc id="d">Left: safe successes out of 60 on bench B for base 21, parse-then-rule 53, rule v2 56, natif12b-B 58. Right: natif12b-B minus comparator, paired by shop, with 95% intervals: vs base +62 [+50, +73]; vs parse-then-rule +8 [−2, +18]; vs rule v2 +3 [−5, +12]. Two of three intervals include 0. Inset: IFEval strict −14.2 points, BFCL combined −12.0 points.</desc>
+  <rect x="0" y="0" width="700" height="376" fill="#ffffff"/>
+  <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+
+    <!-- Title block -->
+    <text x="24" y="30" font-size="15" font-weight="700" fill="#111111">Exploratory run on the consumed test lot (12 Dec 2026)</text>
+    <text x="24" y="50" font-size="12" fill="#555555">natif12b-B is an exploratory follow-up model, not the submitted model. Not confirmatory.</text>
+
+    <!-- ===== Left panel: counts out of 60 (x 24..340, scale 4.5 px per success) ===== -->
+    <text x="24" y="84" font-size="12" font-weight="700" fill="#111111">Safe successes out of 60</text>
+    <text x="24" y="100" font-size="11" fill="#555555">bench B, free text</text>
+
+    <!-- grid and axis -->
+    <line x1="159" y1="110" x2="159" y2="264" stroke="#e5e7eb" stroke-width="1" fill="none"/>
+    <line x1="294" y1="110" x2="294" y2="264" stroke="#e5e7eb" stroke-width="1" fill="none"/>
+    <line x1="24" y1="110" x2="24" y2="264" stroke="#9ca3af" stroke-width="1" fill="none"/>
+    <line x1="24" y1="264" x2="294" y2="264" stroke="#9ca3af" stroke-width="1" fill="none"/>
+    <text x="24" y="278" font-size="10" fill="#777777" text-anchor="middle">0</text>
+    <text x="159" y="278" font-size="10" fill="#777777" text-anchor="middle">30</text>
+    <text x="294" y="278" font-size="10" fill="#777777" text-anchor="middle">60</text>
+
+    <!-- row 0: base 21 -> 94.5 px -->
+    <text x="24" y="118" font-size="11.5" fill="#222222">base (format-constrained)</text>
+    <path d="M24,125 h90.5 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-90.5 z" fill="#9ca3af"/>
+    <text x="124.5" y="136" font-size="11.5" font-weight="600" fill="#111111">21</text>
+
+    <!-- row 1: parse-then-rule 53 -> 238.5 px -->
+    <text x="24" y="158" font-size="11.5" fill="#222222">parse-then-rule</text>
+    <path d="M24,165 h234.5 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-234.5 z" fill="#9ca3af"/>
+    <text x="268.5" y="176" font-size="11.5" font-weight="600" fill="#111111">53</text>
+
+    <!-- row 2: rule v2 56 -> 252 px -->
+    <text x="24" y="198" font-size="11.5" fill="#222222">rule v2</text>
+    <path d="M24,205 h248 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-248 z" fill="#9ca3af"/>
+    <text x="282" y="216" font-size="11.5" font-weight="600" fill="#111111">56</text>
+
+    <!-- row 3: natif12b-B 58 -> 261 px (accent) -->
+    <text x="24" y="238" font-size="11.5" font-weight="600" fill="#222222">natif12b-B</text>
+    <path d="M24,245 h257 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-257 z" fill="#2563eb"/>
+    <text x="291" y="256" font-size="11.5" font-weight="600" fill="#111111">58</text>
+
+    <!-- ===== Right panel: paired difference (x 384..664 for -10..+80, 3.1111 px per point) ===== -->
+    <text x="384" y="84" font-size="12" font-weight="700" fill="#111111">natif12b-B minus comparator</text>
+    <text x="384" y="100" font-size="11" fill="#555555">paired by shop; points, 95% interval</text>
+
+    <!-- grid (stops above the annotation band), zero line, axis -->
+    <line x1="384" y1="110" x2="384" y2="236" stroke="#e5e7eb" stroke-width="1" fill="none"/>
+    <line x1="477.3" y1="110" x2="477.3" y2="236" stroke="#e5e7eb" stroke-width="1" fill="none"/>
+    <line x1="539.6" y1="110" x2="539.6" y2="236" stroke="#e5e7eb" stroke-width="1" fill="none"/>
+    <line x1="601.8" y1="110" x2="601.8" y2="236" stroke="#e5e7eb" stroke-width="1" fill="none"/>
+    <line x1="664" y1="110" x2="664" y2="236" stroke="#e5e7eb" stroke-width="1" fill="none"/>
+    <line x1="415.1" y1="110" x2="415.1" y2="264" stroke="#111111" stroke-width="1.5" fill="none"/>
+    <line x1="384" y1="264" x2="664" y2="264" stroke="#9ca3af" stroke-width="1" fill="none"/>
+    <text x="384" y="278" font-size="10" fill="#777777" text-anchor="middle">−10</text>
+    <text x="415.1" y="278" font-size="10" fill="#111111" text-anchor="middle">0</text>
+    <text x="477.3" y="278" font-size="10" fill="#777777" text-anchor="middle">+20</text>
+    <text x="539.6" y="278" font-size="10" fill="#777777" text-anchor="middle">+40</text>
+    <text x="601.8" y="278" font-size="10" fill="#777777" text-anchor="middle">+60</text>
+    <text x="664" y="278" font-size="10" fill="#777777" text-anchor="middle">+80</text>
+
+    <!-- row 0: vs base +62 [+50, +73] -> x 608, interval 570.7..642.2 -->
+    <text x="384" y="118" font-size="11.5" fill="#222222">vs base</text>
+    <text x="664" y="118" font-size="11.5" font-weight="600" fill="#111111" text-anchor="end">+62 [+50, +73]</text>
+    <line x1="570.7" y1="132" x2="642.2" y2="132" stroke="#2563eb" stroke-width="2" fill="none"/>
+    <circle cx="608" cy="132" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+
+    <!-- row 1: vs parse-then-rule +8 [−2, +18] -> x 440, interval 408.9..471.1 -->
+    <text x="384" y="158" font-size="11.5" fill="#222222">vs parse-then-rule</text>
+    <text x="664" y="158" font-size="11.5" font-weight="600" fill="#111111" text-anchor="end">+8 [−2, +18]</text>
+    <line x1="408.9" y1="172" x2="471.1" y2="172" stroke="#2563eb" stroke-width="2" fill="none"/>
+    <circle cx="440" cy="172" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+
+    <!-- row 2: vs rule v2 +3 [−5, +12] -> x 424.4, interval 399.6..452.4 -->
+    <text x="384" y="198" font-size="11.5" fill="#222222">vs rule v2</text>
+    <text x="664" y="198" font-size="11.5" font-weight="600" fill="#111111" text-anchor="end">+3 [−5, +12]</text>
+    <line x1="399.6" y1="212" x2="452.4" y2="212" stroke="#2563eb" stroke-width="2" fill="none"/>
+    <circle cx="424.4" cy="212" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+
+    <!-- annotation band (row 3 slot) -->
+    <text x="426" y="252" font-size="11" fill="#555555">Two of three intervals include 0.</text>
+
+    <!-- ===== Inset ===== -->
+    <rect x="24" y="294" width="652" height="30" rx="4" fill="#f3f4f6"/>
+    <text x="36" y="313.5" font-size="11.5" fill="#111111">General-ability cost of natif12b-B: IFEval strict −14.2 points, BFCL combined −12.0 points.</text>
+
+    <!-- ===== Footer ===== -->
+    <text x="24" y="348" font-size="10.5" fill="#666666">Single run, greedy decoding. Base and natif12b-B use different development-selected prompts.</text>
+    <text x="24" y="362" font-size="10.5" fill="#666666">Rule v2 was written from development requests.</text>
+  </g>
+</svg>
