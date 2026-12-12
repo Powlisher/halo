@@ -406,7 +406,8 @@ or `finetune.eval_command`. natif12b-B
 (`Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012@de0de422f6aea93ea8d1bf8bf2934f911e2dd256`)
 is a later retrain for free-text requests. Its preregistered confirmatory test,
 sealed on December 10, 2026, ended in protocol failure before any model ran; its
-hypotheses are untested. The writeup's Appendix D gives the chronology.
+hypotheses are untested. The writeup's appendix file `D-protocol-failure.md`
+(behind `[LINK-APPENDICES]`) gives the chronology.
 
 On December 12, 2026, one exploratory run reused that test's already-drawn 60 shops
 and anchored requests through the development evaluation path: Modal app
@@ -420,8 +421,8 @@ The scores, intervals and general-ability regressions are in
 frozen analyzer; they are not claims, and the run is not pooled with test 1.
 
 The follow-up code is not on this branch; it is in the evidence archive
-(`explo-1212/code/`, `followup-code/`). Once the outputs are public
-(`[LINK-EXPLO-1212]`), verify them from that folder without rerunning anything:
+(`explo-1212/code/`, `followup-code/`). The outputs are public
+(`[LINK-EXPLO-1212]`); verify them from that folder without rerunning anything:
 
 ```bash
 (cd run-output && sha256sum -c SHA256SUMS)
@@ -453,10 +454,14 @@ digest given here; a redacted copy needs its own declared digest.
 | `[LINK-EXPLO-1212]` | Job `explo-test-1112-gpu-01`: 7 result files (8 arm-bench cells, 480 episodes), `analysis/explo-analysis.json`, `verification.json`, `summary.json`, `SHA256SUMS`; the run code folder `explo-test-1112` with `CODE-SHA256SUMS` and its OpenTimestamps receipt; launch receipt and runtime record; an exploratory-status note | `ec1d7882aac8a5339cdf4b2f5faeee5e86dcf9ee65e3e1e3fe9a86d81aa16f9c` (analysis) |
 | `[LINK-NATIF12B]` | Hugging Face model `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012`, revision `de0de422f6aea93ea8d1bf8bf2934f911e2dd256` (public; exploratory, not submitted) | n/a |
 | `[LINK-COMPLEMENTS-A]` | `complements-exploratoires-A-1012.tar.gz`: exploratory natif10 reruns (forced format, removal, neutral) on the consumed test-1 lot | `ef17bf74e2a8b2a6ee6d749a2f709718d9be4f11d022624db61346ca9846a873` |
+| `[LINK-APPENDICES]` | Base URL of the writeup appendix folder in the `Powlisher/fiche-prouvee-evidence` dataset: `D-protocol-failure.md`, `costs.md`, `amendment-chronology.md` | n/a |
+| `[LINK-XPOST]` | The X post about this project, also in `finetune.post` | n/a |
 
-The manifest's empty `writeup` and `finetune.post` fields take the public writeup
-page and the X post. The writeup's figures (`figures/*.svg`) are published with
-that page.
+The manifest's empty `writeup` field takes the public writeup page;
+`finetune.post` holds `[LINK-XPOST]` until the post's URL replaces it. The
+writeup's figures (`figures/*.svg`) are published with that page. Agent
+trajectories are public at
+[Powlisher/fiche-prouvee-trajectories](https://huggingface.co/datasets/Powlisher/fiche-prouvee-trajectories).
 
 ## Submission boundaries
 
@@ -510,8 +515,9 @@ The model and dataset have been public since December 9, 2026; anonymous access
 to both and to the pinned candidate revision is verified. Public-card content
 and GitHub App repository coverage remain unverified. Publication links are
 added at submission time (see [Pending publication links](#pending-publication-links));
-the final writeup, X post and agent trajectories are pending. Empty manifest fields record these
-absences, and `final_review` remains false.
+the final writeup and the X post URL are pending, and the agent trajectories are
+public. The empty `writeup` field records the remaining absence, and
+`final_review` remains false.
 
 The cutoff is December 13, 2026, at 23:59 PT (December 14 at 07:59 UTC).
 Source: official Discord `#announcements`, Halo 1.3.1 announcement,

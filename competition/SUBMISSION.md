@@ -91,9 +91,10 @@ December 10 includes earlier spend. These dated scopes are not additive;
 
 Rules read and accepted by @Powlisher, 2026-12-03. The model and dataset have
 been public since December 9, 2026; anonymous access to both and the pinned
-candidate revision is verified. The final writeup (v3.3, in `WRITEUP.md`), X post,
-scanned agent trajectories and App coverage of both repositories remain to be
-completed or verified before final review.
+candidate revision is verified. The scanned agent trajectories are public at
+[Powlisher/fiche-prouvee-trajectories](https://huggingface.co/datasets/Powlisher/fiche-prouvee-trajectories).
+The final writeup (v3.4, in `WRITEUP.md`), the X post URL and App coverage of
+both repositories remain to be completed or verified before final review.
 
 ## Pending publication links
 
@@ -114,6 +115,10 @@ to a private repository. Hashes are in `extra.pending_links`.
 - `[LINK-NATIF12B]`: Hugging Face model
   `Powlisher/qwen3-4b-fiche-prouvee-natif12b-1012` at `de0de422`, public, exploratory, not submitted.
 - `[LINK-COMPLEMENTS-A]`: `complements-exploratoires-A-1012.tar.gz`, the exploratory natif10 reruns on the consumed test-1 lot.
+- `[LINK-APPENDICES]`: base URL of the writeup appendix folder in the
+  `Powlisher/fiche-prouvee-evidence` dataset (`D-protocol-failure.md`,
+  `costs.md`, `amendment-chronology.md`).
+- `[LINK-XPOST]`: the X post, also in `finetune.post`.
 
-The manifest's empty `writeup` and `finetune.post` fields take the public
-writeup page and the X post.
+The manifest's empty `writeup` field takes the public writeup page;
+`finetune.post` holds `[LINK-XPOST]` until the post's URL replaces it.
