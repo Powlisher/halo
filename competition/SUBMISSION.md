@@ -93,8 +93,9 @@ Rules read and accepted by @Powlisher, 2026-12-03. The model and dataset have
 been public since December 9, 2026; anonymous access to both and the pinned
 candidate revision is verified. The scanned agent trajectories are public at
 [Powlisher/fiche-prouvee-trajectories](https://huggingface.co/datasets/Powlisher/fiche-prouvee-trajectories).
-The final writeup (v3.4, in `WRITEUP.md`), the X post URL and App coverage of
-both repositories remain to be completed or verified before final review.
+The writeup is published on the Space and the X post is public; both are
+linked below, and `final_review` is true. `WRITEUP.md` holds writeup v3.5.
+GitHub App coverage of both repositories cannot be checked from this file.
 
 ## Publication links
 
